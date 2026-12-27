@@ -155,6 +155,8 @@ class MainActivity : ComponentActivity(), LauncherHost {
     override fun uninstall(app: AppEntry) { model.uninstall(app) }
 
     override fun changeRules(change: (Rules) -> Rules) = model.changeRules(change)
+    override fun loosensActiveBlock(change: (Rules) -> Rules) = model.loosensActiveBlock(change)
+    override fun hasActiveDailyLimit() = model.hasActiveDailyLimit()
     override fun promptBefore(pkg: String): Prompt? = model.promptBefore(pkg)
     override fun useToday(pkg: String) = model.useToday(pkg)
     override fun spent(pkg: String) = model.spent(pkg)

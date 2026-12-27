@@ -394,4 +394,8 @@
     </plurals>
     <string name="own_limits_note">Tap a name to set its own pause and daily time, or to block it.</string>
     <string name="apps_and_sites">Apps and websites</string>
+    <string name="active_limit_title">Active right now</string>
+    <string name="active_limit_note">A limit is blocking apps right now. Wait a moment to change it.</string>
+    <string name="change_limit">Change limit</string>
+    <string name="keep_limit">Keep current limit</string>
 </resources>

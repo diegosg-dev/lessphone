@@ -166,4 +166,49 @@ class BlockTest {
         assertEquals(mapOf(x to 5), p.lastMinutes)
         assertEquals(p, p.moved(app.pkg, x))
     }
+
+    @Test fun looseningAnActiveBlockIsDetectedAndAnInactiveOneIsNot() {
+        val night = Hours("n", start = 22 * 60, end = 7 * 60, apps = setOf("ig"))
+        val activeAt = LocalDateTime.parse("2026-12-25T23:00") // Friday night
+        val daytime = LocalDateTime.parse("2026-12-25T14:00")
+        val hoursRules = Rules(hours = listOf(night))
+        fun loosens(from: Rules, to: Rules, whenAt: LocalDateTime = activeAt, used: Long = 0, ended: Map<String, Long> = emptyMap()) =
+            SessionTracker(ended).loosensActiveBlock(0, Limits(from, at = whenAt) { used }, Limits(to, at = whenAt) { used })
+
+        // Active blocked hours: loosening triggers a wait; tightening or unrelated edits do not.
+        assertTrue("removing active hours", loosens(hoursRules, Rules()))
+        assertTrue("removing app from active hours", loosens(hoursRules, hoursRules.withHours(night.copy(apps = emptySet()))))
+        assertTrue("unchecking today", loosens(hoursRules, hoursRules.withHours(night.copy(days = Hours.EVERY_DAY - 5))))
+        assertTrue("moving start past now", loosens(hoursRules, hoursRules.withHours(night.copy(start = 23 * 60 + 30))))
+        assertTrue("moving end earlier", loosens(hoursRules, hoursRules.withHours(night.copy(end = 6 * 60))))
+        assertFalse("moving end later", loosens(hoursRules, hoursRules.withHours(night.copy(end = 8 * 60))))
+        assertFalse("moving start earlier", loosens(hoursRules, hoursRules.withHours(night.copy(start = 21 * 60))))
+        assertFalse("renaming", loosens(hoursRules, hoursRules.withHours(night.copy(name = "Sleep"))))
+        assertFalse("adding another app", loosens(hoursRules, hoursRules.withHours(night.copy(apps = setOf("ig", "yt")))))
+        assertFalse("unchecking another day", loosens(hoursRules, hoursRules.withHours(night.copy(days = Hours.EVERY_DAY - 6))))
+        assertFalse("outside active hours", loosens(hoursRules, Rules(), whenAt = daytime))
+        assertFalse("hours with no apps", loosens(Rules(hours = listOf(night.copy(apps = emptySet()))), Rules()))
+
+        // Active daily limit reached.
+        val daily = Rules(timed = setOf("ig"), budgets = mapOf("ig" to 30), block = true)
+        assertTrue("raising reached daily limit", loosens(daily, daily.withBudget("ig", 60), used = 30 * minute))
+        assertTrue("removing reached daily limit", loosens(daily, daily.withBudget("ig", null), used = 30 * minute))
+        assertTrue("turning off hard block when daily limit reached", loosens(daily, daily.copy(block = false), used = 30 * minute))
+        assertFalse("lowering reached daily limit", loosens(daily, daily.withBudget("ig", 15), used = 30 * minute))
+        assertFalse("below daily limit", loosens(daily, daily.withBudget("ig", 60), used = 10 * minute))
+
+        // Active mandatory break after a visit.
+        val strict = Rules(timed = setOf("ig")).at(app.plain.core.Level.Strict)
+        val onBreak = mapOf("ig" to -5 * minute)
+        assertTrue("turning off break block", loosens(strict, strict.copy(block = false), ended = onBreak))
+        assertTrue("shortening active break", loosens(strict, strict.copy(friction = strict.friction.copy(rest = 15)), ended = onBreak))
+        assertTrue("untiming app on break", loosens(strict, strict.copy(timed = emptySet()), ended = onBreak))
+        assertFalse("lengthening active break", loosens(strict, strict.copy(friction = strict.friction.copy(rest = 45)), ended = onBreak))
+        assertFalse("break already over", loosens(strict, strict.copy(block = false), ended = mapOf("ig" to -40 * minute)))
+
+        // Always-blocked website or short video.
+        val always = Rules(budgets = mapOf(x to 0))
+        assertTrue("unblocking always-blocked site", loosens(always, always.withBudget(x, 30)))
+        assertTrue("removing always-blocked site", loosens(always, always.withBudget(x, null)))
+    }
 }

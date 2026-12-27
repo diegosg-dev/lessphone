@@ -217,6 +217,34 @@ class LauncherModel(
 
     fun changeRules(change: (Rules) -> Rules) = update { it.withRules(wallNow(), change) }
 
+    /** Whether [change] lifts or weakens a limit that is blocking an app right now, when the day-long wait is off. */
+    fun loosensActiveBlock(change: (Rules) -> Rules): Boolean {
+        catchUp()
+        settleUsage()
+        val current = _prefs.value
+        if (current.slowToLoosen) return false
+        val now = wallNow()
+        val next = change(current.chosen.current(now)).current(now)
+        val at = LocalDateTime.now()
+        return sessions.loosensActiveBlock(
+            SystemClock.elapsedRealtime(),
+            Limits(current.rules, exempt, at) { usage.today.msOf(it) },
+            Limits(next, exempt, at) { usage.today.msOf(it) },
+        )
+    }
+
+    /** Whether clearing today's usage would lift a daily limit that is blocking an app right now. */
+    fun hasActiveDailyLimit(): Boolean {
+        catchUp()
+        settleUsage()
+        val current = _prefs.value
+        if (current.slowToLoosen) return false
+        val limits = limits()
+        return (current.rules.limited - exempt).any { pkg ->
+            (current.rules.budget(pkg) ?: 0) > 0 && (limits.left(pkg) ?: 1L) <= 0L
+        }
+    }
+
     /** Apply pending changes once the waiting period has elapsed. */
     fun catchUp() {
         update { it.settled(wallNow()) }

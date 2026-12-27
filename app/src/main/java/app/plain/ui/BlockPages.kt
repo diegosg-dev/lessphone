@@ -82,6 +82,26 @@ fun BlockForm(
         }
     }
 
+/** Stands in the way of loosening a limit that is blocking right now. */
+@Composable
+fun LoosenForm(onAllow: () -> Unit, onKeep: () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+    CardTitle(
+        stringResource(R.string.active_limit_title),
+        Modifier.padding(horizontal = Grid.edge).padding(top = 22.dp, bottom = 4.dp),
+    )
+    Note(stringResource(R.string.active_limit_note))
+    val left = waitLeft(UNBLOCK_WAIT)
+    val waiting by remember(left) { derivedStateOf { left.floatValue > 0f } }
+    Box(Modifier.fillMaxWidth().padding(horizontal = Grid.edge).heightIn(min = 72.dp), Alignment.Center) {
+        if (waiting) WaitBar(left, UNBLOCK_WAIT) else SoftButton(stringResource(R.string.change_limit), Modifier.fillMaxWidth(), onAllow)
+    }
+    PillButton(
+        stringResource(R.string.keep_limit),
+        Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 10.dp),
+        onClick = onKeep,
+    )
+}
+
 /** One tap for the usual ones. A name can be typed for any other. */
 @Composable
 fun SiteForm(taken: Set<String>, onPick: (String) -> Unit, onOther: () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {

@@ -36,14 +36,22 @@ class Limits(
 ) {
     private fun hoursOf(pkg: String) = if (pkg in exempt) emptyList() else rules.hours.filter { pkg in it.apps }
 
-    fun closed(pkg: String): Prompt.Closed? {
-        if (pkg !in exempt && rules.budget(pkg) == 0) return Prompt.Closed(pkg, null)
+    /** Exact end of an active closure for [pkg], or null outside one. [LocalDateTime.MAX] means always blocked. */
+    internal fun closedEnd(pkg: String): LocalDateTime? {
+        if (pkg in exempt) return null
+        if (rules.budget(pkg) == 0) return LocalDateTime.MAX
         val now = at ?: return null
         val zone = ZoneId.systemDefault()
-        val blocked = rules.blockedUntil[pkg]?.takeIf { pkg !in exempt }?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone) }?.takeIf { it > now }
-        val end = (hoursOf(pkg).mapNotNull { it.endFor(now) } + listOfNotNull(blocked)).maxOrNull() ?: return null
+        val blocked = rules.blockedUntil[pkg]?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone) }?.takeIf { it > now }
+        return (hoursOf(pkg).mapNotNull { it.endFor(now) } + listOfNotNull(blocked)).maxOrNull()
+    }
+
+    fun closed(pkg: String): Prompt.Closed? {
+        val end = closedEnd(pkg) ?: return null
+        if (end == LocalDateTime.MAX) return Prompt.Closed(pkg, null)
+        val now = at ?: return null
         // The next morning needs no date. Anything later does.
-        val far = if (end < now.plusHours(18)) null else end.atZone(zone).toInstant().toEpochMilli()
+        val far = if (end < now.plusHours(18)) null else end.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         return Prompt.Closed(pkg, end.hour * 60 + end.minute, far)
     }
 
@@ -162,6 +170,30 @@ class SessionTracker(saved: Map<String, Long> = emptyMap()) {
     /** The session that ends first for the app in front: milliseconds left, and how many there were. */
     fun running(now: Long): Pair<Long, Long>? = setOfNotNull(foreground, within)
         .mapNotNull { pkg -> remaining(pkg, now)?.let { it to maxOf(it, lengths[pkg] ?: it) } }.minByOrNull { it.first }
+
+    /** Whether moving from [current] to [next] lifts or weakens a limit that is blocking an app right now. */
+    fun loosensActiveBlock(now: Long, current: Limits, next: Limits): Boolean =
+        (current.rules.limited - current.exempt).any { pkg -> loosensActiveBlockFor(pkg, now, current, next) }
+
+    private fun loosensActiveBlockFor(pkg: String, now: Long, current: Limits, next: Limits): Boolean {
+        val closedBefore = current.closedEnd(pkg)
+        if (closedBefore != null) {
+            val closedAfter = next.closedEnd(pkg)
+            if (closedAfter == null || closedAfter < closedBefore) return true
+        }
+        val before = opening(pkg, now, current) ?: return false
+        if (before is Prompt.Ask) return false
+        val after = opening(pkg, now, next)
+        if (after == null || after is Prompt.Ask) return true
+        return when (before) {
+            is Prompt.Blocked -> after !is Prompt.Blocked ||
+                before.until == null && after.until != null ||
+                before.until != null && next.breakMinutes(pkg) < current.breakMinutes(pkg)
+            is Prompt.Closed -> after is Prompt.LimitUp
+            is Prompt.LimitUp -> false
+            else -> false
+        }
+    }
 
     /** How long until the answer of [prompt] can change on its own for the app in front. */
     fun nextCheck(now: Long, limits: Limits): Long? {

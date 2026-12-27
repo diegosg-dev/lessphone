@@ -94,6 +94,10 @@ interface LauncherHost {
     fun now(): Long
     fun update(transform: (Prefs) -> Prefs)
     fun changeRules(change: (Rules) -> Rules)
+    /** Whether [change] lifts or weakens a limit that is blocking an app right now. */
+    fun loosensActiveBlock(change: (Rules) -> Rules): Boolean
+    /** Whether clearing today's usage would lift an active daily limit. */
+    fun hasActiveDailyLimit(): Boolean
     fun launch(app: AppEntry)
 
     /** What stands in the way of opening [pkg] right now. */
@@ -202,6 +206,8 @@ private sealed interface Layer {
     data class Delivery(val index: Int) : Panel
     data class ArrivalOf(val app: AppItem) : Panel
     data class HeldItem(val item: Held) : Panel
+    /** Not a data class: each attempt to loosen an active limit starts a fresh wait. */
+    class WaitLoosen(val apply: () -> Unit) : Panel
 }
 
 /** What a website is being added for. */
@@ -352,7 +358,7 @@ fun LauncherRoot(
     }
 
     /** The launcher can ask by itself, but only the service can tell when time is up. */
-    val changeLimits: ChangeRules = { change ->
+    fun applyLimits(change: (Rules) -> Rules, after: () -> Unit = {}) {
         val before = host.prefs.value.chosen.limited
         host.changeRules(change)
         val added = host.prefs.value.chosen.limited - before
@@ -361,7 +367,16 @@ fun LauncherRoot(
         // One that is installed as an app is noticed without looking into the browser.
         if (catalog.sites(added).isNotEmpty()) needSites()
         if (added.isNotEmpty()) needAccess()
+        after()
     }
+
+    /** Applies [change] right away, or after a short wait if it loosens a limit that is blocking right now. */
+    fun changeLimitsWith(after: () -> Unit = {}, change: (Rules) -> Rules) {
+        if (host.loosensActiveBlock(change)) layers.add(Layer.WaitLoosen { applyLimits(change, after) })
+        else applyLimits(change, after)
+    }
+
+    val changeLimits: ChangeRules = { change -> changeLimitsWith(change = change) }
 
     // Only settings need these two, so home does not work them out.
     val slowable by remember(catalog) { lazy { catalog.packages.map { it.entry.place }.toSet() - host.exempt } }
@@ -373,9 +388,9 @@ fun LauncherRoot(
 
     /** Which apps they were is kept for the next time. */
     fun stopSlowing() {
-        if (host.prefs.value.chosen.timed.isEmpty()) return
-        host.update { it.copy(picked = it.chosen.timed) }
-        changeLimits { it.copy(timed = emptySet()) }
+        val current = host.prefs.value.chosen.timed
+        if (current.isEmpty()) return
+        changeLimitsWith(after = { host.update { it.copy(picked = current) } }) { it.copy(timed = emptySet()) }
     }
 
     fun custom(custom: Custom) { layers.add(Layer.CustomTime(custom)) }
@@ -390,8 +405,8 @@ fun LauncherRoot(
     fun toggleSlow(pkg: String) {
         val now = host.prefs.value
         val next = now.slowed(slowable).let { if (pkg in it) it - pkg else it + pkg }
-        host.update { it.withPicked(next) }
-        if (now.chosen.timed.isNotEmpty()) changeLimits { it.copy(timed = next) }
+        if (now.chosen.timed.isNotEmpty()) changeLimitsWith(after = { host.update { it.withPicked(next) } }) { it.copy(timed = next) }
+        else host.update { it.withPicked(next) }
     }
 
     fun use(site: String, use: SiteUse) {
@@ -568,7 +583,11 @@ fun LauncherRoot(
                         }
                         SettingsTarget.Today -> TodayPage(
                             remember(visits, info.time) { host.review() }, catalog, accessEnabled, prefs.slowToLoosen && prefs.rules.hasBudgets, ::needAccess,
-                            onClear = { host.clearUsage(); visits++ }, onWeek = { go(SettingsTarget.Week) }, ::back,
+                            onClear = {
+                                val clear: () -> Unit = { host.clearUsage(); visits++ }
+                                if (host.hasActiveDailyLimit()) layers.add(Layer.WaitLoosen(clear)) else clear()
+                            },
+                            onWeek = { go(SettingsTarget.Week) }, ::back,
                         )
                         SettingsTarget.Week -> remember(visits) { host.review().week }?.let { WeekPage(it, catalog, ::back) }
                         SettingsTarget.Quiet -> QuietPage(
@@ -620,7 +639,7 @@ fun LauncherRoot(
                             hours, prefs, onChange = { next -> changeLimits { it.withHours(next) } },
                             onName = { layers.add(Layer.HoursName(hours.key)) },
                             onApps = { layers.add(Layer.HoursApps(hours.key)) }, onTime = { layers.add(Layer.HoursTime(hours.key, it)) },
-                            onRemove = { layers.remove(shown); changeLimits { r -> r.copy(hours = r.hours.filterNot { it.key == hours.key }) } },
+                            onRemove = { changeLimitsWith(after = { layers.remove(shown) }) { r -> r.copy(hours = r.hours.filterNot { it.key == hours.key }) } },
                             keepStrict, ::back,
                         )
                     }
@@ -673,9 +692,10 @@ fun LauncherRoot(
                         panel, prefs, catalog, host,
                         onShortcut = { layers.remove(panel); open(AppItem(it, it.label)) },
                         onTimed = {
-                            changeLimits { it.toggledTimed(panel.app.entry.place) }
-                            // On its own page the permission takes over; there is no menu to come back to.
-                            if (layers.lastOrNull() != panel) layers.remove(panel)
+                            changeLimitsWith(after = {
+                                // On its own page the permission takes over; there is no menu to come back to.
+                                if (layers.lastOrNull() != panel) layers.remove(panel)
+                            }) { it.toggledTimed(panel.app.entry.place) }
                         },
                         onLimit = { layers.add(Layer.LimitsOf(it)) },
                         onBlock = { layers.add(Layer.Block(panel.app.name, setOf(panel.app.entry.place))) },
@@ -724,8 +744,9 @@ fun LauncherRoot(
                     }
                     is Layer.Block -> BlockForm(
                         panel.name, panel.places, prefs, remember { host.now() }, ::custom,
-                        onBlock = { ms -> layers.remove(panel); changeLimits { it.withBlock(panel.places, host.now() + ms) } },
-                        onUnblock = { layers.remove(panel); changeLimits { it.withoutBlock(panel.places) } },
+                        onBlock = { ms -> layers.remove(panel); applyLimits({ it.withBlock(panel.places, host.now() + ms) }) },
+                        // BlockForm already waited UNBLOCK_WAIT seconds before offering Unblock.
+                        onUnblock = { layers.remove(panel); applyLimits({ it.withoutBlock(panel.places) }) },
                         onClose = ::back,
                     )
                     is Layer.CustomTime -> CustomForm(panel.custom) { value -> layers.remove(panel); panel.custom.onSet(value) }
@@ -776,6 +797,10 @@ fun LauncherRoot(
                         onOpen = { layers.remove(panel); host.openHeld(panel.item) },
                         onPerson = { layers.remove(panel); changeQuiet { it.copy(people = it.people + panel.item.who) } },
                         onApp = { layers.remove(panel); changeQuiet { it.withArrival(panel.item.pkg, Arrival.Now) } },
+                    )
+                    is Layer.WaitLoosen -> LoosenForm(
+                        onAllow = { layers.remove(panel); panel.apply() },
+                        onKeep = ::back,
                     )
                 }
             }

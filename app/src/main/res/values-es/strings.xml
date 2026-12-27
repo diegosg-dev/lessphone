@@ -409,4 +409,8 @@
     </plurals>
     <string name="own_limits_note">Toca un nombre para ponerle su propia pausa y tiempo al día, o para bloquearla.</string>
     <string name="apps_and_sites">Apps y sitios web</string>
+    <string name="active_limit_title">Activo ahora</string>
+    <string name="active_limit_note">Un límite está bloqueando apps ahora mismo. Espera un momento para cambiarlo.</string>
+    <string name="change_limit">Cambiar límite</string>
+    <string name="keep_limit">Mantener el límite</string>
 </resources>

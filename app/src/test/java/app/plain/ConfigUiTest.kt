@@ -691,4 +691,64 @@ class ConfigUiTest {
         assertEquals(mapOf("com.google.android.youtube#short" to 0), host.prefs.value.budgets)
         compose.onNodeWithText("Plain can treat", substring = true).assertIsDisplayed()
     }
+
+    @Test fun removingOrLooseningActiveBlockedHoursRequiresAWait() {
+        val reddit = entry("Reddit").pkg
+        val night = app.plain.core.Hours("n", start = 22 * 60, end = 7 * 60, apps = setOf(reddit), name = "At night")
+        host.update { it.copy(hours = listOf(night)) }
+        host.at = java.time.LocalDateTime.parse("2026-12-25T23:00")
+        openSetting("Blocked hours")
+        tap("At night")
+
+        // Removing while active shows the 30-second wait card; keeping leaves the schedule intact.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Remove").performClick()
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText("Active right now").assertIsDisplayed()
+        compose.onNodeWithText("Change limit").assertDoesNotExist()
+        compose.onNodeWithText("Keep current limit").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
+        assertEquals(listOf(night), host.prefs.value.hours)
+
+        // Waiting 30 seconds allows removing it.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Remove").performClick()
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.mainClock.autoAdvance = true
+        tap("Change limit")
+        assertTrue(host.prefs.value.hours.isEmpty())
+    }
+
+    @Test fun inactiveBlockedHoursAndSlowToLoosenSkipTheShortWait() {
+        val reddit = entry("Reddit").pkg
+        val night = app.plain.core.Hours("n", start = 22 * 60, end = 7 * 60, apps = setOf(reddit), name = "At night")
+        host.update { it.copy(hours = listOf(night), slowToLoosen = true) }
+        host.at = java.time.LocalDateTime.parse("2026-12-25T23:00")
+        openSetting("Blocked hours")
+        tap("At night")
+        // With "Wait a day to loosen" on, the 24-hour wait handles it without the 30-second card.
+        tap("Remove")
+        compose.onNodeWithText("Active right now").assertDoesNotExist()
+        assertTrue(host.prefs.value.chosen.hours.isEmpty())
+        assertEquals(listOf(night), host.prefs.value.rules.hours)
+    }
+
+    @Test fun raisingAReachedDailyLimitRequiresAWait() {
+        val reddit = entry("Reddit").pkg
+        host.update { it.copy(budgets = mapOf(reddit to 30)) }
+        host.use = app.plain.core.AppDay(opens = 2, ms = 30 * 60_000L)
+        openSetting("Daily limits")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reddit")); tap("Reddit")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("No limit").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText("Active right now").assertIsDisplayed()
+        compose.onNodeWithText("Change limit").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(27_000)
+        compose.mainClock.autoAdvance = true
+        tap("Change limit")
+        assertNull(host.prefs.value.rules.budget(reddit))
+    }
 }

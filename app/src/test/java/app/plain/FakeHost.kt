@@ -16,6 +16,7 @@ import app.plain.service.Held
 import app.plain.ui.HomeInfo
 import app.plain.ui.LauncherHost
 import app.plain.ui.SystemPage
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 
 val christmas = HomeInfo("3:40", "Friday, 25th December", 58, monthDay = "25 December")
@@ -39,8 +40,10 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     var heldItems = emptyList<Held>()
     var offered = emptyList<AppEntry>()
     var now = 1_766_700_000_000L
+    var at: LocalDateTime? = null
     var history = Review(listOf(Day("2026-12-25")), emptyList(), AppDay(), null)
     var running = false
+    var endedAt: Map<String, Long> = emptyMap()
     var time: Spent? = null
     var access = true
     var default = true
@@ -63,8 +66,26 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     }
 
     override fun changeRules(change: (Rules) -> Rules) = update { it.withRules(now, change) }
+    override fun loosensActiveBlock(change: (Rules) -> Rules): Boolean {
+        val current = prefs.value
+        if (current.slowToLoosen) return false
+        val next = change(current.chosen.current(now)).current(now)
+        return SessionTracker(endedAt).loosensActiveBlock(
+            0,
+            Limits(current.rules, exempt, at) { use.ms },
+            Limits(next, exempt, at) { use.ms },
+        )
+    }
+    override fun hasActiveDailyLimit(): Boolean {
+        val current = prefs.value
+        if (current.slowToLoosen) return false
+        val limits = Limits(current.rules, exempt, at) { use.ms }
+        return (current.rules.limited - exempt).any { pkg ->
+            (current.rules.budget(pkg) ?: 0) > 0 && (limits.left(pkg) ?: 1L) <= 0L
+        }
+    }
     override fun promptBefore(pkg: String): Prompt? =
-        SessionTracker(if (running) mapOf(pkg to 1_000L) else emptyMap()).opening(pkg, 0, Limits(prefs.value.rules, exempt) { use.ms })
+        SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt).opening(pkg, 0, Limits(prefs.value.rules, exempt, at) { use.ms })
     override fun useToday(pkg: String) = use
     override fun spent(pkg: String) = time
     override fun sessionLeft(pkg: String) = if (running && pkg in prefs.value.timed) 6 * 60_000L else null
