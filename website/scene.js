@@ -39,7 +39,7 @@ scenesEl.forEach(s => s.style.setProperty('--own', s.dataset.bg));
 
 const flat = e => { if (e) console.error(e); root.className = 'flat'; };
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+try { renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: true, alpha: false, powerPreference: 'high-performance' }); }
 catch { flat(); }
 if (renderer) start().catch(flat);
 
@@ -216,7 +216,7 @@ async function start() {
   for (let i = 0; i < 24; i++) {
     const k = (i * 7 + Math.floor(i / 4) * 3) % 10, r = Math.floor(i / 4), x = (COL(i % 4) - 540) * PX, y = (1170 - (r === 5 ? 2090 : ROW(r))) * PX;
     const loose = [0, 3, 7, 8, 12, 15, 18, 21].includes(i) ? rnd(.75, 1) : rnd(0, .1);
-    tiles.push({ k, x, y, loose, dx: x < 0 ? -rnd(.2, .42) : rnd(.3, .8), dy: rnd(-.3, .2), dz: rnd(.6, 1.9), r: [rnd(-.7, .7), rnd(-.8, .8), rnd(-.5, .5)], s: [rnd(-5, 5), rnd(-5, 5), rnd(-4, 4)], wait: rnd(0, .38) + (5 - r) * .035, ph: rnd(0, 6.28), vx: rnd(-1.4, 1.4) });
+    tiles.push({ k, x, y, loose, dx: x < 0 ? -rnd(.2, .42) : rnd(.3, .8), dy: rnd(-.3, .2), dz: rnd(.6, 1.9), r: [rnd(-.7, .7), rnd(-.8, .8), rnd(-.5, .5)], s: [rnd(-5, 5), rnd(-5, 5), rnd(-4, 4)], wait: rnd(0, .38) + (5 - r) * .035, vx: rnd(-1.4, 1.4) });
   }
   const plastic = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, envMapIntensity: .75, toneMapped: false });
   const tileM = many(slab(.262, .262, .076, .06, .012), plastic, 24, cloud);
@@ -225,12 +225,12 @@ async function start() {
   const dotM = many(new THREE.CylinderGeometry(.047, .047, .03, 32).rotateX(Math.PI / 2).translate(.1, .1, .03), new THREE.MeshStandardMaterial({ color: 0xff1f2d, roughness: .5, envMapIntensity: .3, toneMapped: false }), 8, cloud);
   const numM = many(cells(new THREE.PlaneGeometry(.092, .092).translate(.1, .1, .0465), badged.map((_, i) => i)), atlas(8, 4, 96, 96, (g, i) => { const n = badge.get(badged[i]); g.fillStyle = '#fff'; g.font = font(700, n > 9 ? 52 : 62); g.textAlign = 'center'; g.fillText(n, 48, n > 9 ? 66 : 70); }), 8, cloud, 3);
   const tileS = many(...soft(.262, .262, .076, .13, .16), 24, scene, -1), tileP = many(...soft(.262, .262, .076, .035, .42), 24, cloud, 1);
-  function setTiles(p, time) {
+  function setTiles(p, burst) {
     cloud.visible = tileS.visible = p < 1; if (p >= 1) return;
     tiles.forEach((u, i) => {
-      const l = u.loose, f = span(p, u.wait, u.wait + .56), b = Math.sin(time * .8 + u.ph) * .035 * l, h = .035 + u.dz * l + (.5 + u.dz * .6) * out(f);
-      O.position.set(u.x + u.dx * l * (u.dx < 0 ? tight : 1) + u.vx * f, u.y + u.dy * l + b + 1.1 * f - 8.5 * f * f, D / 2 + h);
-      O.rotation.set(u.r[0] * l + u.s[0] * f + b, u.r[1] * l + u.s[1] * f + b * 2, u.r[2] * l + u.s[2] * f); O.updateMatrix();
+      const l = u.loose * burst, f = span(p, u.wait, u.wait + .56), h = .035 + u.dz * l + (.5 + u.dz * .6) * out(f);
+      O.position.set(u.x + u.dx * l * (u.dx < 0 ? tight : 1) + u.vx * f, u.y + u.dy * l + 1.1 * f - 8.5 * f * f, D / 2 + h);
+      O.rotation.set(u.r[0] * l + u.s[0] * f, u.r[1] * l + u.s[1] * f, u.r[2] * l + u.s[2] * f); O.updateMatrix();
       tileM.setMatrixAt(i, O.matrix); glyphM.setMatrixAt(i, O.matrix);
       const j = badged.indexOf(i); if (j >= 0) { dotM.setMatrixAt(j, O.matrix); numM.setMatrixAt(j, O.matrix); }
       tileS.setMatrixAt(i, M.multiplyMatrices(onWall, phone.matrixWorld).multiply(O.matrix));
@@ -302,14 +302,14 @@ async function start() {
   const noteS = many(...soft(NW, NH, .085, .16, .13), 13, scene, -1);
   const call = new THREE.Group(), callF = mesh(noteF, new THREE.MeshBasicMaterial({ map: (() => { const c = sheet(992, 216); label(c.getContext('2d'), 'Mum', 'Incoming call', 0x12c95b, true); return tex(c); })(), transparent: true, depthWrite: false, toneMapped: false }));
   callF.renderOrder = 2; call.add(mesh(noteG, new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: .3 })), callF); desk.add(call);
-  function setNotes(enter, s, leave, time) {
+  function setNotes(enter, s, leave) {
     desk.visible = noteS.visible = enter > .1 && leave < 1; if (!desk.visible) return;
     const e = (enter - .1) / .9 * .5 + s * .9, shrink = Math.max(.001, 1 - inOut(leave)); // arrive while the phone turns
     M.multiplyMatrices(onWall, phone.matrixWorld);
     const shade = new THREE.Matrix4();
     for (const u of notes) {
-      const a = out(span(e, u.at, u.at + .42)), g = inOut(span(s, .46 + u.i * .012, .72 + u.i * .012)), j = 11 - u.i, bob = Math.sin(time * .7 + u.i) * .03 * (1 - g);
-      O.position.set(lerp(lerp(u.sx, u.x, a), 0, g), lerp(lerp(u.sy, u.y, a) + bob, .53 - j * .006, g), lerp(lerp(5.5, u.z, a), D / 2 + .03 + (11 - j) * .044, g) + Math.sin(g * Math.PI) * .35);
+      const a = out(span(e, u.at, u.at + .42)), g = inOut(span(s, .46 + u.i * .012, .72 + u.i * .012)), j = 11 - u.i;
+      O.position.set(lerp(lerp(u.sx, u.x, a), 0, g), lerp(lerp(u.sy, u.y, a), .53 - j * .006, g), lerp(lerp(5.5, u.z, a), D / 2 + .03 + (11 - j) * .044, g) + Math.sin(g * Math.PI) * .35);
       O.rotation.set(lerp(u.rx, 0, g), lerp(u.ry, 0, g), lerp(u.rz * (1 + 3 * (1 - a)), 0, g));
       O.scale.setScalar(shrink); O.updateMatrix();
       noteM.setMatrixAt(u.i, O.matrix); wordM.setMatrixAt(u.i, O.matrix); noteS.setMatrixAt(u.i, g < 1 ? shade.multiplyMatrices(M, O.matrix) : NONE);
@@ -331,7 +331,7 @@ async function start() {
     { x: .5, y: -.02, s: 1.02, rx: -.42, ry: Math.PI - .42, rz: -.3 },
   ];
   const tall = [
-    { x: .1, y: -.55, s: .74, rx: -.4, ry: -.42, rz: .16 },
+    { x: .1, y: -.61, s: .74, rx: -.4, ry: -.42, rz: .16 },
     { x: 0, y: -.42, s: .74, rx: 0, ry: -.22, rz: 0 },
     { x: 0, y: -.46, s: .5, rx: .04, ry: .5, rz: -.04 },
     { x: 0, y: -.4, s: .56, rx: -.16, ry: .34, rz: -.04 },
@@ -339,99 +339,137 @@ async function start() {
     { x: .26, y: -.62, s: .56, rx: -.42, ry: Math.PI - .4, rz: -.35 },
   ];
   let narrow = false;
-  const pose = (T, key) => { const set = narrow ? tall : wide, i = Math.min(4, Math.floor(T)), f = T - i; return lerp(set[i][key], set[i + 1][key], inOut(f)); };
 
   /* ---------- size ---------- */
-  let tight = 1, fit = 1, halfW = 1, halfH = 1, marks = [], VH = 1, moreAt = 0, moreEnd = 1, endAt = 0, faqAt = 0;
-  let ratio = 2, cw = 0, ch = 0, cr = 0, dirty = true;
-  const canvas = $('#stage');
+  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], moreAt = 0, endAt = 0, faqAt = 0;
+  let ratio = 1.75, cw = 0, ch = 0, cr = 0, dirty = true;
+  const canvas = $('#stage'), track = $('#track'), endEl = $('#pricing');
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight; VH = innerHeight; narrow = innerWidth <= 820;
-    // enough pixels to look sharp, never more than about four million
-    const r = Math.min(devicePixelRatio, ratio, Math.sqrt(4.2e6 / (w * h)));
+    // enough pixels to look sharp, never more than about two and a half million
+    const r = Math.min(devicePixelRatio, ratio, Math.sqrt(2.5e6 / (w * h)));
     if (w !== cw || h !== ch || r !== cr) { cw = w; ch = h; cr = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
     camera.aspect = w / h; camera.updateProjectionMatrix();
     halfH = Math.tan(camera.fov * Math.PI / 360) * DIST; halfW = halfH * camera.aspect;
-    fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 700) / 740, .1, 1);
-    marks = scenesEl.map(s => ({ top: s.offsetTop, stay: Math.max(1, s.offsetHeight - VH + parseFloat(getComputedStyle(s).marginBottom)) }));
-    moreAt = more.offsetTop; moreEnd = Math.max(moreAt + 1, moreAt + more.offsetHeight - VH); endAt = marks[5].top; faqAt = faq.offsetTop; dirty = true;
+    fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 900) / 1000, .1, 1);
+    const top = e => e.getBoundingClientRect().top + scrollY;
+    marks = scenesEl.slice(0, 5).map(s => { const t = top(s); return { top: t, end: t + s.offsetHeight }; });
+    moreAt = top(more); endAt = top(endEl); faqAt = top(faq); dirty = true; read();
   }
-  const grounds = scenesEl.map(s => new THREE.Color(s.dataset.bg).convertLinearToSRGB()), ground = new THREE.Color();
-  const copies = scenesEl.map(s => $('.pin', s)), leftEl = $('#left'), leftBar = $('#left-bar'), leftNote = $('#left-note'), days = [...$('#day').children];
 
   /* ---------- keep it smooth on slow machines: fewer pixels, as long as that helps ---------- */
-  let sum = 0, count = 0, before = 0, settled = false, idle = true;
+  let sum = 0, count = 0, before = 0, settled = false;
   function pace(dt) {
     if (settled || dt > .25) return;
-    sum += dt; if (++count < 40) return;
+    sum += dt; if (++count < 24) return;
     const mean = sum / count; sum = count = 0;
-    if (before && mean > before * .9) { settled = true; if (mean > .045) idle = false; return; }
     if (mean < .0195) { before = 0; return; }
-    if (cr <= .7) { settled = true; idle = mean < .045; return; }
+    if (cr <= .7 || (before && mean > before * .9)) { settled = true; return; }
     before = mean; ratio = Math.max(.7, cr * .75); size();
   }
 
-  /* ---------- every frame ---------- */
-  let y = scrollY, mx = 0, my = 0, tx = 0, ty = 0, last = 0, ran = false, minute = new Date().getMinutes();
-  addEventListener('resize', size); new ResizeObserver(size).observe(document.body);
-  if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
-  size();
+  /* ---------- scrolling only chooses the scene ----------
+     The page scrolls like any other. The phone then plays the scene on its own clock,
+     so a wheel, a finger and a slow machine all see the same movement. */
+  let now = 0, atEnd = false, flipped = false, seen = true, lastY = scrollY;
+  const pins = scenesEl.slice(0, 5).map(s => $('.pin', s));
+  function read() {
+    const y = scrollY, leap = Math.abs(y - lastY) > VH * 1.5;
+    if (y < 80 || y < lastY - 4) put('away', false, v => root.classList.toggle('away', v));
+    else if (y > lastY + 4) put('away', true, v => root.classList.toggle('away', v));
+    lastY = y;
+    // the text leaves as soon as it starts to move away, and is there before the next one lands
+    marks.forEach((m, i) => put('on' + i, (m.top - y) < VH * (narrow ? .3 : .7) && (y + VH - m.end) < VH * .24, v => pins[i].classList.toggle('on', v)));
+    let next = 0; marks.forEach((m, i) => { if (m.top < y + VH * .78) next = i; });
+    // behind the black section the phone changes places: it is never in both at once
+    const end = y > (moreAt + endAt - VH) / 2;
+    if (end !== atEnd) { atEnd = end; (end ? endEl : track).prepend(canvas); jump(4); flipped = false; if (end) { const e = place(5); for (const k in e) pose[k].x = e[k]; pose.ry.x -= 2.5; } }
+    if (end && !flipped && endAt < y + VH * .6) { flipped = true; wake(); }
+    seen = end ? endAt < y + VH && faqAt > y : moreAt > y;
+    if (!end && next !== now) { now = next; if (leap) jump(now); wake(); }
+    const flow = y + 70 > moreAt;
+    put('solid', flow, v => root.classList.toggle('solid', v));
+    put('dark', flow ? y + 40 < endAt : now === 4, v => root.classList.toggle('dark', v));
+    put('bg', end ? 5 : now, v => { document.body.style.backgroundColor = scenesEl[v].dataset.bg; });
+    if (dirty) wake();
+  }
+
+  /* ---------- the clocks ---------- */
+  const spring = (o, to, w, dt) => {
+    const d = o.x - to, e = Math.exp(-w * dt), t = (o.v + w * d) * dt;
+    o.x = to + (d + t) * e; o.v = (o.v - w * t) * e;
+    if (Math.abs(o.x - to) < 8e-4 && Math.abs(o.v) < 8e-3) { o.x = to; o.v = 0; return false; }
+    return true;
+  };
+  const at = x => ({ x, v: 0 });
+  const place = i => (narrow ? tall : wide)[i];
+  const pose = Object.fromEntries(Object.entries(wide[0]).map(([k, v]) => [k, at(v)]));
+  const turn = at(0), burst = at(0), tiltX = at(0), tiltY = at(0), LAST = [0, 0, 5, 4.6, 14.3]; // seconds; the pause really takes ten
+  const played = [0, 0, 0, 0, 0]; let fall = 0, tx = 0, ty = 0;
+  const grounds = scenesEl.map(s => new THREE.Color(s.dataset.bg)), ground = grounds[0].clone();
+  function jump(i) { // no journey: be there
+    now = i; turn.x = i; turn.v = 0; burst.x = 1; fall = +(i > 0); played.forEach((_, k) => { played[k] = +(k < i); });
+    const p = place(i); for (const k in p) { pose[k].x = p[k]; pose[k].v = 0; }
+    ground.copy(grounds[atEnd ? 5 : i]); dirty = true;
+  }
+  const toward = (v, to, step) => v < to ? Math.min(to, v + step) : Math.max(to, v - step);
+
+  const leftEl = $('#left'), leftBar = $('#left-bar'), leftNote = $('#left-note'), days = [...$('#day').children];
+  let last = 0, going = false, fresh = true, minute = new Date().getMinutes();
+  function wake() { if (!going && seen && ready) { going = fresh = true; requestAnimationFrame(frame); } }
+  let ready = false;
 
   function frame(ms) {
-    requestAnimationFrame(frame);
-    const dt = (ms - last) / 1000; last = ms;
-    const real = scrollY, k = calm.matches || Math.abs(real - y) > VH * 1.5 ? 1 : 1 - Math.exp(-Math.min(dt, .05) * 16);
-    const was = y; y += (real - y) * k; if (Math.abs(real - y) < .3) y = real;
+    const gap = fresh ? 1 / 60 : (ms - last) / 1000, dt = Math.min(gap, .1); last = ms;
+    if (!seen || ask.open) { going = false; dirty = true; return; }
+    if (!fresh) pace(gap); fresh = false; dirty = false;
 
-    const flow = real > moreAt - VH; // from here the page scrolls like any other
-    put('solid', flow, v => root.classList.toggle('solid', v));
+    let busy = false; const run = v => { if (v) busy = true; };
+    if (calm.matches) { if (atEnd) { const e = place(5); for (const k in e) pose[k].x = e[k]; } else { jump(now); played[now] = 1; dirty = false; } }
+    else {
+      const p = place(atEnd && flipped ? 5 : now);
+      if (!atEnd || flipped) for (const k in p) run(spring(pose[k], p[k], atEnd ? 4.5 : 7, dt));
+      run(spring(turn, now, 6.5, dt)); run(spring(burst, 1, 5, dt));
+      run(spring(tiltX, tx, 8, dt)); run(spring(tiltY, ty, 8, dt));
+      const f = toward(fall, +(now > 0), dt / (now ? 1.25 : .5)); run(f !== fall); fall = f;
+      for (let i = 2; i < 5; i++) { // a scene you left early finishes, or rewinds, quickly
+        const v = now === i ? (turn.x > i - .35 ? toward(played[i], 1, dt / LAST[i]) : played[i]) : toward(played[i], +(now > i), dt / .35);
+        run(v !== played[i] || (now === i && v < 1)); played[i] = v;
+      }
+      const g = grounds[atEnd ? 5 : now]; ground.lerp(g, 1 - Math.exp(-dt * 11));
+      if (Math.abs(ground.r - g.r) + Math.abs(ground.b - g.b) < .002) ground.copy(g); else busy = true;
+    }
+    const T = turn.x;
 
-    // Out of sight behind a section, or behind the dialog: nothing to draw.
-    const off = real > moreAt - VH && real < endAt ? (real < (moreAt + endAt - VH) / 2 ? (real - (moreAt - VH)) / VH : (real - endAt) / VH) : real > faqAt - VH ? (real - (faqAt - VH)) / VH : 0;
-    if (Math.abs(off) >= 1 && !dirty) { if (flow) put('dark', real + 40 < endAt, v => root.classList.toggle('dark', v)); y = real; ran = false; return; }
-    if (ask.open && !dirty) { ran = false; return; }
-
-    const px = mx, py = my, m = 1 - Math.exp(-Math.min(dt, .05) * 5); if (!calm.matches) { mx += (tx - mx) * m; my += (ty - my) * m; }
-    let T = 0; const stay = marks.map(m => clamp((y - m.top) / m.stay));
-    for (let i = 1; i < 5; i++) T += span(y, marks[i].top - VH, marks[i].top);
-    T += span(real, moreAt, moreEnd); // the phone turns over while it is covered
-    const floats = idle && !calm.matches && (T < 1 || (T > 2.3 && T < 4 && stay[3] < .8));
-    if (!floats && !dirty && was === y && Math.abs(px - mx) + Math.abs(py - my) < 1e-4) { ran = false; return; }
-    if (ran && T < 5) pace(dt); ran = true; dirty = false;
-    const time = calm.matches ? 0 : ms / 1000;
-
-    const near = inOut(span(stay[2], .6, .92)) * (1 - smooth(span(T, 2, 2.6)));
-    rig.position.set(pose(T, 'x') * halfW, (pose(T, 'y') + off * 2) * halfH, 0);
-    rig.scale.setScalar(pose(T, 's') * fit * (1 + near * .36));
-    phone.rotation.set(pose(T, 'rx') + my * .16, pose(T, 'ry') * (1 - near * .55) + mx * .26, pose(T, 'rz'));
+    const near = inOut(span(played[2], .6, .92)) * (1 - smooth(span(T, 2, 2.6)));
+    rig.position.set(pose.x.x * halfW, pose.y.x * halfH, 0);
+    rig.scale.setScalar(pose.s.x * fit * (1 + near * .36));
+    phone.rotation.set(pose.rx.x + tiltY.x * .16, pose.ry.x * (1 - near * .55) + tiltX.x * .26, pose.rz.x);
     rig.updateMatrixWorld();
     phoneShadow.matrix.multiplyMatrices(onWall, phone.matrixWorld); phoneShadow.matrixWorldNeedsUpdate = true;
 
-    // One text fades where it stands while the next one rises, so that no screen is empty.
-    for (let i = 0; i < 5; i++) {
-      const d = T - i, o = d >= 0 ? (i === 4 ? 1 : 1 - smooth(span(d, .1, .42))) : 1 - smooth(narrow ? span(-d, .06, .32) : span(-d, .24, .58));
-      put('o' + i, Math.round(o * 50) / 50, v => { copies[i].style.opacity = v; copies[i].style.visibility = v ? 'visible' : 'hidden'; });
-    }
-
-    const drop = span(T + stay[0] * .25 + stay[1] * .3, .12, 1.3);
-    setTiles(drop, time);
-    setFeed(span(T, 1.15, 2), stay[2]);
-    setNotes(span(T, 2, 3), stay[3], span(T, 3.05, 3.6), time);
-    show.noise.value = 1 - smooth(span(drop, .3, .6)); show.words.value = span(drop, .5, 1);
-    show.up.value = +(T >= 1.98 && T < 3); show.quiet.value = smooth(span(T, 2.4, 2.8)); show.ask.value = smooth(span(T, 3.35, 3.75)); show.wait.value = span(stay[4], 0, .7);
+    setTiles(fall, burst.x);
+    setFeed(span(T, 1.05, 1.95), played[2]);
+    setNotes(span(T, 2, 3), played[3], span(T, 3.05, 3.6));
+    show.noise.value = 1 - smooth(span(fall, .2, .5)); show.words.value = span(fall, .35, 1);
+    show.up.value = smooth(span(played[2], .3, .5)); show.quiet.value = smooth(span(T, 2.4, 2.8)); show.ask.value = smooth(span(T, 3.35, 3.75)); show.wait.value = span(played[4], 0, .7);
 
     // the small readings beside the phone
-    const spent = span(stay[2], 0, .56), secs = Math.round(600 * (1 - spent));
-    put('left', secs, s => { leftEl.textContent = `${Math.floor(s / 60)}:${two(s % 60)}`; leftBar.style.width = s / 6 + '%'; });
+    const secs = Math.round(600 * (1 - span(played[2], 0, .56)));
+    put('left', secs, s => { leftEl.textContent = `${Math.floor(s / 60)}:${two(s % 60)}`; leftBar.style.transform = `scaleX(${s / 600})`; });
     put('note', secs === 0, v => { leftNote.textContent = v ? 'Time’s up. Only the feed closes.' : 'left of 10 minutes of Reels today'; });
-    put('day', stay[3] > .82 ? 3 : stay[3] > .6 ? 2 : stay[3] > .3 ? 1 : 0, v => days.forEach((d, i) => d.classList.toggle('on', i < v)));
+    put('day', played[3] > .82 ? 3 : played[3] > .6 ? 2 : played[3] > .3 ? 1 : 0, v => days.forEach((d, i) => d.classList.toggle('on', i < v)));
 
-    const i = Math.min(4, Math.floor(T)); ground.copy(grounds[i]).lerp(grounds[i + 1], i === 4 ? +(T > 4.5) : smooth(span(T - i, .25, .75)));
-    put('bg', `rgb(${[ground.r, ground.g, ground.b].map(v => Math.round(v * 255))})`, v => { document.body.style.backgroundColor = v; });
-    put('dark', flow ? real + 40 < endAt : ground.r < .45, v => root.classList.toggle('dark', v));
+    renderer.setClearColor(ground, 1);
     renderer.render(scene, camera);
+    if (busy || dirty) requestAnimationFrame(frame); else going = false; // nothing moves: nothing is drawn
   }
-  addEventListener('visibilitychange', () => { dirty = true; ran = false; const now = new Date().getMinutes(); if (now !== minute) { minute = now; noisy.redraw(); wordy.redraw(); } });
+  addEventListener('scroll', read, { passive: true });
+  addEventListener('resize', size); new ResizeObserver(size).observe(document.body);
+  if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; wake(); }, { passive: true });
+  ask.addEventListener('close', () => wake());
+  addEventListener('visibilitychange', () => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; noisy.redraw(); wordy.redraw(); } dirty = true; wake(); });
+  size(); if (now) jump(now);
 
   // three.js only follows a material's own reflection strength when the material names its surroundings
   scene.traverse(o => { const m = o.material; if (m && m.envMapIntensity !== undefined && m.envMapIntensity !== 1) m.envMap = scene.environment; });
@@ -442,6 +480,6 @@ async function start() {
   const culled = []; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   renderer.render(scene, camera);
   culled.forEach(o => { o.frustumCulled = true; });
-  root.classList.remove('wait');
-  requestAnimationFrame(frame);
+  root.classList.replace('wait', 'live');
+  ready = true; wake();
 }
