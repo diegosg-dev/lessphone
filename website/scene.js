@@ -10,41 +10,47 @@ const inOut = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const out = t => 1 - (1 - t) ** 3;
 let seed = 7; const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement;
+/* The page is only touched when a value really changes: a write per frame makes scrolling stutter. */
+const written = new Map();
+const put = (key, value, write) => { if (written.get(key) !== value) { written.set(key, value); write(value); } };
 
 /* ---------- the pause, for real ---------- */
+const ask = $('#ask');
 {
-  const ask = $('#ask'), open = $('.open', ask), bar = $('.bar', ask);
+  const open = $('.open', ask), bar = $('.bar', ask);
   let timer, n = 4;
-  const end = () => { clearTimeout(timer); ask.classList.remove('run'); ask.close(); };
+  const stop = () => { clearTimeout(timer); ask.classList.remove('run'); };
   $('#try').onclick = () => {
+    const [wait, visit] = $('[name=level]:checked').value.split(',');
     $('#ask-sub').textContent = `Opened ${n} times today · 12 minutes left`;
+    open.textContent = `Open for ${Math.min(visit, 10)} minutes`; ask.style.setProperty('--for', wait + 's');
     open.hidden = true; bar.hidden = false;
     ask.showModal(); $('.no', ask).focus(); void ask.offsetWidth; ask.classList.add('run');
-    timer = setTimeout(() => { bar.hidden = true; open.hidden = false; }, 10000);
+    timer = setTimeout(() => { bar.hidden = true; open.hidden = false; }, wait * 1000);
   };
-  $('.no', ask).onclick = end;
-  open.onclick = () => { n++; end(); };
-  ask.oncancel = () => { clearTimeout(timer); ask.classList.remove('run'); };
+  $('.no', ask).onclick = () => { stop(); ask.close(); };
+  open.onclick = () => { n++; stop(); ask.close(); };
+  ask.oncancel = stop;
 }
 
-const sections = [...document.querySelectorAll('main > section')];
-sections.forEach(s => s.style.setProperty('--own', s.dataset.bg));
+const scenesEl = [...document.querySelectorAll('.scene')], more = $('#more'), faq = $('#questions');
+scenesEl.forEach(s => s.style.setProperty('--own', s.dataset.bg));
 
+const flat = e => { if (e) console.error(e); root.className = 'flat'; };
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: true, alpha: true, powerPreference: 'high-performance' }); }
-catch { document.documentElement.classList.add('flat'); }
-if (renderer) start().catch(e => { console.error(e); document.documentElement.classList.add('flat'); });
+catch { flat(); }
+if (renderer) start().catch(flat);
 
 async function start() {
-  const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  const load = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
   const [home, timeUp, quiet, asked] = await Promise.all([
-    ...['home', 'time-up', 'quiet', 'ask-limit'].map(n => load(`/screens/${n}.png`)),
+    ...['home', 'time-up', 'quiet', 'ask-limit'].map(n => load(`screens/${n}.webp`)),
     document.fonts.load('500 40px Figtree'), document.fonts.load('400 40px Figtree')]);
   const font = (w, px) => `${w} ${px}px Figtree, sans-serif`;
 
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.VSMShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, .1, 60);
   const DIST = 9.1; camera.position.z = DIST;
@@ -59,12 +65,7 @@ async function start() {
     scene.environment = pm.fromScene(room, .025).texture;
   }
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-  sun.position.set(-2.6, 4.2, 10); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 22; sun.shadow.blurSamples = 16; sun.shadow.bias = -.0005;
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 5, bottom: -5, near: 2, far: 18 });
-  scene.add(sun);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), new THREE.ShadowMaterial({ opacity: .13 }));
-  wall.position.z = -2.1; wall.receiveShadow = true; scene.add(wall);
+  sun.position.set(-2.6, 4.2, 10); scene.add(sun);
 
   /* ---------- geometry ---------- */
   const rounded = (w, h, r) => {
@@ -84,72 +85,117 @@ async function start() {
     g.translate(0, 0, -(d - 2 * b) / 2); return g;
   };
   const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
-  const mesh = (g, m, x = 0, y = 0, z = 0, shadow = false) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = shadow; return o; };
+  const textures = [];
+  const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); textures.push(t); return t; };
+  const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
+  const many = (g, m, n, parent, order = 0) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.renderOrder = order; parent.add(o); return o; };
+  /* many small pictures in one texture, so that a whole group is a single draw */
+  const atlas = (n, cols, w, h, paint) => {
+    const rows = Math.ceil(n / cols), c = sheet(cols * w, rows * h), g = c.getContext('2d');
+    for (let i = 0; i < n; i++) { g.save(); g.translate((i % cols) * w, Math.floor(i / cols) * h); paint(g, i); g.restore(); }
+    const m = new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false });
+    m.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float cell;\nvoid main() {')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (uv + vec2(mod(cell, ${cols}.), ${rows - 1}. - floor(cell / ${cols}.))) / vec2(${cols}., ${rows}.);`);
+    };
+    m.customProgramCacheKey = () => `atlas${cols}x${rows}`;
+    return m;
+  };
+  const cells = (g, list) => { g = g.clone(); g.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(list), 1)); return g; };
+
+  /* ---------- shadows: soft pictures laid on the wall, not computed ones ---------- */
+  const WALL = -2.1, lx = .26, ly = -.42; // how far a shadow slides for each unit of height
+  const soft = (w, h, r, blur, a) => { // the shape alone fills w x h, the blur goes around it
+    const k = 256 / Math.max(w, h), c = sheet((w + blur * 4) * k, (h + blur * 4) * k), g = c.getContext('2d');
+    g.shadowColor = '#000'; g.shadowBlur = blur * k * 1.4; g.shadowOffsetX = 2000; g.beginPath(); g.roundRect(blur * 2 * k - 2000, blur * 2 * k, w * k, h * k, r * k); g.fill();
+    const t = new THREE.CanvasTexture(c); textures.push(t);
+    return [new THREE.PlaneGeometry(w + blur * 4, h + blur * 4), new THREE.MeshBasicMaterial({ map: t, color: 0, opacity: a, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })];
+  };
+  const onWall = new THREE.Matrix4().set(1, 0, lx, -lx * WALL, 0, 1, ly, -ly * WALL, 0, 0, 0, WALL, 0, 0, 0, 1);
+  const M = new THREE.Matrix4(), O = new THREE.Object3D(), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 
   /* ---------- the phone ---------- */
   const W = 1.5, H = 3.12, D = .15, SW = 1.425, SH = SW * 2340 / 1080;
   const rig = new THREE.Group(), phone = new THREE.Group(); rig.add(phone); scene.add(rig);
-  const metal = new THREE.MeshPhysicalMaterial({ color: 0xc9ccd2, metalness: 1, roughness: .24 });
-  phone.add(mesh(slab(W, H, .205, D, .034, 8), metal, 0, 0, 0, true));
-  phone.add(mesh(face(W - .03, H - .03, .19), new THREE.MeshPhysicalMaterial({ color: 0, roughness: .1 }), 0, 0, D / 2 + .001));
-  const screenC = sheet(864, 1872), g2 = screenC.getContext('2d'), screenT = tex(screenC);
-  phone.add(mesh(face(SW, SH, .165), new THREE.MeshPhysicalMaterial({ color: 0, roughness: .2, specularIntensity: .25, envMapIntensity: .3, emissive: 0xffffff, emissiveMap: screenT }), 0, 0, D / 2 + .003));
-  phone.add(mesh(new THREE.CircleGeometry(.03, 32), new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: .05, clearcoat: 1 }), 0, SH / 2 - .085, D / 2 + .005));
+  const metal = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 1, roughness: .24 });
+  phone.add(mesh(slab(W, H, .205, D, .034, 8), metal));
+  phone.add(mesh(face(W - .03, H - .03, .19), new THREE.MeshStandardMaterial({ color: 0, roughness: .1, envMapIntensity: .5 }), 0, 0, D / 2 + .001));
+  phone.add(mesh(new THREE.CircleGeometry(.03, 32), new THREE.MeshBasicMaterial({ color: 0x050507 }), 0, SH / 2 - .085, D / 2 + .005));
   for (const [y, h] of [[.72, .42], [.24, .24]]) phone.add(mesh(slab(.03, h, .015, .05, .008), metal, W / 2 + .006, y, 0));
   {
     const back = new THREE.Group(); back.rotation.y = Math.PI; back.position.z = -D / 2 - .001; phone.add(back);
-    back.add(mesh(face(W - .05, H - .05, .18), new THREE.MeshPhysicalMaterial({ color: 0xbfc3c9, roughness: .4, metalness: .25, clearcoat: .5, clearcoatRoughness: .35 })));
+    back.add(mesh(face(W - .05, H - .05, .18), new THREE.MeshStandardMaterial({ color: 0xbfc3c9, roughness: .4, metalness: .25 })));
     const ring = new THREE.CylinderGeometry(.158, .163, .055, 64).rotateX(Math.PI / 2), lens = new THREE.CircleGeometry(.139, 64), eye = new THREE.CircleGeometry(.06, 48);
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x08090b, roughness: .12, envMapIntensity: .3 }), iris = new THREE.MeshPhysicalMaterial({ color: 0x14182a, roughness: .05, envMapIntensity: .5, metalness: .6 });
-    for (const y of [1.2, .81, .42]) back.add(mesh(ring, metal, -.46, y, .02, true), mesh(lens, glass, -.46, y, .0485), mesh(eye, iris, -.46, y, .0495));
+    const glass = new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: .12, envMapIntensity: .3 }), iris = new THREE.MeshStandardMaterial({ color: 0x14182a, roughness: .05, envMapIntensity: .5, metalness: .6 });
+    for (const y of [1.2, .81, .42]) back.add(mesh(ring, metal, -.46, y, .02), mesh(lens, glass, -.46, y, .0485), mesh(eye, iris, -.46, y, .0495));
     back.add(mesh(new THREE.CircleGeometry(.04, 32), new THREE.MeshStandardMaterial({ color: 0xfff6e2, roughness: .5 }), -.2, 1.2, .002));
   }
 
-  /* ---------- what the phone shows ---------- */
-  const X = g2; X.scale(.8, .8); // draw in the app's own 1080 x 2340
+  const phoneShadow = new THREE.Mesh(...soft(W, H, .2, .34, .3)); phoneShadow.matrixAutoUpdate = false; phoneShadow.renderOrder = -2; phoneShadow.frustumCulled = false; scene.add(phoneShadow);
+
+  /* ---------- what the phone shows ----------
+     Every screen is drawn once. The graphics chip mixes them, so scrolling uploads nothing. */
   const names = ['Calendar', 'WhatsApp', 'Slack', 'Uber', 'Spotify', 'Health', 'Files', 'Telegram'];
   const labels = ['Clips', 'Chat', 'Snap', 'Mail', 'Shop', 'Beat', 'News', 'Date', 'Play', 'Maps', 'Bids', 'Live', 'Feed', 'Food', 'Pics', 'Gems', 'Talk', 'Cash', 'Find', 'Deal'];
   const COL = i => 540 + (i - 1.5) * 246, ROW = r => 520 + r * 292;
-  const text = (s, x, y, f, color, align = 'left') => { X.font = f; X.fillStyle = color; X.textAlign = align; X.fillText(s, x, y); };
-  function drawHome(noise, words) {
-    const now = new Date(), two = n => String(n).padStart(2, '0');
-    if (noise > 0) {
-      X.globalAlpha = noise; X.fillStyle = '#1b35f5'; X.fillRect(0, 0, 1080, 2340);
-      text(`${now.getHours()}:${two(now.getMinutes())}`, 540, 300, font(500, 170), '#fff', 'center');
-      labels.forEach((l, i) => text(l, COL(i % 4), ROW(Math.floor(i / 4)) + 136, font(500, 33), '#fff', 'center'));
-    }
-    const a = span(words, 0, .35); X.globalAlpha = a;
-    X.letterSpacing = '-4px';
-    text(two(now.getHours()), 92, 310, font(500, 252), '#fff'); text(two(now.getMinutes()), 92, 528, font(400, 252), '#fff'); X.letterSpacing = '0px';
+  const small = innerWidth <= 820 ? .6 : .8;
+  const text = (X, s, x, y, f, color, align = 'left') => { X.font = f; X.fillStyle = color; X.textAlign = align; X.fillText(s, x, y); };
+  const page = draw => {
+    const c = sheet(1080 * small, 2340 * small), X = c.getContext('2d'), t = tex(c);
+    t.redraw = () => { X.setTransform(small, 0, 0, small, 0, 0); X.fillStyle = '#000'; X.fillRect(0, 0, 1080, 2340); draw(X); t.needsUpdate = true; };
+    t.redraw(); return t;
+  };
+  const two = n => String(n).padStart(2, '0');
+  const noisy = page(X => {
+    const now = new Date(), l = X.createLinearGradient(0, 0, 700, 2340); l.addColorStop(0, '#3d5bff'); l.addColorStop(.55, '#1b2ff0'); l.addColorStop(1, '#4a16c9'); X.fillStyle = l; X.fillRect(0, 0, 1080, 2340);
+    text(X, `${now.getHours()}:${two(now.getMinutes())}`, 540, 300, font(500, 170), '#fff', 'center');
+    labels.forEach((n, i) => text(X, n, COL(i % 4), ROW(Math.floor(i / 4)) + 136, font(500, 33), '#fff', 'center'));
+  });
+  const wordy = page(X => {
+    const now = new Date(); X.letterSpacing = '-4px';
+    text(X, two(now.getHours()), 92, 310, font(500, 252), '#fff'); text(X, two(now.getMinutes()), 92, 528, font(400, 252), '#fff'); X.letterSpacing = '0px';
     X.fillStyle = '#4a4a4d'; X.fillRect(436, 142, 3, 378);
-    text(now.toLocaleDateString('en', { weekday: 'long' }), 505, 240, font(400, 66), '#fff');
-    text(`${now.getDate()} ${now.toLocaleDateString('en', { month: 'long' })}`, 505, 318, font(400, 54), '#8c8c90');
+    text(X, now.toLocaleDateString('en', { weekday: 'long' }), 505, 240, font(400, 66), '#fff');
+    text(X, `${now.getDate()} ${now.toLocaleDateString('en', { month: 'long' })}`, 505, 318, font(400, 54), '#8c8c90');
     X.drawImage(home, 490, 400, 520, 80, 490, 400, 520, 80);
-    names.forEach((n, i) => { const t = out(span(words, .12 + i * .07, .42 + i * .07)); X.globalAlpha = t; text(n, 74 - (1 - t) * 60, 788 + i * 171, font(400, 66), '#fff'); });
-    X.globalAlpha = span(words, .7, 1); X.drawImage(home, 0, 2150, 1080, 190, 0, 2150, 1080, 190);
-    X.globalAlpha = 1;
-  }
-  function drawWait(p) { // the app's pause: a bar that closes in on its middle
-    X.fillStyle = '#19191b'; X.beginPath(); X.roundRect(60, 702, 960, 937, 104); X.fill();
-    text('Instagram', 540, 890, font(400, 96), '#fff', 'center');
-    text('Opened 4 times today · 12 minutes left', 540, 975, font(400, 45), '#8c8c90', 'center');
+    names.forEach((n, i) => text(X, n, 74, 788 + i * 171, font(400, 66), '#fff'));
+    X.drawImage(home, 0, 2150, 1080, 190, 0, 2150, 1080, 190);
+  });
+  const waiting = page(X => {
+    X.drawImage(asked, 0, 0); X.fillStyle = '#19191b'; X.beginPath(); X.roundRect(60, 702, 960, 937, 104); X.fill();
+    text(X, 'Instagram', 540, 890, font(400, 96), '#fff', 'center');
+    text(X, 'Opened 4 times today · 12 minutes left', 540, 975, font(400, 45), '#8c8c90', 'center');
     X.fillStyle = '#343437'; X.beginPath(); X.roundRect(132, 1190, 816, 16, 8); X.fill();
-    const w = 816 * (1 - p); if (w > 16) { X.fillStyle = '#fff'; X.beginPath(); X.roundRect(540 - w / 2, 1190, w, 16, 8); X.fill(); }
     X.beginPath(); X.roundRect(132, 1417, 816, 156, 78); X.fillStyle = '#fff'; X.fill();
-    text('Not now', 540, 1512, font(500, 47), '#000', 'center');
-  }
-  let shown = '';
-  function draw(s) {
-    const key = Object.values(s).map(v => v.toFixed(3)).join() + new Date().getMinutes();
-    if (key === shown) return; shown = key;
-    X.globalAlpha = 1; X.fillStyle = '#000'; X.fillRect(0, 0, 1080, 2340);
-    if (s.home > 0) { drawHome(s.noise, s.words); }
-    const over = (img, a) => { if (a <= 0) return; X.globalAlpha = a; X.fillStyle = '#000'; X.fillRect(0, 0, 1080, 2340); X.drawImage(img, 0, 0); X.globalAlpha = 1; };
-    over(timeUp, s.timeUp); over(quiet, s.quiet); over(asked, s.ask);
-    if (s.ask > 0 && s.wait < 1) { X.globalAlpha = s.ask; drawWait(s.wait); X.globalAlpha = 1; }
-    screenT.needsUpdate = true;
-  }
+    text(X, 'Not now', 540, 1512, font(500, 47), '#000', 'center');
+  });
+  const still = img => page(X => X.drawImage(img, 0, 0));
+  const show = { tNoise: { value: noisy }, tWords: { value: wordy }, tUp: { value: still(timeUp) }, tQuiet: { value: still(quiet) }, tAsk: { value: still(asked) }, tWait: { value: waiting }, noise: { value: 1 }, words: { value: 0 }, up: { value: 0 }, quiet: { value: 0 }, ask: { value: 0 }, wait: { value: 0 } };
+  const glass = new THREE.MeshStandardMaterial({ color: 0, roughness: .2, envMapIntensity: .12, toneMapped: false });
+  glass.defines.USE_UV = '';
+  glass.onBeforeCompile = s => {
+    Object.assign(s.uniforms, show);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `
+      uniform sampler2D tNoise, tWords, tUp, tQuiet, tAsk, tWait; uniform float noise, words, up, quiet, ask, wait;
+      float at(float v, float a, float b) { return clamp((v - a) / (b - a), 0., 1.); }
+      vec3 screen(vec2 uv) {
+        vec2 dx = dFdx(uv), dy = dFdy(uv), p = vec2(uv.x * 1080., (1. - uv.y) * 2340.);
+        float i = floor((p.y - 678.) / 171.), t = i < 0. ? at(words, 0., .35) : i > 7. ? at(words, .7, 1.) : 1. - pow(1. - at(words, .12 + i * .07, .42 + i * .07), 3.);
+        float slide = i < 0. || i > 7. ? 0. : (1. - t) * 60. / 1080.;
+        vec3 c = textureGrad(tNoise, uv, dx, dy).rgb * noise;
+        c = max(c, textureGrad(tWords, uv + vec2(slide, 0.), dx, dy).rgb * t);
+        c = mix(c, textureGrad(tUp, uv, dx, dy).rgb, up);
+        c = mix(c, textureGrad(tQuiet, uv, dx, dy).rgb, quiet);
+        vec3 card = textureGrad(tWait, uv, dx, dy).rgb;
+        float half_ = 408. * (1. - wait), d = length(vec2(max(abs(p.x - 540.) - half_ + 8., 0.), p.y - 1198.)) - 8.;
+        float on = step(.01, 1. - wait); // the app's own bar: it closes in on its middle, and glows
+        card += on * (vec3(.16) * exp(-max(d, 0.) / 16.)); card = mix(card, vec3(1.), on * (1. - smoothstep(-1.5, 1.5, d)));
+        card = mix(card, textureGrad(tAsk, uv, dx, dy).rgb, smoothstep(.985, 1., wait));
+        return mix(c, card, ask);
+      }
+      void main() {`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = screen(vUv);');
+  };
+  phone.add(mesh(face(SW, SH, .165), glass, 0, 0, D / 2 + .003));
 
   /* ---------- icons: the only things here made to be tapped ---------- */
   const glyphs = [
@@ -163,30 +209,36 @@ async function start() {
     g => { g.beginPath(); g.moveTo(0, 38); g.bezierCurveTo(-70, -6, -34, -56, 0, -20); g.bezierCurveTo(34, -56, 70, -6, 0, 38); g.fill(); },
     g => { g.beginPath(); g.moveTo(8, -46); g.lineTo(-26, 8); g.lineTo(-2, 8); g.lineTo(-8, 46); g.lineTo(28, -10); g.lineTo(4, -10); g.closePath(); g.fill(); },
     g => { g.beginPath(); g.arc(0, -10, 28, Math.PI * .85, Math.PI * .15); g.lineTo(0, 44); g.closePath(); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(0, -10, 10, 0, 7); g.fill(); },
-  ].map(fn => { const c = sheet(192, 192), g = c.getContext('2d'); g.translate(96, 96); g.scale(1.12, 1.12); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; fn(g); return new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false }); });
+  ];
   const hues = [0xff2d2d, 0x12c95b, 0xf0329a, 0x00a9ff, 0xff7a00, 0x7b3dff, 0x14161c, 0xff3d6e, 0xffb800, 0x00b3a6];
-  const paint = hues.map(c => new THREE.MeshPhysicalMaterial({ color: c, roughness: .5, envMapIntensity: .3 }));
-  const tileG = slab(.262, .262, .076, .06, .012), glyphG = new THREE.PlaneGeometry(.215, .215);
-  const dotG = new THREE.CylinderGeometry(.047, .047, .03, 32).rotateX(Math.PI / 2), numG = new THREE.CircleGeometry(.046, 32);
-  const red = new THREE.MeshPhysicalMaterial({ color: 0xff1f2d, roughness: .5, envMapIntensity: .3 });
-  const count = n => { const c = sheet(96, 96), g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = font(700, n > 9 ? 52 : 62); g.textAlign = 'center'; g.fillText(n, 48, n > 9 ? 66 : 70); return new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false }); };
   const PX = SW / 1080, tiles = [], cloud = new THREE.Group(); phone.add(cloud);
+  const badge = new Map([[0, 3], [1, 12], [5, 1], [7, 27], [10, 5], [14, 9], [16, 2], [21, 48]]), badged = [...badge.keys()];
   for (let i = 0; i < 24; i++) {
-    const t = new THREE.Group(), k = (i * 7 + Math.floor(i / 4) * 3) % 10, r = Math.floor(i / 4);
-    t.add(mesh(tileG, paint[k], 0, 0, 0, true), mesh(glyphG, glyphs[k], 0, 0, .031));
-    if ([0, 1, 5, 7, 10, 14, 16, 21].includes(i)) t.add(mesh(dotG, red, .1, .1, .03), mesh(numG, count([3, 12, 1, 27, 5, 9, 2, 48][[0, 1, 5, 7, 10, 14, 16, 21].indexOf(i)]), .1, .1, .0465));
-    const x = (COL(i % 4) - 540) * PX, y = (1170 - (r === 5 ? 2090 : ROW(r))) * PX;
+    const k = (i * 7 + Math.floor(i / 4) * 3) % 10, r = Math.floor(i / 4), x = (COL(i % 4) - 540) * PX, y = (1170 - (r === 5 ? 2090 : ROW(r))) * PX;
     const loose = [0, 3, 7, 8, 12, 15, 18, 21].includes(i) ? rnd(.75, 1) : rnd(0, .1);
-    Object.assign(t.userData, { x, y, loose, dx: x < 0 ? -rnd(.2, .42) : rnd(.3, .8), dy: rnd(-.3, .2), dz: rnd(.6, 1.9), r: [rnd(-.7, .7), rnd(-.8, .8), rnd(-.5, .5)], s: [rnd(-5, 5), rnd(-5, 5), rnd(-4, 4)], wait: rnd(0, .38) + (5 - r) * .035, ph: rnd(0, 6.28), vx: rnd(-1.4, 1.4) });
-    tiles.push(t); cloud.add(t);
+    tiles.push({ k, x, y, loose, dx: x < 0 ? -rnd(.2, .42) : rnd(.3, .8), dy: rnd(-.3, .2), dz: rnd(.6, 1.9), r: [rnd(-.7, .7), rnd(-.8, .8), rnd(-.5, .5)], s: [rnd(-5, 5), rnd(-5, 5), rnd(-4, 4)], wait: rnd(0, .38) + (5 - r) * .035, ph: rnd(0, 6.28), vx: rnd(-1.4, 1.4) });
   }
+  const plastic = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, envMapIntensity: .75, toneMapped: false });
+  const tileM = many(slab(.262, .262, .076, .06, .012), plastic, 24, cloud);
+  tiles.forEach((t, i) => tileM.setColorAt(i, new THREE.Color(hues[t.k])));
+  const glyphM = many(cells(new THREE.PlaneGeometry(.215, .215).translate(0, 0, .0315), tiles.map(t => t.k)), atlas(10, 5, 192, 192, (g, i) => { g.translate(96, 96); g.scale(1.12, 1.12); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; if (i === 9) { const c = sheet(192, 192), h = c.getContext('2d'); h.translate(96, 96); h.fillStyle = '#fff'; glyphs[9](h); g.drawImage(c, -96, -96); } else glyphs[i](g); }), 24, cloud, 2);
+  const dotM = many(new THREE.CylinderGeometry(.047, .047, .03, 32).rotateX(Math.PI / 2).translate(.1, .1, .03), new THREE.MeshStandardMaterial({ color: 0xff1f2d, roughness: .5, envMapIntensity: .3, toneMapped: false }), 8, cloud);
+  const numM = many(cells(new THREE.PlaneGeometry(.092, .092).translate(.1, .1, .0465), badged.map((_, i) => i)), atlas(8, 4, 96, 96, (g, i) => { const n = badge.get(badged[i]); g.fillStyle = '#fff'; g.font = font(700, n > 9 ? 52 : 62); g.textAlign = 'center'; g.fillText(n, 48, n > 9 ? 66 : 70); }), 8, cloud, 3);
+  const tileS = many(...soft(.262, .262, .076, .13, .16), 24, scene, -1), tileP = many(...soft(.262, .262, .076, .035, .42), 24, cloud, 1);
   function setTiles(p, time) {
-    cloud.visible = p < 1; if (p >= 1) return;
-    for (const t of tiles) {
-      const u = t.userData, f = span(p, u.wait, u.wait + .56), b = Math.sin(time * .8 + u.ph) * .035 * u.loose, l = u.loose;
-      t.position.set(u.x + u.dx * l * (u.dx < 0 ? tight : 1) + u.vx * f, u.y + u.dy * l + b + 1.1 * f - 8.5 * f * f, D / 2 + .035 + u.dz * l + (.5 + u.dz * .6) * out(f));
-      t.rotation.set(u.r[0] * l + u.s[0] * f + b, u.r[1] * l + u.s[1] * f + b * 2, u.r[2] * l + u.s[2] * f);
-    }
+    cloud.visible = tileS.visible = p < 1; if (p >= 1) return;
+    tiles.forEach((u, i) => {
+      const l = u.loose, f = span(p, u.wait, u.wait + .56), b = Math.sin(time * .8 + u.ph) * .035 * l, h = .035 + u.dz * l + (.5 + u.dz * .6) * out(f);
+      O.position.set(u.x + u.dx * l * (u.dx < 0 ? tight : 1) + u.vx * f, u.y + u.dy * l + b + 1.1 * f - 8.5 * f * f, D / 2 + h);
+      O.rotation.set(u.r[0] * l + u.s[0] * f + b, u.r[1] * l + u.s[1] * f + b * 2, u.r[2] * l + u.s[2] * f); O.updateMatrix();
+      tileM.setMatrixAt(i, O.matrix); glyphM.setMatrixAt(i, O.matrix);
+      const j = badged.indexOf(i); if (j >= 0) { dotM.setMatrixAt(j, O.matrix); numM.setMatrixAt(j, O.matrix); }
+      tileS.setMatrixAt(i, M.multiplyMatrices(onWall, phone.matrixWorld).multiply(O.matrix));
+      // and a tighter one on the glass, for those still close to it
+      const near = 1 - span(h, .12, .6);
+      if (near > 0) { O.position.set(O.position.x + h * .3, O.position.y - h * .5, D / 2 + .006); O.rotation.set(0, 0, O.rotation.z); O.scale.setScalar(near); O.updateMatrix(); O.scale.setScalar(1); tileP.setMatrixAt(i, O.matrix); } else tileP.setMatrixAt(i, NONE);
+    });
+    for (const m of [tileM, glyphM, dotM, numM, tileS, tileP]) m.instanceMatrix.needsUpdate = true;
   }
 
   /* ---------- the feed: one ribbon through the phone ---------- */
@@ -211,53 +263,62 @@ async function start() {
     return tex(c);
   });
   const CH = SH + .07, SEG = 28, R = 3.1, FLAT = SH / 2 - .1, strip = new THREE.Group(); phone.add(strip);
+  strip.position.z = D / 2 + .012;
   const cards = [-2, -1, 0, 1, 2].map(k => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH, 1, SEG), new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, toneMapped: false }));
-    m.castShadow = true; m.userData.k = k; m.frustumCulled = false; strip.add(m); return m;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH, 1, SEG), new THREE.MeshBasicMaterial({ map: clips[0], transparent: true, side: THREE.DoubleSide, toneMapped: false }));
+    m.userData.k = k; m.frustumCulled = false; m.renderOrder = 1; strip.add(m); return m;
   });
-  function setFeed(enter, s, time) {
-    const cut = inOut(span(s, .56, .82)); strip.visible = enter > .02 && cut < 1; if (!strip.visible) return;
-    const run = 11 * out(span(s, -.12, .54)) + (calm.matches ? 0 : (time * .12 % 6) * 0), roll = run - (1 - inOut(enter)) * 3.2, base = Math.round(roll), part = roll - base;
+  const feedShadow = new THREE.Mesh(...soft(SW, SH * 2.1, .2, .3, .2)); feedShadow.matrixAutoUpdate = false; feedShadow.renderOrder = -1; feedShadow.frustumCulled = false; scene.add(feedShadow);
+  function setFeed(enter, s) {
+    const cut = inOut(span(s, .56, .82)); strip.visible = feedShadow.visible = enter > .02 && cut < 1; if (!strip.visible) return;
+    const roll = 11 * out(span(s, -.12, .54)) - (1 - inOut(enter)) * 3.2, base = Math.round(roll), part = roll - base;
     for (const m of cards) {
       const k = m.userData.k, n = base - k, c = (k + part) * CH, p = m.geometry.attributes.position;
-      const side = Math.sign(k), fly = side * cut * 5.5;
+      const side = Math.sign(k), fly = side * cut * 5.5, lift = cut * .6 * Math.abs(side);
       for (let j = 0; j <= SEG; j++) {
         let y = c + SH / 2 - j / SEG * SH, z = 0, a = Math.abs(y) - FLAT;
         if (a > 0) { const th = Math.min(a / R, 2); y = Math.sign(y) * (FLAT + R * Math.sin(th)); z = -R * (1 - Math.cos(th)); }
-        p.setY(j * 2, y + fly); p.setY(j * 2 + 1, y + fly); p.setZ(j * 2, z + cut * .6 * Math.abs(side)); p.setZ(j * 2 + 1, z + cut * .6 * Math.abs(side));
+        p.setY(j * 2, y + fly); p.setY(j * 2 + 1, y + fly); p.setZ(j * 2, z + lift); p.setZ(j * 2 + 1, z + lift);
       }
       p.needsUpdate = true;
-      m.visible = n <= 11 + 2 && !(enter < 1 && n < -4);
-      const t = clips[((n % 6) + 6) % 6]; if (m.material.map !== t) { m.material.map = t; m.material.needsUpdate = true; }
-      m.material.opacity = k ? 1 : 1 - span(cut, 0, .35); m.castShadow = cut < .25;
+      m.visible = n <= 13 && !(enter < 1 && n < -4);
+      m.material.map = clips[((n % 6) + 6) % 6];
+      m.material.opacity = k ? 1 : 1 - span(cut, 0, .35);
     }
-    strip.position.z = D / 2 + .012;
+    feedShadow.material.opacity = .2 * inOut(span(enter, .3, 1)) * (1 - span(cut, 0, .5));
+    feedShadow.matrix.multiplyMatrices(onWall, phone.matrixWorld); feedShadow.matrixWorldNeedsUpdate = true;
   }
 
   /* ---------- notifications ---------- */
   const said = [['Shop', 'Your basket misses you', 4], ['Clips', 'New video: 9 facts about ducks', 0], ['Pics', 'luca_ and 14 others liked this', 2], ['Mail', '−20 % ends tonight', 3], ['Bids', 'Someone outbid you', 8], ['News', 'You won’t want to miss this', 6], ['Beat', 'Your weekly mix is ready', 5], ['Date', 'You have a new admirer', 7], ['Maps', 'Rate your visit to Car Park B', 9], ['Chat', 'Football group: 63 messages', 1], ['Clips', 'Trending near you', 0], ['Shop', 'Order again?', 4]];
-  const NW = 1.24, NH = .27, noteG = slab(NW, NH, .085, .034, .01), noteF = face(NW, NH, .085), white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .45 }), black = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: .3, clearcoat: .6 });
+  const NW = 1.24, NH = .27, noteG = slab(NW, NH, .085, .034, .01, 3), noteF = new THREE.PlaneGeometry(NW, NH).translate(0, 0, .0185);
   const css = c => '#' + c.toString(16).padStart(6, '0');
-  const label = (a, b, dot, dark) => { const c = sheet(992, 216), g = c.getContext('2d'); g.fillStyle = css(dot); g.beginPath(); g.roundRect(40, 50, 116, 116, 34); g.fill(); g.fillStyle = dark ? '#fff' : '#0a0a0b'; g.font = font(600, 50); g.fillText(a, 192, 96); g.fillStyle = dark ? '#b9babf' : '#5c5e64'; g.font = font(400, 47); g.fillText(b, 192, 157); return new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false }); };
+  const label = (g, a, b, dot, dark) => { g.fillStyle = css(dot); g.beginPath(); g.roundRect(40, 50, 116, 116, 34); g.fill(); g.fillStyle = dark ? '#fff' : '#0a0a0b'; g.font = font(600, 50); g.fillText(a, 192, 96); g.fillStyle = dark ? '#b9babf' : '#5c5e64'; g.font = font(400, 47); g.fillText(b, 192, 157); };
   const desk = new THREE.Group(); phone.add(desk);
   const spots = [[-1.3, 1.08, .8], [1.3, 1.3, .5], [-1.5, .42, .35], [1.45, .75, 1.2], [.15, .8, 1.5], [-1.35, -.3, 1.3], [1.5, -.1, .4], [.35, -.55, 1.5], [-1.3, -1.15, .5], [1.35, -.95, 1.1], [-.3, -1.75, .9], [1.1, -1.7, .35]];
-  const notes = said.map(([a, b, c], i) => {
-    const n = new THREE.Group(); n.add(mesh(noteG, white, 0, 0, 0, true), mesh(noteF, label(a, b, hues[c]), 0, 0, .0185));
-    const [x, y, z] = spots[i]; n.userData = { x, y, z, i, at: rnd(0, .16), sx: x * 3.4 + rnd(-1, 1), sy: y * 2 + rnd(-1, 1), rx: rnd(-.25, .25), ry: rnd(-.3, .3), rz: rnd(-.16, .16) }; desk.add(n); return n;
-  });
-  const call = new THREE.Group(); call.add(mesh(noteG, black, 0, 0, 0, true), mesh(noteF, label('Mum', 'Incoming call', 0x12c95b, true), 0, 0, .0185)); desk.add(call);
+  const notes = said.map((_, i) => { const [x, y, z] = spots[i]; return { x, y, z, i, at: rnd(0, .16), sx: x * 3.4 + rnd(-1, 1), sy: y * 2 + rnd(-1, 1), rx: rnd(-.25, .25), ry: rnd(-.3, .3), rz: rnd(-.16, .16) }; });
+  const noteM = many(noteG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45 }), 12, desk);
+  const wordM = many(cells(noteF, said.map((_, i) => i)), atlas(12, 2, 992, 216, (g, i) => label(g, said[i][0], said[i][1], hues[said[i][2]])), 12, desk, 2);
+  const noteS = many(...soft(NW, NH, .085, .16, .13), 13, scene, -1);
+  const call = new THREE.Group(), callF = mesh(noteF, new THREE.MeshBasicMaterial({ map: (() => { const c = sheet(992, 216); label(c.getContext('2d'), 'Mum', 'Incoming call', 0x12c95b, true); return tex(c); })(), transparent: true, depthWrite: false, toneMapped: false }));
+  callF.renderOrder = 2; call.add(mesh(noteG, new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: .3 })), callF); desk.add(call);
   function setNotes(enter, s, leave, time) {
-    desk.visible = enter > .3 && leave < 1; if (!desk.visible) return;
-    const e = (enter - .3) / .7 * .5 + s * .9; // arrive while the phone turns
-    for (const n of notes) {
-      const u = n.userData, a = out(span(e, u.at, u.at + .42)), g = inOut(span(s, .46 + u.i * .012, .72 + u.i * .012)), j = 11 - u.i, bob = Math.sin(time * .7 + u.i) * .03 * (1 - g);
-      n.position.set(lerp(lerp(u.sx, u.x, a), 0, g), lerp(lerp(u.sy, u.y, a) + bob, .53 - j * .006, g), lerp(lerp(5.5, u.z, a), D / 2 + .03 + (11 - j) * .044, g) + Math.sin(g * Math.PI) * .35);
-      n.rotation.set(lerp(u.rx, 0, g), lerp(u.ry, 0, g), lerp(u.rz * (1 + 3 * (1 - a)), 0, g));
-      n.scale.setScalar(Math.max(.001, 1 - inOut(leave)));
+    desk.visible = noteS.visible = enter > .1 && leave < 1; if (!desk.visible) return;
+    const e = (enter - .1) / .9 * .5 + s * .9, shrink = Math.max(.001, 1 - inOut(leave)); // arrive while the phone turns
+    M.multiplyMatrices(onWall, phone.matrixWorld);
+    const shade = new THREE.Matrix4();
+    for (const u of notes) {
+      const a = out(span(e, u.at, u.at + .42)), g = inOut(span(s, .46 + u.i * .012, .72 + u.i * .012)), j = 11 - u.i, bob = Math.sin(time * .7 + u.i) * .03 * (1 - g);
+      O.position.set(lerp(lerp(u.sx, u.x, a), 0, g), lerp(lerp(u.sy, u.y, a) + bob, .53 - j * .006, g), lerp(lerp(5.5, u.z, a), D / 2 + .03 + (11 - j) * .044, g) + Math.sin(g * Math.PI) * .35);
+      O.rotation.set(lerp(u.rx, 0, g), lerp(u.ry, 0, g), lerp(u.rz * (1 + 3 * (1 - a)), 0, g));
+      O.scale.setScalar(shrink); O.updateMatrix();
+      noteM.setMatrixAt(u.i, O.matrix); wordM.setMatrixAt(u.i, O.matrix); noteS.setMatrixAt(u.i, g < 1 ? shade.multiplyMatrices(M, O.matrix) : NONE);
     }
     const c = out(span(s, .16, .42));
-    call.position.set(lerp(2.6, 0, c), lerp(2.2, 1.32, c), lerp(5, D / 2 + .05, c)); call.rotation.set(0, lerp(-.6, 0, c), lerp(.5, 0, c));
-    call.visible = c > 0; call.scale.setScalar(Math.max(.001, 1 - inOut(leave)));
+    O.position.set(lerp(2.6, 0, c), lerp(2.2, 1.32, c), lerp(5, D / 2 + .05, c)); O.rotation.set(0, lerp(-.6, 0, c), lerp(.5, 0, c)); O.updateMatrix();
+    call.position.copy(O.position); call.rotation.copy(O.rotation); call.scale.copy(O.scale); call.visible = c > 0;
+    noteS.setMatrixAt(12, c > 0 && c < 1 ? shade.multiplyMatrices(M, O.matrix) : NONE); O.scale.setScalar(1);
+    for (const m of [noteM, wordM, noteS]) m.instanceMatrix.needsUpdate = true;
   }
 
   /* ---------- where the phone stands: x and y in half screens ---------- */
@@ -274,58 +335,113 @@ async function start() {
     { x: 0, y: -.42, s: .74, rx: 0, ry: -.22, rz: 0 },
     { x: 0, y: -.46, s: .5, rx: .04, ry: .5, rz: -.04 },
     { x: 0, y: -.4, s: .56, rx: -.16, ry: .34, rz: -.04 },
-    { x: 0, y: -.5, s: .84, rx: 0, ry: -.14, rz: 0 },
-    { x: .32, y: -.86, s: .6, rx: -.42, ry: Math.PI - .4, rz: -.35 },
+    { x: 0, y: -.64, s: .84, rx: 0, ry: -.14, rz: 0 },
+    { x: .26, y: -.62, s: .56, rx: -.42, ry: Math.PI - .4, rz: -.35 },
   ];
-  const pose = (T, key) => { const set = innerWidth <= 820 ? tall : wide, i = Math.min(4, Math.floor(T)), f = T - i; return lerp(set[i][key], set[i + 1][key], inOut(f)); };
+  let narrow = false;
+  const pose = (T, key) => { const set = narrow ? tall : wide, i = Math.min(4, Math.floor(T)), f = T - i; return lerp(set[i][key], set[i + 1][key], inOut(f)); };
 
-  let tight = 1, fit = 1, ratio = 2, slow = 0, halfW = 1, halfH = 1, marks = [], VH = 1;
+  /* ---------- size ---------- */
+  let tight = 1, fit = 1, halfW = 1, halfH = 1, marks = [], VH = 1, moreAt = 0, moreEnd = 1, endAt = 0, faqAt = 0;
+  let ratio = 2, cw = 0, ch = 0, cr = 0, dirty = true;
+  const canvas = $('#stage');
   function size() {
-    const c = $('#stage'), w = c.clientWidth, h = c.clientHeight; VH = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, ratio, w <= 820 ? 2 : 1.75)); renderer.setSize(w, h, false);
+    const w = canvas.clientWidth, h = canvas.clientHeight; VH = innerHeight; narrow = innerWidth <= 820;
+    // enough pixels to look sharp, never more than about four million
+    const r = Math.min(devicePixelRatio, ratio, Math.sqrt(4.2e6 / (w * h)));
+    if (w !== cw || h !== ch || r !== cr) { cw = w; ch = h; cr = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
     camera.aspect = w / h; camera.updateProjectionMatrix();
     halfH = Math.tan(camera.fov * Math.PI / 360) * DIST; halfW = halfH * camera.aspect;
-    fit = innerWidth <= 820 ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = innerWidth <= 820 ? 1 : clamp((innerWidth - 700) / 740, .1, 1);
-    marks = sections.map(s => ({ top: s.offsetTop, stay: Math.max(1, s.offsetHeight - VH) })); dirty = true;
+    fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 700) / 740, .1, 1);
+    marks = scenesEl.map(s => ({ top: s.offsetTop, stay: Math.max(1, s.offsetHeight - VH + parseFloat(getComputedStyle(s).marginBottom)) }));
+    moreAt = more.offsetTop; moreEnd = Math.max(moreAt + 1, moreAt + more.offsetHeight - VH); endAt = marks[5].top; faqAt = faq.offsetTop; dirty = true;
   }
-  const grounds = sections.map(s => new THREE.Color(s.dataset.bg).convertLinearToSRGB()), ground = new THREE.Color();
-  const root = document.documentElement, pins = sections.map(s => $('.pin', s));
+  const grounds = scenesEl.map(s => new THREE.Color(s.dataset.bg).convertLinearToSRGB()), ground = new THREE.Color();
+  const copies = scenesEl.map(s => $('.pin', s)), leftEl = $('#left'), leftBar = $('#left-bar'), leftNote = $('#left-note'), days = [...$('#day').children];
 
-  let y = scrollY, dirty = true, mx = 0, my = 0, tx = 0, ty = 0, last = 0;
+  /* ---------- keep it smooth on slow machines: fewer pixels, as long as that helps ---------- */
+  let sum = 0, count = 0, before = 0, settled = false, idle = true;
+  function pace(dt) {
+    if (settled || dt > .25) return;
+    sum += dt; if (++count < 40) return;
+    const mean = sum / count; sum = count = 0;
+    if (before && mean > before * .9) { settled = true; if (mean > .045) idle = false; return; }
+    if (mean < .0195) { before = 0; return; }
+    if (cr <= .7) { settled = true; idle = mean < .045; return; }
+    before = mean; ratio = Math.max(.7, cr * .75); size();
+  }
+
+  /* ---------- every frame ---------- */
+  let y = scrollY, mx = 0, my = 0, tx = 0, ty = 0, last = 0, ran = false, minute = new Date().getMinutes();
   addEventListener('resize', size); new ResizeObserver(size).observe(document.body);
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; } }, { passive: true });
+  if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
   size();
 
   function frame(ms) {
     requestAnimationFrame(frame);
-    const dt = Math.min(.05, (ms - last) / 1000); last = ms;
-    if (ratio > 1 && !document.hidden) { slow = dt > .022 ? slow + 1 : Math.max(0, slow - 1); if (slow > 45) { ratio = Math.max(1, Math.min(ratio, devicePixelRatio) - .35); slow = 0; size(); } }
-    const time = calm.matches ? 0 : ms / 1000, k = calm.matches ? 1 : 1 - Math.exp(-dt * 9);
-    const before = y; y += (scrollY - y) * k; if (Math.abs(scrollY - y) < .3) y = scrollY;
-    const px = mx; mx += ((calm.matches ? 0 : tx) - mx) * k * .5; my += ((calm.matches ? 0 : ty) - my) * k * .5;
+    const dt = (ms - last) / 1000; last = ms;
+    const real = scrollY, k = calm.matches || Math.abs(real - y) > VH * 1.5 ? 1 : 1 - Math.exp(-Math.min(dt, .05) * 16);
+    const was = y; y += (real - y) * k; if (Math.abs(real - y) < .3) y = real;
 
+    const flow = real > moreAt - VH; // from here the page scrolls like any other
+    put('solid', flow, v => root.classList.toggle('solid', v));
+
+    // Out of sight behind a section, or behind the dialog: nothing to draw.
+    const off = real > moreAt - VH && real < endAt ? (real < (moreAt + endAt - VH) / 2 ? (real - (moreAt - VH)) / VH : (real - endAt) / VH) : real > faqAt - VH ? (real - (faqAt - VH)) / VH : 0;
+    if (Math.abs(off) >= 1 && !dirty) { if (flow) put('dark', real + 40 < endAt, v => root.classList.toggle('dark', v)); y = real; ran = false; return; }
+    if (ask.open && !dirty) { ran = false; return; }
+
+    const px = mx, py = my, m = 1 - Math.exp(-Math.min(dt, .05) * 5); if (!calm.matches) { mx += (tx - mx) * m; my += (ty - my) * m; }
     let T = 0; const stay = marks.map(m => clamp((y - m.top) / m.stay));
-    marks.forEach((m, i) => { if (i) T += span(y, m.top - VH, m.top); });
-    const alive = T < 1 || (T > 2.3 && T < 4);
-    if (!alive && !dirty && before === y && Math.abs(px - mx) < 1e-5) return; dirty = false;
+    for (let i = 1; i < 5; i++) T += span(y, marks[i].top - VH, marks[i].top);
+    T += span(real, moreAt, moreEnd); // the phone turns over while it is covered
+    const floats = idle && !calm.matches && (T < 1 || (T > 2.3 && T < 4 && stay[3] < .8));
+    if (!floats && !dirty && was === y && Math.abs(px - mx) + Math.abs(py - my) < 1e-4) { ran = false; return; }
+    if (ran && T < 5) pace(dt); ran = true; dirty = false;
+    const time = calm.matches ? 0 : ms / 1000;
 
-    rig.position.set(pose(T, 'x') * halfW, pose(T, 'y') * halfH, 0); const near = inOut(span(stay[2], .6, .92)) * (1 - smooth(span(T, 2, 2.6)));
+    const near = inOut(span(stay[2], .6, .92)) * (1 - smooth(span(T, 2, 2.6)));
+    rig.position.set(pose(T, 'x') * halfW, (pose(T, 'y') + off * 2) * halfH, 0);
     rig.scale.setScalar(pose(T, 's') * fit * (1 + near * .36));
     phone.rotation.set(pose(T, 'rx') + my * .16, pose(T, 'ry') * (1 - near * .55) + mx * .26, pose(T, 'rz'));
+    rig.updateMatrixWorld();
+    phoneShadow.matrix.multiplyMatrices(onWall, phone.matrixWorld); phoneShadow.matrixWorldNeedsUpdate = true;
 
-    pins.forEach((p, i) => { const o = 1 - smooth(span(Math.abs(T - i), .06, .32)); p.style.opacity = o; p.style.visibility = o ? 'visible' : 'hidden'; });
+    // One text fades where it stands while the next one rises, so that no screen is empty.
+    for (let i = 0; i < 5; i++) {
+      const d = T - i, o = d >= 0 ? (i === 4 ? 1 : 1 - smooth(span(d, .1, .42))) : 1 - smooth(narrow ? span(-d, .06, .32) : span(-d, .24, .58));
+      put('o' + i, Math.round(o * 50) / 50, v => { copies[i].style.opacity = v; copies[i].style.visibility = v ? 'visible' : 'hidden'; });
+    }
 
     const drop = span(T + stay[0] * .25 + stay[1] * .3, .12, 1.3);
     setTiles(drop, time);
-    setFeed(span(T, 1.15, 2), stay[2], time);
+    setFeed(span(T, 1.15, 2), stay[2]);
     setNotes(span(T, 2, 3), stay[3], span(T, 3.05, 3.6), time);
-    draw({ home: 1, noise: 1 - smooth(span(drop, .3, .6)), words: span(drop, .5, 1), timeUp: +(T >= 1.98 && T < 3), quiet: smooth(span(T, 2.4, 2.8)), ask: smooth(span(T, 3.35, 3.75)), wait: span(stay[4], 0, .6) });
+    show.noise.value = 1 - smooth(span(drop, .3, .6)); show.words.value = span(drop, .5, 1);
+    show.up.value = +(T >= 1.98 && T < 3); show.quiet.value = smooth(span(T, 2.4, 2.8)); show.ask.value = smooth(span(T, 3.35, 3.75)); show.wait.value = span(stay[4], 0, .7);
 
-    const i = Math.min(4, Math.floor(T)); ground.copy(grounds[i]).lerp(grounds[i + 1], smooth(span(T - i, .25, .75)));
-    const css = `rgb(${[ground.r, ground.g, ground.b].map(v => Math.round(v * 255))})`; root.style.setProperty('--bg', css);
-    const dark = ground.r < .45; root.classList.toggle('dark', dark); root.style.setProperty('--nav', dark ? '#fff' : '#0a0a0b');
+    // the small readings beside the phone
+    const spent = span(stay[2], 0, .56), secs = Math.round(600 * (1 - spent));
+    put('left', secs, s => { leftEl.textContent = `${Math.floor(s / 60)}:${two(s % 60)}`; leftBar.style.width = s / 6 + '%'; });
+    put('note', secs === 0, v => { leftNote.textContent = v ? 'Time’s up. Only the feed closes.' : 'left of 10 minutes of Reels today'; });
+    put('day', stay[3] > .82 ? 3 : stay[3] > .6 ? 2 : stay[3] > .3 ? 1 : 0, v => days.forEach((d, i) => d.classList.toggle('on', i < v)));
+
+    const i = Math.min(4, Math.floor(T)); ground.copy(grounds[i]).lerp(grounds[i + 1], i === 4 ? +(T > 4.5) : smooth(span(T - i, .25, .75)));
+    put('bg', `rgb(${[ground.r, ground.g, ground.b].map(v => Math.round(v * 255))})`, v => { document.body.style.backgroundColor = v; });
+    put('dark', flow ? real + 40 < endAt : ground.r < .45, v => root.classList.toggle('dark', v));
     renderer.render(scene, camera);
   }
-  document.addEventListener('visibilitychange', () => { dirty = true; });
+  addEventListener('visibilitychange', () => { dirty = true; ran = false; const now = new Date().getMinutes(); if (now !== minute) { minute = now; noisy.redraw(); wordy.redraw(); } });
+
+  // three.js only follows a material's own reflection strength when the material names its surroundings
+  scene.traverse(o => { const m = o.material; if (m && m.envMapIntensity !== undefined && m.envMapIntensity !== 1) m.envMap = scene.environment; });
+
+  /* Prepare every scene before the first one shows, so that none of them stops the scroll later. */
+  textures.forEach(t => renderer.initTexture(t));
+  await renderer.compileAsync(scene, camera);
+  const culled = []; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  renderer.render(scene, camera);
+  culled.forEach(o => { o.frustumCulled = true; });
+  root.classList.remove('wait');
   requestAnimationFrame(frame);
 }
