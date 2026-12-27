@@ -22,6 +22,7 @@ header{position:fixed;inset:0 0 auto;z-index:3;display:grid;grid-template-column
 nav{display:flex;gap:32px}nav a{padding:10px 0}nav a:hover,footer p a:hover,.link{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
 .pill{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border:0;border-radius:99px;background:var(--ink);color:#fff;font:500 18px Figtree,system-ui,sans-serif;cursor:pointer;transition:transform .35s var(--ease)}
 .pill:hover{transform:scale(1.035)}.pill:active{transform:scale(.98)}
+.soon,.soon:hover,.soon:active{cursor:default;transform:none}
 .small{justify-self:end;min-height:44px;padding:0 20px;font-size:16px}
 .dark .small{background:#fff;color:#000}
 
@@ -34,7 +35,7 @@ section{position:relative}
 /* each scene stays put for one more screen, while the next one rises over it */
 .hero,.words,.feed,.notes{margin-bottom:-100vh}
 .hero{height:225vh}.words{height:255vh}.feed{height:400vh}.notes{height:370vh}.pause{height:200vh}.end{height:115vh}
-.act{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}.act span{font-size:16px;line-height:1.4;color:var(--dim)}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}.act .pill+span{font-size:16px;line-height:1.4;color:var(--dim)}
 
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;max-width:720px;border-top:1px solid var(--line);padding-top:18px}
 .facts dt{font-weight:500}.facts dd{color:var(--dim);font-size:16px;line-height:1.4;margin-top:4px}
@@ -127,7 +128,7 @@ dialog::backdrop{background:none}
   .scene .pin{align-items:start;padding-top:84px}
   .copy,.notes .copy{width:100%;gap:18px}.tall>:first-child{gap:14px}
   .tall{align-content:start}
-  .act{flex-wrap:nowrap;gap:16px}.act .pill{padding:0 22px;white-space:nowrap}.act span{font-size:15px}
+  .act{flex-wrap:nowrap;gap:16px}.act .pill{padding:0 22px;white-space:nowrap}.act .pill+span{font-size:15px}
   .facts{display:none}
   .split{flex-direction:column;justify-content:start;gap:14px}
   .feed .lead,.side{width:100%;align-self:start;padding:0}
