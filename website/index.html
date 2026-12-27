@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" class="flat">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.className=""</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LessPhone: a text-only Android launcher</title>
+<meta name="description" content="A text-only Android launcher that blocks YouTube Shorts and Instagram Reels, batches noisy notifications, and pauses autopilot opens.">
+<meta property="og:title" content="Keep the apps you need. Cut the parts that steal your day.">
+<meta property="og:description" content="LessPhone is a text-only Android launcher.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#e6e7ea">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
+<link rel="preload" href="/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/vendor/three.module.min.js">
+<link rel="modulepreload" href="/vendor/three.core.min.js">
+<link rel="stylesheet" href="/styles.css?v=3">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header>
+  <a class="brand" href="/" aria-label="LessPhone home">LessPhone</a>
+  <nav aria-label="Main"><a href="#how">How it works</a><a href="#pricing">Pricing</a></nav>
+  <!-- Placeholder: replace with the live Play listing -->
+  <a class="pill small" href="https://play.google.com/store/apps/details?id=app.lessphone">Get the app</a>
+</header>
+
+<main id="main">
+  <section class="hero" data-bg="#e6e7ea">
+    <div class="pin">
+      <div class="copy">
+        <h1>Keep the apps you need. Cut the parts that steal your day.</h1>
+        <p>A text-only Android launcher that blocks YouTube Shorts and Instagram Reels, batches noisy notifications, and pauses autopilot opens.</p>
+        <a class="pill" href="https://play.google.com/store/apps/details?id=app.lessphone">Get on Google Play</a>
+      </div>
+      <img class="still" src="/screens/home.png" width="1080" height="2340" alt="The LessPhone home screen: a clock and a list of app names">
+    </div>
+  </section>
+
+  <section class="words" id="how" data-bg="#e6e7ea">
+    <div class="pin">
+      <div class="copy">
+        <h2>Your apps, as words.</h2>
+        <p>No icons, no badges, nothing asking to be tapped. The clock, the apps you chose, and how long you have been on your phone today.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="feed" data-bg="#ffffff">
+    <div class="pin split">
+      <h2>The feed has no end. So we gave it one.</h2>
+      <div class="side">
+        <p>Shorts and Reels get a limit of their own. When it runs out, only the feed stops.</p>
+        <p>Messages, search, subscriptions and full videos stay open.</p>
+      </div>
+      <img class="still" src="/screens/time-up.png" width="1080" height="2340" loading="lazy" alt="Time’s up, with a large button to close Instagram">
+    </div>
+  </section>
+
+  <section class="notes" data-bg="#dfe1e5">
+    <div class="pin">
+      <div class="copy">
+        <h2>Notifications wait their turn.</h2>
+        <p>They arrive together, at the times you pick. Calls, alarms, navigation and sign-in codes come straight through.</p>
+      </div>
+      <img class="still" src="/screens/quiet.png" width="1080" height="2340" loading="lazy" alt="Grouped notifications arriving at 8:00 AM, 1:00 PM and 7:00 PM">
+    </div>
+  </section>
+
+  <section class="pause" data-bg="#000000" data-dark>
+    <div class="pin">
+      <div class="copy">
+        <h2>Ten seconds to change your mind.</h2>
+        <p>Distracting apps pause before they open. Leaving is always the big button. And if you want to loosen your own limits, you can make yourself wait a day.</p>
+        <button class="pill" id="try" type="button">Try the pause</button>
+      </div>
+      <img class="still" src="/screens/ask-limit.png" width="1080" height="2340" loading="lazy" alt="Instagram, opened 4 times today, 12 minutes left. Open for 10 minutes, or not now">
+    </div>
+  </section>
+
+  <section class="end" id="pricing" data-bg="#ffffff">
+    <div class="pin">
+      <div class="copy">
+        <h2>Then put it down.</h2>
+        <p>Free for 7 days. After that, pick one.</p>
+        <!-- Placeholder prices -->
+        <dl>
+          <div><dt>Monthly</dt><dd>$2.99</dd></div>
+          <div><dt>Yearly</dt><dd>$19.99</dd></div>
+          <div><dt>Lifetime</dt><dd>$39 once</dd></div>
+        </dl>
+        <a class="pill" href="https://play.google.com/store/apps/details?id=app.lessphone">Get on Google Play</a>
+        <p class="fine">LessPhone has no internet permission, so what it knows about you cannot leave your phone.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>LessPhone</span>
+  <a href="/privacy/">Privacy policy</a>
+  <a href="mailto:support@lessphone.app">support@lessphone.app</a>
+  <a href="https://x.com/lessphoneapp">@lessphoneapp</a>
+</footer>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <div class="card">
+    <h3 id="ask-title">Instagram</h3>
+    <p id="ask-sub">Opened 4 times today · 12 minutes left</p>
+    <div class="slot"><div class="bar"><i></i></div><button type="button" class="open" hidden>Open for 10 minutes</button></div>
+    <button type="button" class="no">Not now</button>
+  </div>
+</dialog>
+<script type="module" src="/scene.js?v=3" onerror="document.documentElement.classList.add('flat')"></script>
+</body>
+</html>
