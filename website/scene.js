@@ -331,7 +331,7 @@ async function start() {
     { x: .5, y: -.02, s: 1.02, rx: -.42, ry: Math.PI - .42, rz: -.3 },
   ];
   const tall = [
-    { x: .1, y: -.61, s: .74, rx: -.4, ry: -.42, rz: .16 },
+    { x: .1, y: -.79, s: .74, rx: -.4, ry: -.42, rz: .16 },
     { x: 0, y: -.42, s: .74, rx: 0, ry: -.22, rz: 0 },
     { x: 0, y: -.46, s: .5, rx: .04, ry: .5, rz: -.04 },
     { x: 0, y: -.4, s: .56, rx: -.16, ry: .34, rz: -.04 },
@@ -351,7 +351,7 @@ async function start() {
     if (w !== cw || h !== ch || r !== cr) { cw = w; ch = h; cr = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
     camera.aspect = w / h; camera.updateProjectionMatrix();
     halfH = Math.tan(camera.fov * Math.PI / 360) * DIST; halfW = halfH * camera.aspect;
-    fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 900) / 1000, .1, 1);
+    fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 1500) / 700, 0, 1);
     const top = e => e.getBoundingClientRect().top + scrollY;
     marks = scenesEl.slice(0, 5).map(s => { const t = top(s); return { top: t, end: t + s.offsetHeight }; });
     moreAt = top(more); endAt = top(endEl); faqAt = top(faq); dirty = true; read();

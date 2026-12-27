@@ -1,6 +1,9 @@
-# The website as a small static server on port 8080.
+# The website and its sign-up list, as one small server on port 8080.
 # Build it from the repository's top folder: docker build -f website.Dockerfile .
-FROM joseluisq/static-web-server:2
+# Addresses are kept in /app/data/signups.txt: mount a folder there that outlives the container.
+FROM node:24-alpine
+COPY server/server.mjs /server/server.mjs
 COPY website /public
-ENV SERVER_ROOT=/public SERVER_PORT=8080 SERVER_CACHE_CONTROL_HEADERS=false
+ENV PORT=8080
 EXPOSE 8080
+CMD ["node", "--max-old-space-size=64", "/server/server.mjs"]

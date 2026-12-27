@@ -9,20 +9,27 @@
 <meta property="og:title" content="Keep the apps you need. Cut the parts that steal your day.">
 <meta property="og:description" content="LessPhone is a text-only Android launcher.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://lessphone.sgdev.es/">
+<meta property="og:image" content="https://lessphone.sgdev.es/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="App icons with red badges flying off a phone, beside the words: Keep the apps you need. Cut the parts that steal your day.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://lessphone.sgdev.es/">
 <meta name="theme-color" content="#e6e7ea">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
 <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <a class="brand" href="./" aria-label="LessPhone home">LessPhone</a>
   <nav aria-label="Main"><a href="#how">How it works</a><a href="#more">Features</a><a href="#pricing">Pricing</a><a href="#questions">Questions</a></nav>
-  <!-- When the app is out: link these to the Play listing again -->
-  <span class="pill small soon">Coming soon</span>
+  <!-- When the app is out: link this to the Play listing, and the forms too -->
+  <a class="pill small" href="#email">Notify me</a>
 </header>
 
 <main id="main">
@@ -33,7 +40,12 @@
       <div class="copy">
         <h1>Keep the apps you need. Cut the parts that steal your day.</h1>
         <p>A text-only Android launcher that blocks YouTube Shorts and Instagram Reels, batches noisy notifications, and pauses autopilot opens.</p>
-        <div class="act"><span class="pill soon">Coming to Google Play</span><span>Free for 7 days<br>Android 8 and later</span></div>
+        <div class="act"><form class="signup" action="https://lessphone.sgdev.es/signup" method="post">
+          <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="Your email" aria-label="Your email">
+          <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="trap">
+          <button class="pill">Tell me when it’s out</button>
+        </form>
+        <p class="promise" role="status">One email when LessPhone is out. Nothing else.</p></div>
       </div>
       <img class="still" src="screens/home.webp" width="1080" height="2340" alt="The LessPhone home screen: a clock and a list of app names">
     </div>
@@ -116,10 +128,20 @@
 
   <section class="flow more" id="more" data-dark>
     <h2>For the rest of your day.</h2>
-    <div class="shots">
-      <figure><img src="screens/week.webp" width="720" height="1040" loading="lazy" alt="Last 7 days: 11 hours 35 minutes, 3 hours 22 minutes less than the week before"><figcaption><h3>Your week, plainly</h3><p>These seven days beside the seven before, and the apps that changed most.</p></figcaption></figure>
-      <figure><img src="screens/closed-hours.webp" width="720" height="1040" loading="lazy" alt="Blocked hours from 10 PM to 7 AM every day and 9 AM to 5 PM on weekdays"><figcaption><h3>Blocked hours</h3><p>Chosen apps won’t open at night, at work, or whenever you decide.</p></figcaption></figure>
-      <figure><img src="screens/website-card.webp" width="720" height="1040" loading="lazy" alt="x.com with a 30-second pause before opening"><figcaption><h3>Websites count too</h3><p>Pause, limit or block a site like an app, installed or in a browser tab.</p></figcaption></figure>
+    <div class="tiles">
+      <article class="week">
+        <div><h3>Your week, plainly</h3><p>These seven days beside the seven before.</p></div>
+        <div class="total"><b>11 h 35 min</b><span>3 h 22 min less than the week before</span></div>
+        <ol aria-hidden="true"><li><i style="height:100%"></i><i style="height:60%"></i><span>S</span></li><li><i style="height:89%"></i><i style="height:70%"></i><span>M</span></li><li><i style="height:95%"></i><i style="height:79%"></i><span>T</span></li><li><i style="height:98%"></i><i style="height:72%"></i><span>W</span></li><li><i style="height:87%"></i><i style="height:82%"></i><span>T</span></li><li><i style="height:93%"></i><i style="height:69%"></i><span>F</span></li><li><i style="height:99%"></i><i style="height:79%"></i><span>S</span></li></ol>
+      </article>
+      <article class="hours">
+        <div><h3>Blocked hours</h3><p>Chosen apps won’t open at work, at night, or whenever you decide.</p></div>
+        <div class="strip"><div><b>Work</b><span>9 AM – 5 PM</span></div><div><b>Night</b><span>10 PM – 7 AM</span></div></div>
+      </article>
+      <article class="sites">
+        <div><h3>Websites count too</h3><p>Pause, limit or block a site like an app, also in a browser tab.</p></div>
+        <div class="tab" aria-hidden="true"><span>x.com</span><i></i><b>Not now</b></div>
+      </article>
     </div>
     <dl class="rows">
       <div><dt>Block for a while</dt><dd>Shut one app, a folder, or everything distracting for an hour, a day or a week.</dd></div>
@@ -140,15 +162,19 @@
     <div class="pin">
       <div class="copy">
         <h2>Then put it down.</h2>
-        <p>Free for 7 days. After that, pick one. Prices come with the launch.</p>
+        <p>Free for 7 days on Google Play. After that, pick one. Prices come with the launch.</p>
         <!-- Prices go in the dd once they are decided -->
         <dl>
           <div><dt>Monthly</dt><dd><small>cancel any time</small></dd></div>
           <div><dt>Yearly</dt><dd><small>less per month</small></dd></div>
           <div><dt>Lifetime</dt><dd><small>paid once</small></dd></div>
         </dl>
-        <span class="pill soon">Coming to Google Play</span>
-        <p class="fine">Paid through Google Play, and cancelled there too.</p>
+        <div class="act"><form class="signup" action="https://lessphone.sgdev.es/signup" method="post">
+          <input id="email-2" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="Your email" aria-label="Your email">
+          <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="trap">
+          <button class="pill">Tell me when it’s out</button>
+        </form>
+        <p class="promise" role="status">One email when LessPhone is out. Nothing else.</p></div>
       </div>
     </div>
   </section>
@@ -182,6 +208,7 @@
     <button type="button" class="no">Not now</button>
   </div>
 </dialog>
-<script type="module" src="scene.js?v=5" onerror="document.documentElement.className='flat'"></script>
+<script src="signup.js?v=1" defer></script>
+<script type="module" src="scene.js?v=6" onerror="document.documentElement.className='flat'"></script>
 </body>
 </html>
