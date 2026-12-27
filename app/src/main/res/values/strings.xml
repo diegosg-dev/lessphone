@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Plain</string>
+    <string name="app_name" translatable="false">LessPhone</string>
 
     <string name="battery">Battery %1$d percent</string>
     <string name="phone">Phone</string>
@@ -41,7 +41,7 @@
     <string name="accessibility">Accessibility access</string>
 
     <string name="access_title">One permission</string>
-    <string name="access_body">Plain uses Android’s accessibility service to notice which app is open. With that it can ask how long, tell you when time is up, keep daily limits and count your time per app. It also locks the screen when you double-tap.\n\nIt cannot read what is on your screen. The counts stay on this phone: Plain has no internet access.</string>
+    <string name="access_body">LessPhone uses Android’s accessibility service to notice which app is open. With that it can ask how long, tell you when time is up, keep daily limits and count your time per app. It also locks the screen when you double-tap.\n\nIt cannot read what is on your screen. The counts stay on this phone: LessPhone has no internet access.</string>
     <string name="access_restricted">If the switch is greyed out, open App info, tap ⋮ and choose “Allow restricted settings”.</string>
     <string name="access_open">Open accessibility settings</string>
     <string name="service_description">Notices which app is open, to ask how long you want to spend, keep your daily limits and count time on this phone. Locks the screen when you double-tap. Cannot read screen content.</string>
@@ -84,14 +84,14 @@
     <string name="act_quick">Quick settings</string>
     <string name="act_lock">Lock screen</string>
     <string name="act_recents">Recent apps</string>
-    <string name="act_settings">Plain settings</string>
+    <string name="act_settings">LessPhone settings</string>
     <string name="act_clock">Alarms</string>
     <string name="act_calendar">Calendar</string>
     <string name="back">Back</string>
     <string name="wait_seconds">Wait %1$d</string>
     <string name="spent_today">Today</string>
     <string name="spent_week">Last 7 days</string>
-    <string name="about_body">No ads, no accounts, no internet access. Everything Plain knows stays on this phone.</string>
+    <string name="about_body">No ads, no accounts, no internet access. Everything LessPhone knows stays on this phone.</string>
     <plurals name="open_for">
         <item quantity="one">Open for %1$d minute</item>
         <item quantity="other">Open for %1$d minutes</item>
@@ -136,7 +136,7 @@
     <string name="more_settings">More settings</string>
     <string name="remove">Remove</string>
     <string name="hour">Hour</string>
-    <string name="minutes_plain">Minutes</string>
+    <string name="minutes_label">Minutes</string>
     <string name="earlier">%1$s earlier</string>
     <string name="later">%1$s later</string>
     <string name="not_counting">Screen time is off</string>
@@ -169,16 +169,16 @@
     <string name="dots">Dot beside apps with something new</string>
     <string name="something_new">Something new</string>
     <string name="notification_access">Notification access</string>
-    <string name="quiet_access_body">To hold a notification back, Plain has to see it. It looks at the app, title and text to decide whether it may interrupt you, for example to let sign-in codes through.\n\nAndroid keeps the held notifications, not Plain. Nothing is copied or stored, and Plain has no internet access, so nothing leaves your phone. With this access Plain also sees which app is playing sound or video, and pauses an app whose time is up.</string>
+    <string name="quiet_access_body">To hold a notification back, LessPhone has to see it. It looks at the app, title and text to decide whether it may interrupt you, for example to let sign-in codes through.\n\nAndroid keeps the held notifications, not LessPhone. Nothing is copied or stored, and LessPhone has no internet access, so nothing leaves your phone. With this access LessPhone also sees which app is playing sound or video, and pauses an app whose time is up.</string>
     <string name="quiet_access_open">Open notification settings</string>
     <string name="permissions">Permissions</string>
-    <string name="permissions_note">Every one is optional. Plain has no internet permission.</string>
-    <string name="why_home">Shows Plain when you press home, and lets it list shortcuts such as “New message”.</string>
-    <string name="why_access">Asks how long when an app is opened from anywhere, tells you when time is up, counts time, and locks the screen. Without it Plain only asks for apps you open from Plain.</string>
+    <string name="permissions_note">Every one is optional. LessPhone has no internet permission.</string>
+    <string name="why_home">Shows LessPhone when you press home, and lets it list shortcuts such as “New message”.</string>
+    <string name="why_access">Asks how long when an app is opened from anywhere, tells you when time is up, counts time, and locks the screen. Without it LessPhone only asks for apps you open from LessPhone.</string>
     <string name="why_quiet">Holds notifications for later, shows dots, and pauses videos when time is up. Without it all notifications arrive as usual.</string>
     <string name="battery_use">Battery use</string>
-    <string name="why_battery">Some phones stop apps in the background to save battery. If time limits turn themselves off, set Plain to “Not optimized” or “Unrestricted”.</string>
-    <string name="protected_note">Advanced Protection is on. Android may keep accessibility access off while it is. Plain still asks how long for apps you open from Plain.</string>
+    <string name="why_battery">Some phones stop apps in the background to save battery. If time limits turn themselves off, set LessPhone to “Not optimized” or “Unrestricted”.</string>
+    <string name="protected_note">Advanced Protection is on. Android may keep accessibility access off while it is. LessPhone still asks how long for apps you open from LessPhone.</string>
     <string name="phone_settings">Phone settings</string>
     <string name="phone_settings_note">You can also type these into the app search.</string>
     <string name="backup">Backup</string>
@@ -189,9 +189,9 @@
     <string name="backup_saved">Saved.</string>
     <string name="backup_failed">The file could not be saved. Try another folder.</string>
     <string name="backup_restored">Restored.</string>
-    <string name="backup_unreadable">That file is not a Plain backup. Nothing was changed.</string>
+    <string name="backup_unreadable">That file is not a LessPhone backup. Nothing was changed.</string>
     <string name="report">Report a problem</string>
-    <string name="report_note">Plain sends nothing by itself. This is everything the report contains.</string>
+    <string name="report_note">LessPhone sends nothing by itself. This is everything the report contains.</string>
     <string name="report_share">Share report</string>
     <string name="act_torch">Torch</string>
     <string name="sys_internet">Internet</string>
@@ -275,11 +275,11 @@
     <string name="limited">Limited</string>
     <string name="list_keyboard">Keyboard opens with all apps</string>
     <string name="shorts_title">Short videos</string>
-    <string name="shorts_service">Plain: short videos</string>
+    <string name="shorts_service">LessPhone: short videos</string>
     <string name="shorts_off">Short videos can’t be detected. Tap to fix</string>
     <string name="why_shorts">Tells YouTube Shorts and Instagram Reels apart from the rest of the app, so they can have limits of their own.</string>
-    <string name="shorts_body">Plain can treat YouTube Shorts and Instagram Reels as apps of their own, with their own limits. The rest of YouTube and Instagram stays open.\n\nThis needs a second switch, called “Plain: short videos”. Android describes it as able to see your screen. Plain has it act only in YouTube and Instagram, where it checks whether the short video player is open. It does not read or keep text, messages or what you watch. How long you spend there is counted, like for any app.\n\nPlain has no internet access, so nothing leaves this phone. An update of YouTube or Instagram can make this stop working until Plain is updated too.</string>
-    <string name="shorts_description">Notices when YouTube Shorts or Instagram Reels fill the screen, so they can have their own time limits. Acts only in those two apps, reads no text, and sends nothing: Plain has no internet access.</string>
+    <string name="shorts_body">LessPhone can treat YouTube Shorts and Instagram Reels as apps of their own, with their own limits. The rest of YouTube and Instagram stays open.\n\nThis needs a second switch, called “LessPhone: short videos”. Android describes it as able to see your screen. LessPhone has it act only in YouTube and Instagram, where it checks whether the short video player is open. It does not read or keep text, messages or what you watch. How long you spend there is counted, like for any app.\n\nLessPhone has no internet access, so nothing leaves this phone. An update of YouTube or Instagram can make this stop working until LessPhone is updated too.</string>
+    <string name="shorts_description">Notices when YouTube Shorts or Instagram Reels fill the screen, so they can have their own time limits. Acts only in those two apps, reads no text, and sends nothing: LessPhone has no internet access.</string>
     <string name="pip">Picture-in-picture</string>
     <string name="pip_note">Videos can keep playing in a small window. You can turn that off in Android.</string>
     <string name="until_tomorrow">Blocked until tomorrow</string>
@@ -363,7 +363,7 @@
         <item quantity="one">If you need one, you can still open it for %1$d minute after a wait.</item>
         <item quantity="other">If you need one, you can still open it for %1$d minutes after a wait.</item>
     </plurals>
-    <string name="start_note">Plain can pause these apps before they open, and limit your time in them.</string>
+    <string name="start_note">LessPhone can pause these apps before they open, and limit your time in them.</string>
     <string name="start_level">How strict</string>
     <string name="start_later">You can change this at any time in Settings. Hold an empty spot on home to open them.</string>
     <string name="every_week">Every week</string>
@@ -374,11 +374,11 @@
     <string name="add">Add</string>
     <string name="sites_section">Websites</string>
     <string name="sites_title">Websites in browser tabs</string>
-    <string name="sites_service">Plain: websites</string>
+    <string name="sites_service">LessPhone: websites</string>
     <string name="sites_off">Websites in browser tabs can’t be detected. Tap to fix</string>
     <string name="why_sites">Lets a pause, limit or block also work for a website in a browser tab. Websites you installed as apps work without it.</string>
-    <string name="sites_body">Installed the website as an app from your browser menu? Then you don’t need this. Tap “Not now”.\n\nFor normal browser tabs, Plain has to see the address bar. This needs a switch called “Plain: websites”. Android says it can see your screen, because it has no smaller permission.\n\nPlain looks only at the address bar, only in browsers, and only while you limit a website. It does not read pages, and forgets every other address at once. Plain has no internet access, so nothing leaves this phone.\n\nWorks in Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera and DuckDuckGo. A browser update can break it until Plain is updated.</string>
-    <string name="sites_description">Notices when a website you limited is open in a browser tab, so it can have a pause, a limit or a block. Looks only at the address bar of browsers, keeps no addresses, and sends nothing: Plain has no internet access.</string>
+    <string name="sites_body">Installed the website as an app from your browser menu? Then you don’t need this. Tap “Not now”.\n\nFor normal browser tabs, LessPhone has to see the address bar. This needs a switch called “LessPhone: websites”. Android says it can see your screen, because it has no smaller permission.\n\nLessPhone looks only at the address bar, only in browsers, and only while you limit a website. It does not read pages, and forgets every other address at once. LessPhone has no internet access, so nothing leaves this phone.\n\nWorks in Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera and DuckDuckGo. A browser update can break it until LessPhone is updated.</string>
+    <string name="sites_description">Notices when a website you limited is open in a browser tab, so it can have a pause, a limit or a block. Looks only at the address bar of browsers, keeps no addresses, and sends nothing: LessPhone has no internet access.</string>
     <string name="time_line">Show time left</string>
     <string name="time_line_note">A thin line at the top of the app gets shorter until your time is up.</string>
     <string name="auto_close">Close the app automatically</string>

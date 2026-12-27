@@ -5,4 +5,4 @@
     android:canRetrieveWindowContent="false"
     android:description="@string/service_description"
     android:notificationTimeout="0"
-    android:settingsActivity="app.plain.MainActivity" />
+    android:settingsActivity="app.lessphone.MainActivity" />

@@ -1,2 +1,2 @@
-HSPLapp/plain/**->**(**)**
-Lapp/plain/**;
+HSPLapp/lessphone/**->**(**)**
+Lapp/lessphone/**;

@@ -7,4 +7,4 @@
     android:description="@string/shorts_description"
     android:notificationTimeout="300"
     android:packageNames="com.google.android.youtube,com.instagram.android"
-    android:settingsActivity="app.plain.MainActivity" />
+    android:settingsActivity="app.lessphone.MainActivity" />

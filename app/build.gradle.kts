@@ -14,15 +14,15 @@ val signing = Properties().apply {
 }
 
 android {
-    namespace = "app.plain"
+    namespace = "app.lessphone"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = providers.gradleProperty("plain.applicationId").get()
-        versionCode = providers.gradleProperty("plain.versionCode").get().toInt()
-        versionName = providers.gradleProperty("plain.versionName").get()
+        applicationId = providers.gradleProperty("lessphone.applicationId").get()
+        versionCode = providers.gradleProperty("lessphone.versionCode").get().toInt()
+        versionName = providers.gradleProperty("lessphone.versionName").get()
         minSdk = 26
         // 37 needs more than a new number: Android then silences the sounds QuietService plays, as it has no
         // foreground service with while-in-use access. See "Background audio hardening" for Android 17.
@@ -95,7 +95,7 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
 }
 
-// Plain promises that nothing can leave the phone. A library can quietly add permissions, so the
+// LessPhone promises that nothing can leave the phone. A library can quietly add permissions, so the
 // finished manifest is compared with this list and anything new has to be added here on purpose.
 val allowedPermissions = setOf(
     "android.permission.EXPAND_STATUS_BAR",

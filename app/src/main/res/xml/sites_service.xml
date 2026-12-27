@@ -7,4 +7,4 @@
     android:description="@string/sites_description"
     android:notificationTimeout="400"
     android:packageNames="com.android.chrome,com.chrome.beta,com.sec.android.app.sbrowser,com.microsoft.emmx,com.brave.browser,com.vivaldi.browser,com.opera.browser,com.duckduckgo.mobile.android"
-    android:settingsActivity="app.plain.MainActivity" />
+    android:settingsActivity="app.lessphone.MainActivity" />

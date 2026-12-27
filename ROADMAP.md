@@ -38,5 +38,5 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 
 - Anything that needs the internet permission: accounts, sync, analytics, ads
 - Reading text on the screen. The short video switch only checks whether a player is open, in two named apps
-- Making Plain hard to uninstall. Limits are the user's own, and so is the way out
-- Streaks, scores and reminders to use Plain
+- Making LessPhone hard to uninstall. Limits are the user's own, and so is the way out
+- Streaks, scores and reminders to use LessPhone
