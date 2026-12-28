@@ -8,6 +8,7 @@ import app.lessphone.core.AppDay
 import app.lessphone.core.AppEntry
 import app.lessphone.core.Day
 import app.lessphone.core.Prefs
+import app.lessphone.core.SetupStep
 import app.lessphone.data.LauncherModel
 import java.io.File
 import java.time.LocalDate
@@ -137,6 +138,20 @@ class ModelTest {
         model.settleUsage()
         disk.run()
         assertFalse(file("today.json").exists())
+    }
+
+    @Test fun afterAReinstallTheGuideAsksForAccessAgainAndKeepsTheRest() {
+        val prefs = File(context.filesDir, "prefs.json")
+        val done = Prefs(favourites = listOf("x"), timed = setOf("ig")).atSetup(null)
+        prefs.writeText(Json.encodeToString(Prefs.serializer(), done))
+        file("apps.json").writeText("[]")
+        assertNull("an update changes nothing", fresh().prefs.value.setupStep)
+        // Android brings back the settings, but not what is only of this installation.
+        file("apps.json").delete()
+        val back = fresh().prefs.value
+        assertEquals(SetupStep.Welcome, back.setupStep)
+        assertEquals(done, back.atSetup(null))
+        assertNull("nor for those from before there was a guide", done.copy(setup = null).setupStep)
     }
 
     @Test fun theListKeepsUpWithEveryKindOfChange() {

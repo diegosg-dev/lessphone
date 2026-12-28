@@ -64,7 +64,7 @@ fun CustomForm(custom: Custom, onSet: (Int) -> Unit) {
 
 /** A few good times in one row, and one more for any other. That one shows the time once it is in use. */
 @Composable
-fun <T> Times(title: String?, options: List<Pair<T, String>>, selected: T, own: String, onCustom: () -> Unit, onSelect: (T) -> Unit) {
+fun <T> Times(title: String?, options: List<Pair<T, String>>, selected: T, own: String, onCustom: () -> Unit, note: String? = null, onSelect: (T) -> Unit) {
     val other = options.none { it.first == selected }
-    ChoiceRow(title, options.map { (value, name) -> Choice(name, value == selected) { onSelect(value) } } + Choice(if (other) own else stringResource(R.string.level_own), other, onCustom))
+    ChoiceRow(title, options.map { (value, name) -> Choice(name, value == selected) { onSelect(value) } } + Choice(if (other) own else stringResource(R.string.level_own), other, onCustom), note)
 }

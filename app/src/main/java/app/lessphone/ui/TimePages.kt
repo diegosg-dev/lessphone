@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import app.lessphone.core.Site
 import app.lessphone.core.WORTH_SAYING_MS
 import app.lessphone.core.WeekBack
 import app.lessphone.core.distracting
+import app.lessphone.core.search
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Date
@@ -96,14 +98,14 @@ private fun ownSummary(rules: Rules, pkg: String): String? = listOfNotNull(
 
 /** What a level comes down to, in its own numbers. */
 @Composable
-private fun frictionSummary(friction: Friction, block: Boolean): String {
+fun frictionSummary(friction: Friction, block: Boolean): String {
     val parts = listOfNotNull(
         stringResource(R.string.level_wait, friction.wait),
         friction.longest?.let { stringResource(R.string.level_longest, duration(it * 60_000L)) },
         friction.daily?.let { stringResource(R.string.level_daily, duration(it * 60_000L)) },
         if (block) stringResource(R.string.level_rest, duration(friction.rest * 60_000L)) else null,
     )
-    return (if (parts.size == 1) parts + stringResource(R.string.level_free) else parts).joinToString(" ")
+    return (if (parts.size == 1) parts + stringResource(R.string.level_free) else parts).joinToString("\n")
 }
 
 @Composable
@@ -123,7 +125,7 @@ fun levelName(level: Level?): String = stringResource(
 @Composable
 fun SlowPage(
     prefs: Prefs, catalog: Catalog, installed: Set<String>, off: List<Notice>, quietAllowed: Boolean, onQuiet: () -> Unit,
-    onOff: () -> Unit, onLevel: (Level) -> Unit, onTune: () -> Unit, onApp: (String) -> Unit, onAdd: () -> Unit,
+    onSwitch: (Boolean) -> Unit, onLevel: (Level) -> Unit, onTune: () -> Unit, onApp: (String) -> Unit, onAdd: () -> Unit,
     onSite: () -> Unit, onOpen: (AppItem) -> Unit, onBlockAll: (Set<String>) -> Unit, now: () -> Long, onKeep: () -> Unit, onBack: () -> Unit,
 ) {
     val rules = prefs.chosen
@@ -136,15 +138,17 @@ fun SlowPage(
     ScrollPage(stringResource(R.string.slow_down), onBack) {
         WaitingNote(prefs, onKeep)
         OffRows(off)
-        // Without it a video that already floats when its time ends cannot be stopped.
-        if (on && !quietAllowed) NavRow(stringResource(R.string.stop_video), note = stringResource(R.string.stop_video_note), onClick = onQuiet)
-        Note(stringResource(R.string.slow_page_note))
-        PickRow(stringResource(R.string.off), !on, onClick = onOff)
+        SwitchRow(stringResource(R.string.slow_switch), on, note = stringResource(R.string.slow_page_note), onChange = onSwitch)
+        // Which apps this is about comes before how strict to be with them.
+        NavRow(stringResource(R.string.choose_apps), note = slowedNames(catalog, picks).ifEmpty { null }, onClick = onAdd)
+        Section(stringResource(R.string.start_level))
         Level.entries.forEach { level ->
             PickRow(levelName(level), on && rules.level == level, frictionSummary(level.friction, level.block)) { onLevel(level) }
         }
         val own = rules.level == null
         PickRow(levelName(null), on && own, if (own) frictionSummary(rules.friction, rules.block) else stringResource(R.string.tune_note), onClick = onTune)
+        // Without it a video that already floats when its time ends cannot be stopped.
+        if (on && !quietAllowed) NavRow(stringResource(R.string.stop_video), note = stringResource(R.string.stop_video_note), onClick = onQuiet)
 
         if (picks.isNotEmpty()) {
             Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp))
@@ -166,24 +170,6 @@ fun SlowPage(
     }
 }
 
-/** Once, after the first apps were chosen: what LessPhone is for, and one tap to begin. */
-@Composable
-fun StartPage(prefs: Prefs, catalog: Catalog, installed: Set<String>, onApps: () -> Unit, onLevel: (Level) -> Unit, onBack: () -> Unit) {
-    val picks = prefs.slowed(installed)
-    val names = catalog.packages.filter { it.entry.place in picks }.map { it.name } + catalog.sites(picks).map { it.name }
-    ScrollPage(stringResource(R.string.slow_down), onBack) {
-        Note(stringResource(R.string.start_note))
-        Section(stringResource(R.string.apps_section))
-        NavRow(if (names.isEmpty()) stringResource(R.string.choose_apps) else names.joinToString(", "), onClick = onApps)
-        Section(stringResource(R.string.start_level))
-        Level.entries.forEach { level ->
-            PickRow(levelName(level), false, frictionSummary(level.friction, level.block), enabled = picks.isNotEmpty()) { onLevel(level) }
-        }
-        PillButton(stringResource(R.string.not_now), Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 22.dp, bottom = 10.dp), onClick = onBack)
-        Note(stringResource(R.string.start_later))
-    }
-}
-
 /** What cannot work until the user allows it. */
 @Composable
 fun OffRows(off: List<Notice>) = off.forEach { NavRow(it.text, note = stringResource(R.string.limits_off_hint), onClick = it.onClick) }
@@ -195,29 +181,41 @@ fun TunePage(prefs: Prefs, change: ChangeRules, onCustom: (Custom) -> Unit, onLi
     fun set(next: Friction.() -> Friction) = change { it.copy(friction = it.friction.next()) }
     ScrollPage(levelName(null), onBack) {
         WaitingNote(prefs, onKeep)
-        TimeChoices(stringResource(R.string.wait_first), Scale.Seconds, listOf(10, 20, 30), rules.friction.wait, onCustom) { set { copy(wait = it) } }
-        TimeChoices(stringResource(R.string.longest), Scale.Minutes, listOf(15, 30, 60), rules.friction.longest ?: Friction.MOST, onCustom) { set { copy(longest = it.takeIf { m -> m < Friction.MOST }) } }
-        val daily = stringResource(R.string.daily_each)
-        Times(
-            daily, listOf(null to stringResource(R.string.no_limit)) + listOf(30, 60).map { it to Scale.Daily.name(it) }, rules.friction.daily,
-            rules.friction.daily?.let { Scale.Daily.name(it) }.orEmpty(),
-            onCustom = { onCustom(Custom(daily, Scale.Daily, rules.friction.daily ?: 45) { m -> set { copy(daily = m) } }) },
-        ) { set { copy(daily = it) } }
+        Note(stringResource(R.string.tune_page_note))
+        FrictionChoices(rules.friction, onCustom, ::set)
 
         SwitchRow(stringResource(R.string.time_line), prefs.timeLine, note = stringResource(R.string.time_line_note), onChange = onLine)
 
         Section(stringResource(R.string.when_up))
         SwitchRow(stringResource(R.string.auto_close), rules.autoClose, note = stringResource(R.string.auto_close_note)) { on -> change { it.copy(autoClose = on) } }
-        SwitchRow(
-            stringResource(R.string.keep_closed), rules.block,
-            note = if (rules.block) stringResource(R.string.keep_closed_note) else pluralStringResource(R.plurals.extra_note, Rules.EXTRA, Rules.EXTRA),
-        ) { block -> change { it.copy(block = block) } }
-        if (rules.block) TimeChoices(null, Scale.Minutes, listOf(15, 30, 60), rules.friction.rest, onCustom, stringResource(R.string.keep_closed)) { set { copy(rest = it) } }
+        BlockChoices(rules.block, rules.friction, onCustom, { block -> change { it.copy(block = block) } }, ::set)
         ActionRow(stringResource(R.string.pip), stringResource(R.string.pip_note), onPip)
-
-        Section(stringResource(R.string.section_change))
-        SwitchRow(stringResource(R.string.slow_to_loosen), rules.slowToLoosen, note = stringResource(R.string.slow_note)) { slow -> change { it.copy(slowToLoosen = slow) } }
     }
+}
+
+/** How long the pause, a visit and a day are. */
+@Composable
+fun FrictionChoices(friction: Friction, onCustom: (Custom) -> Unit, set: (Friction.() -> Friction) -> Unit) {
+    TimeChoices(stringResource(R.string.wait_first), Scale.Seconds, listOf(10, 20, 30), friction.wait, onCustom, note = stringResource(R.string.wait_first_note)) { set { copy(wait = it) } }
+    TimeChoices(stringResource(R.string.longest), Scale.Minutes, listOf(15, 45, 60), friction.longest ?: Friction.MOST, onCustom, note = stringResource(R.string.longest_note)) { set { copy(longest = it.takeIf { m -> m < Friction.MOST }) } }
+    val daily = stringResource(R.string.daily_each)
+    Times(
+        daily, listOf(null to stringResource(R.string.no_limit)) + listOf(30, 60).map { it to Scale.Daily.name(it) }, friction.daily,
+        friction.daily?.let { Scale.Daily.name(it) }.orEmpty(),
+        onCustom = { onCustom(Custom(daily, Scale.Daily, friction.daily ?: 45) { m -> set { copy(daily = m) } }) },
+        note = stringResource(R.string.daily_each_note),
+    ) { set { copy(daily = it) } }
+}
+
+/** Whether an app stays shut once its time is up, and for how long. */
+@Composable
+fun BlockChoices(block: Boolean, friction: Friction, onCustom: (Custom) -> Unit, onBlock: (Boolean) -> Unit, set: (Friction.() -> Friction) -> Unit) {
+    SwitchRow(
+        stringResource(R.string.keep_closed), block,
+        note = if (block) stringResource(R.string.keep_closed_note) else pluralStringResource(R.plurals.extra_note, Rules.EXTRA, Rules.EXTRA),
+        onChange = onBlock,
+    )
+    if (block) TimeChoices(stringResource(R.string.rest_title), Scale.Minutes, listOf(15, 30, 60), friction.rest, onCustom, note = stringResource(R.string.rest_note)) { set { copy(rest = it) } }
 }
 
 /** Minutes a day. Apps that have a limit first, so the page doubles as an overview. */
@@ -225,16 +223,24 @@ fun TunePage(prefs: Prefs, change: ChangeRules, onCustom: (Custom) -> Unit, onLi
 fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<Notice>, onPick: (AppItem) -> Unit, onSite: () -> Unit, onKeep: () -> Unit, onBack: () -> Unit) {
     val rules = prefs.chosen
     // Decided once, so rows never move under the finger.
-    val first = remember { rules.budgets.keys }
-    val apps = remember(catalog) { catalog.packages.filter { it.entry.pkg !in exempt }.sortedBy {
-        when (it.entry.place) {
-            in first -> 0
-            in distracting -> 1
-            else -> 2
+    val first = remember { (rules.budgets.keys + rules.timed).filterTo(HashSet()) { rules.budget(it) != null } }
+    val (limited, others) = remember(catalog) {
+        catalog.packages.filter { it.entry.pkg !in exempt }.sortedBy { it.entry.place !in distracting }.partition { it.entry.place in first }
+    }
+    val field = rememberTextFieldState()
+    ListPage(
+        stringResource(R.string.daily_limits), onBack,
+        "${stringResource(R.string.limits_note)} ${stringResource(if (rules.block) R.string.limits_end_block else R.string.limits_end_extra, Rules.EXTRA)}", search = field,
+    ) {
+        if (field.wanted.isNotEmpty()) {
+            val found = search(limited + others + catalog.feeds + catalog.sites(rules.limited), field.wanted)
+            items(found, key = { it.id }) { app -> NavRow(app.name, note = limitSummary(rules, app.entry.place)) { onPick(app) } }
+            if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
+            return@ListPage
         }
-    } }
-    ListPage(stringResource(R.string.daily_limits), onBack, stringResource(R.string.limits_note)) {
         item { WaitingNote(prefs, onKeep); OffRows(off) }
+        if (limited.isNotEmpty()) item { Section(stringResource(R.string.limits_yours)) }
+        items(limited, key = { it.id }) { app -> NavRow(app.name, note = limitSummary(rules, app.entry.place)) { onPick(app) } }
         if (catalog.feeds.isNotEmpty()) {
             item { Section(stringResource(R.string.shorts_title)) }
             items(catalog.feeds, key = { it.id }) { feed -> NavRow(feed.name, note = limitSummary(rules, feed.entry.pkg)) { onPick(feed) } }
@@ -242,15 +248,15 @@ fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<No
         item { Section(stringResource(R.string.sites_section)) }
         items(catalog.sites(rules.limited), key = { it.id }) { site -> NavRow(site.name, note = limitSummary(rules, site.entry.place)) { onPick(site) } }
         item { ActionRow(stringResource(R.string.add_site), onClick = onSite) }
-        item { Section(stringResource(R.string.apps_section)) }
-        items(apps, key = { it.id }) { app -> NavRow(app.name, note = limitSummary(rules, app.entry.place)) { onPick(app) } }
+        item { Section(stringResource(if (limited.isEmpty()) R.string.apps_section else R.string.all_others)) }
+        items(others, key = { it.id }) { app -> NavRow(app.name, note = limitSummary(rules, app.entry.place)) { onPick(app) } }
     }
 }
 
 /** A row of [offered] times of one [scale]. */
 @Composable
-private fun TimeChoices(title: String?, scale: Scale, offered: List<Int>, selected: Int, onCustom: (Custom) -> Unit, customTitle: String = title.orEmpty(), onSelect: (Int) -> Unit) =
-    Times(title, offered.map { it to scale.name(it) }, selected, scale.name(selected), { onCustom(Custom(customTitle, scale, selected, onSet = onSelect)) }, onSelect)
+private fun TimeChoices(title: String, scale: Scale, offered: List<Int>, selected: Int, onCustom: (Custom) -> Unit, note: String? = null, onSelect: (Int) -> Unit) =
+    Times(title, offered.map { it to scale.name(it) }, selected, scale.name(selected), { onCustom(Custom(title, scale, selected, onSet = onSelect)) }, note, onSelect)
 
 @Composable
 fun LimitForm(app: AppItem, prefs: Prefs, blocked: String?, change: ChangeRules, onCustom: (Custom) -> Unit, onBlock: () -> Unit) {
@@ -265,6 +271,7 @@ fun LimitForm(app: AppItem, prefs: Prefs, blocked: String?, change: ChangeRules,
             Times(
                 null, listOf(null to stringResource(R.string.as_usual)) + listOf(30, 60).map { it to Scale.Seconds.name(it) }, rules.ownWait[pkg], Scale.Seconds.name(rules.waitOf(pkg)),
                 onCustom = { onCustom(Custom(title, Scale.Seconds, rules.waitOf(pkg)) { s -> change { it.withWait(pkg, s) } }) },
+                note = stringResource(R.string.default_is, Scale.Seconds.name(rules.friction.wait)),
             ) { seconds -> change { it.withWait(pkg, seconds) } }
         }
         val shared = rules.sharedBudget(pkg)
@@ -283,6 +290,7 @@ fun LimitForm(app: AppItem, prefs: Prefs, blocked: String?, change: ChangeRules,
         Times(
             title, options, own, if (own == 0) stringResource(R.string.never) else Scale.Daily.name(own ?: 0),
             onCustom = { onCustom(Custom(title, Scale.Daily, own?.takeIf { it in 1 until Hours.DAY } ?: shared ?: 15) { m -> change { it.withBudget(pkg, m) } }) },
+            note = shared?.let { stringResource(R.string.default_is, Scale.Daily.name(it)) },
         ) { minutes -> change { it.withBudget(pkg, minutes) } }
         NavRow(stringResource(R.string.block_for), blocked, onClick = onBlock)
         if (prefs.wanted != null) Note(stringResource(R.string.slow_note))
@@ -383,7 +391,7 @@ fun WeekPage(week: WeekBack, catalog: Catalog, onBack: () -> Unit) = ScrollPage(
 }
 
 @Composable
-private fun Fact(label: String, value: String) = Row(
+fun Fact(label: String, value: String) = Row(
     Modifier.fillMaxWidth().heightIn(min = Grid.line).padding(horizontal = Grid.edge, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Label(label, Modifier.weight(1f).padding(end = 16.dp))

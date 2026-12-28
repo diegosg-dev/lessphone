@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lessphone.R
 import app.lessphone.core.AppItem
+import app.lessphone.core.search
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -56,14 +59,18 @@ private const val DAY = 24 * 60
 
 /** Choosing several apps, by whatever [chosen] says. */
 @Composable
-fun PickAppsPage(title: String, note: String?, apps: List<AppItem>, chosen: (AppItem) -> Boolean, room: Boolean, onToggle: (AppItem) -> Unit, onBack: () -> Unit, extra: Pair<String, () -> Unit>? = null) =
-    ListPage(title, onBack, note) {
-        if (extra != null) item(key = "extra") { ActionRow(extra.first, onClick = extra.second) }
-        items(apps, key = { it.id }) { app ->
+fun PickAppsPage(title: String, note: String?, apps: List<AppItem>, chosen: (AppItem) -> Boolean, room: Boolean, onToggle: (AppItem) -> Unit, onBack: () -> Unit, extra: Pair<String, () -> Unit>? = null, onDone: (() -> Unit)? = null) {
+    val field = rememberTextFieldState()
+    val found = remember(apps, field.wanted) { search(apps, field.wanted) }
+    ListPage(title, onBack, note, onDone, field) {
+        if (extra != null && field.wanted.isEmpty()) item(key = "extra") { ActionRow(extra.first, onClick = extra.second) }
+        items(found, key = { it.id }) { app ->
             val on = chosen(app)
             PickRow(app.name, on, enabled = on || room) { onToggle(app) }
         }
+        if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
     }
+}
 
 @Composable
 fun MenuRow(label: String, enabled: Boolean = true, onClick: () -> Unit) = Box(

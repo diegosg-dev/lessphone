@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -16,6 +17,7 @@ import app.lessphone.core.AppItem
 import app.lessphone.core.Arrival
 import app.lessphone.core.Catalog
 import app.lessphone.core.Quiet
+import app.lessphone.core.search
 import app.lessphone.service.Held
 
 @Composable
@@ -74,8 +76,11 @@ private fun arrivalName(arrival: Arrival) = stringResource(
 @Composable
 fun QuietAppsPage(quiet: Quiet, catalog: Catalog, exempt: Set<String>, onPick: (AppItem) -> Unit, onBack: () -> Unit) {
     val apps = catalog.packages.filter { it.entry.pkg !in exempt }.sortedByDescending { it.entry.pkg in quiet.apps }
-    ListPage(stringResource(R.string.apps_with_choice), onBack, stringResource(R.string.quiet_apps_note)) {
-        items(apps, key = { it.id }) { app -> NavRow(app.name, arrivalName(quiet.arrival(app.entry.pkg))) { onPick(app) } }
+    val field = rememberTextFieldState()
+    ListPage(stringResource(R.string.apps_with_choice), onBack, stringResource(R.string.quiet_apps_note), search = field) {
+        val found = search(apps, field.wanted)
+        if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
+        items(found, key = { it.id }) { app -> NavRow(app.name, arrivalName(quiet.arrival(app.entry.pkg))) { onPick(app) } }
     }
 }
 

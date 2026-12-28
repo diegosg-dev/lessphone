@@ -29,6 +29,7 @@ import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Review
 import app.lessphone.core.Rules
+import app.lessphone.core.SetupStep
 import app.lessphone.core.SavedSessions
 import app.lessphone.core.SessionTracker
 import app.lessphone.core.Site
@@ -84,9 +85,14 @@ class LauncherModel(
     private val pastFile =
         JsonFile(File(context.noBackupFilesDir, "past.json"), ListSerializer(Day.serializer()), scope, io)
 
-    private var entries: List<AppEntry> = appsFile.read().orEmpty()
+    private val knownApps = appsFile.read()
+    private var entries: List<AppEntry> = knownApps.orEmpty()
 
-    private val _prefs = MutableStateFlow((prefsFile.read()?.checked() ?: Prefs()).settled(wallNow()))
+    private val _prefs = MutableStateFlow(
+        (prefsFile.read()?.checked() ?: Prefs()).settled(wallNow())
+            // Android brings settings back after a reinstall, but none of the access they need. The guide asks for it again.
+            .let { if (knownApps == null) it.atSetup(SetupStep.Welcome) else it },
+    )
     val prefs: StateFlow<Prefs> = _prefs.asStateFlow()
 
     /** Kept between changes to home, which leave the names and their order alone. */
@@ -133,6 +139,8 @@ class LauncherModel(
     private var listedFor: Any? = null
 
     init {
+        // Only the very first start can tell, so it is written down at once.
+        if (knownApps == null) prefsFile.save(_prefs.value)
         scope.launch(io) { storedPast.value }
     }
 

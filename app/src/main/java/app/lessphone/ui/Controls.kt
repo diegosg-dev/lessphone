@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -243,6 +244,7 @@ fun SwitchRow(label: String, on: Boolean, edge: Dp = Grid.edge, height: Dp = Gri
 /** An app with a switch at its end. The name leads to everything that can be set for it alone. */
 @Composable
 fun AppSwitchRow(label: String, on: Boolean, note: String?, faint: Boolean, onOpen: () -> Unit, onChange: () -> Unit) {
+    val line = Ink.soft
     val source = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Grid.line), verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +262,9 @@ fun AppSwitchRow(label: String, on: Boolean, note: String?, faint: Boolean, onOp
                     onChange()
                 }
                 .semantics { contentDescription = label }
-                .padding(start = 16.dp, end = Grid.edge),
+                // The name and the switch do different things, so there is a line between them.
+                .drawBehind { drawLine(line, Offset(0f, center.y - 12.dp.toPx()), Offset(0f, center.y + 12.dp.toPx()), 1.dp.toPx()) }
+                .padding(start = 18.dp, end = Grid.edge),
             Alignment.Center,
         ) { Box(Modifier.alpha(if (faint) 0.5f else 1f)) { Toggle(on) } }
     }
@@ -294,11 +298,12 @@ fun <T> Choices(title: String?, options: List<Pair<T, String>>, selected: T, onS
 
 /** Never more than four, or it is no longer seen at a glance. */
 @Composable
-fun ChoiceRow(title: String?, choices: List<Choice>) {
+fun ChoiceRow(title: String?, choices: List<Choice>, note: String? = null) {
     val haptics = LocalHapticFeedback.current
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 10.dp)) {
-        if (title != null) Label(title, Modifier.padding(bottom = 10.dp))
+        if (title != null) Label(title, Modifier.padding(bottom = if (note == null) 10.dp else 4.dp))
+        if (note != null) Label(note, Modifier.padding(bottom = 10.dp), size = 14.sp, color = Ink.dim, maxLines = 6, lineHeight = 20.sp)
         Row(Modifier.fillMaxWidth().clip(shape).border(1.dp, Ink.line, shape).padding(3.dp)) {
             choices.forEach { choice ->
                 val on = choice.on
@@ -363,7 +368,7 @@ fun PickRow(label: String, chosen: Boolean, detail: String? = null, enabled: Boo
     ) {
         Column(Modifier.weight(1f)) {
             Label(label, color = ink)
-            if (detail != null) Label(detail, Modifier.padding(top = 2.dp), size = 14.sp, color = Ink.dim, maxLines = 3, lineHeight = 20.sp)
+            if (detail != null) Label(detail, Modifier.padding(top = 2.dp), size = 14.sp, color = Ink.dim, maxLines = 8, lineHeight = 20.sp)
         }
         if (chosen) Canvas(Modifier.padding(start = 16.dp).size(16.dp, 12.dp)) {
             val w = 2.dp.toPx()

@@ -40,6 +40,9 @@ data class Folder(val key: String, val name: String, val apps: List<String> = em
     val id: String get() = entry.id
 }
 
+/** The pages of the first start, in order. Stored by place, so new ones may only be added with care. */
+enum class SetupStep { Welcome, HomeApps, Distracting, Level, Access, DefaultHome, Finish }
+
 @Immutable
 @Serializable
 data class Prefs(
@@ -78,7 +81,17 @@ data class Prefs(
 
     /** Only what differs from the defaults, by [Trigger] name. */
     val actions: Map<String, Action> = emptyMap(),
+
+    /** How far the first start has come, as the place of a [SetupStep]. Null in files from before there was one. */
+    val setup: Int? = null,
 ) {
+    /** The page of the first start to show, or null once it is over. */
+    val setupStep: SetupStep? get() =
+        if (setup == null) SetupStep.Welcome.takeIf { favourites.isEmpty() } else SetupStep.entries.getOrNull(setup)
+
+    /** Null ends it. */
+    fun atSetup(step: SetupStep?): Prefs = copy(setup = step?.ordinal ?: SetupStep.entries.size)
+
     fun action(trigger: Trigger): Action = actions[trigger.name] ?: Action(trigger.default)
 
     fun withAction(trigger: Trigger, action: Action): Prefs = copy(actions = actions + (trigger.name to action))

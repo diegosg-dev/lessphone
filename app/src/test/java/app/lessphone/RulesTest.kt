@@ -190,7 +190,7 @@ class RulesTest {
         assertNull(Rules(friction = Friction(wait = 11)).level)
         val r = Rules(timed = setOf("ig", "tt", "yt"), budgets = mapOf("tt" to 5, "yt" to Hours.DAY), ownWait = mapOf("tt" to 45)).at(Level.Strict)
         assertEquals(listOf(30, 5, null, null), listOf("ig", "tt", "yt", "mail").map(r::budget))
-        assertEquals(listOf(20, 45), listOf("ig", "tt").map { waitFor(Prompt.Ask(it), 3, r) })
+        assertEquals(listOf(30, 45), listOf("ig", "tt").map { waitFor(Prompt.Ask(it), 3, r) })
         assertEquals(30, Limits(r).breakMinutes("ig"))
         val used = Limits(r) { 31 * minute }
         assertEquals(Prompt.Blocked("ig", null), SessionTracker().opening("ig", 0, used))

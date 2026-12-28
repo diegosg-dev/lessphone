@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lessphone.R
 import app.lessphone.core.AppItem
+import app.lessphone.core.Catalog
 import app.lessphone.core.Hours
 import app.lessphone.core.Prefs
 import java.time.DayOfWeek
@@ -72,7 +73,7 @@ fun HoursPage(
         Note(stringResource(R.string.closed_hours_note))
         WaitingNote(prefs, onKeep)
         prefs.chosen.hours.forEach { hours ->
-            val facts = listOfNotNull(span(hours).takeIf { hours.name.isNotEmpty() }, dayNames(hours.days), appCount(hours.apps.size))
+            val facts = listOfNotNull(span(hours).takeIf { hours.name.isNotEmpty() }, dayNames(hours.days), if (hours.apps.isEmpty()) stringResource(R.string.hours_no_apps) else appCount(hours.apps.size))
             NavRow(hoursTitle(hours), note = facts.joinToString(" · ")) { onEdit(hours) }
         }
         ActionRow(stringResource(R.string.add_hours)) { onAdd(null) }
@@ -87,17 +88,23 @@ fun HoursPage(
 
 @Composable
 fun HoursEditPage(
-    hours: Hours, prefs: Prefs, onChange: (Hours) -> Unit, onName: () -> Unit, onApps: () -> Unit, onTime: (start: Boolean) -> Unit,
+    hours: Hours, prefs: Prefs, catalog: Catalog, onChange: (Hours) -> Unit, onName: () -> Unit, onApps: () -> Unit, onTime: (start: Boolean) -> Unit,
     onRemove: () -> Unit, onKeep: () -> Unit, onBack: () -> Unit,
 ) = ScrollPage(hoursTitle(hours), onBack) {
     WaitingNote(prefs, onKeep)
-    NavRow(stringResource(R.string.name), hours.name.ifEmpty { stringResource(R.string.none) }, onClick = onName)
+    // All of it in one sentence, so nobody has to work out what the rows below add up to.
+    Note(
+        if (hours.apps.isEmpty()) stringResource(R.string.hours_empty)
+        else stringResource(R.string.hours_summary, dayNames(hours.days), minuteTime(hours.start), minuteTime(hours.end), slowedNames(catalog, hours.apps)),
+    )
     NavRow(stringResource(R.string.closed_apps), appCount(hours.apps.size), onClick = onApps)
     NavRow(stringResource(R.string.closes), minuteTime(hours.start)) { onTime(true) }
     NavRow(stringResource(R.string.opens), minuteTime(hours.end)) { onTime(false) }
-    Days(hours.days) { onChange(hours.copy(days = it)) }
     if (hours.end <= hours.start) Note(stringResource(R.string.next_morning))
+    Days(hours.days) { onChange(hours.copy(days = it)) }
+    NavRow(stringResource(R.string.name), hours.name.ifEmpty { stringResource(R.string.none) }, onClick = onName)
     ActionRow(stringResource(R.string.remove), onClick = onRemove)
+    PillButton(stringResource(R.string.done), Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 14.dp), onClick = onBack)
 }
 
 /** The last day cannot be switched off: hours without days would only look like a limit. */

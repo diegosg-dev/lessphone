@@ -2,7 +2,6 @@ package app.lessphone.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -48,8 +47,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -183,11 +180,7 @@ fun DrawerPane(
                 .background(Ink.panel, RoundedCornerShape(14.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Canvas(Modifier.padding(start = 16.dp).size(18.dp).quietClick { focus.requestFocus(); keyboard?.show() }) {
-                val stroke = 1.6.dp.toPx()
-                drawCircle(Ink.dim, size.width * .35f, Offset(size.width * .4f, size.height * .4f), style = Stroke(stroke))
-                drawLine(Ink.dim, Offset(size.width * .66f, size.height * .66f), Offset(size.width * .94f, size.height * .94f), stroke, StrokeCap.Round)
-            }
+            SearchIcon(Modifier.padding(start = 16.dp).size(18.dp).quietClick { focus.requestFocus(); keyboard?.show() })
             val searchLabel = stringResource(R.string.search_apps)
             BasicTextField(
                 state = field,

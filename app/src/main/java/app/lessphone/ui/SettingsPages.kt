@@ -7,18 +7,23 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +35,8 @@ import app.lessphone.core.AppItem
 import app.lessphone.core.Catalog
 import app.lessphone.core.Prefs
 import app.lessphone.core.Trigger
+import app.lessphone.core.recommended
+import app.lessphone.core.search
 import app.lessphone.service.LessPhoneService
 
 typealias Update = ((Prefs) -> Prefs) -> Unit
@@ -43,6 +50,8 @@ fun SettingsPage(
     /** Milliseconds today, or null while nothing is counted. */
     screenTime: Long?,
     open: (SettingsTarget) -> Unit,
+    change: ChangeRules,
+    onKeep: () -> Unit,
     onBack: () -> Unit,
 ) = ScrollPage(stringResource(R.string.settings), onBack) {
     val rules = prefs.chosen
@@ -71,6 +80,9 @@ fun SettingsPage(
         else stringResource(R.string.off),
         stringResource(R.string.quiet_row_note),
     ) { open(SettingsTarget.Quiet) }
+    // Holds for every limit above, not only for distracting apps.
+    SwitchRow(stringResource(R.string.slow_to_loosen), rules.slowToLoosen, note = stringResource(R.string.slow_note)) { slow -> change { it.copy(slowToLoosen = slow) } }
+    WaitingNote(prefs, onKeep)
 
     Section(stringResource(R.string.section_home))
     NavRow(
@@ -89,8 +101,10 @@ fun MoreSettingsPage(
     accessEnabled: Boolean,
     update: Update,
     open: (SettingsTarget) -> Unit,
+    onSetup: () -> Unit,
     onBack: () -> Unit,
 ) = ScrollPage(stringResource(R.string.more_settings), onBack) {
+    NavRow(stringResource(R.string.setup_again), note = stringResource(R.string.setup_again_note), onClick = onSetup)
     SwitchRow(stringResource(R.string.status_bar), prefs.statusBar) { on -> update { it.copy(statusBar = on) } }
     SwitchRow(stringResource(R.string.vibration), prefs.haptics) { on -> update { it.copy(haptics = on) } }
 
@@ -113,7 +127,7 @@ private fun countOrNone(n: Int) =
 // ---- Gestures ----
 
 @Composable
-private fun triggerName(trigger: Trigger) = stringResource(
+fun triggerName(trigger: Trigger) = stringResource(
     when (trigger) {
         Trigger.SwipeUp -> R.string.swipe_up
         Trigger.SwipeDown -> R.string.swipe_down
@@ -199,13 +213,19 @@ fun ActionPage(
 // ---- Lists of apps ----
 
 @Composable
-fun ListPage(title: String, onBack: () -> Unit, note: String? = null, onDone: (() -> Unit)? = null, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+fun ListPage(
+    title: String, onBack: () -> Unit, note: String? = null, onDone: (() -> Unit)? = null, search: TextFieldState? = null,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val list = rememberLazyListState()
+    if (search != null) SearchMoves(search, list, 0)
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Column(Modifier.fillMaxSize().background(Ink.back).sidePadding().readable()) {
+    Column(Modifier.fillMaxSize().background(Ink.back).sidePadding().readable().imePadding()) {
         PageTop(title, onBack)
         if (note != null) Label(note, Modifier.padding(horizontal = Grid.edge).padding(top = 16.dp, bottom = 8.dp), size = 15.sp, color = Ink.dim, maxLines = 6, lineHeight = 22.sp)
+        if (search != null) SearchField(search, Modifier.padding(horizontal = Grid.edge).padding(top = 14.dp))
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().fadingEdges(12.dp),
+            Modifier.weight(1f).fillMaxWidth().fadingEdges(12.dp), list,
             contentPadding = PaddingValues(top = 8.dp, bottom = if (onDone == null) bottom + 40.dp else 24.dp), content = content,
         )
         if (onDone != null) PillButton(
@@ -216,10 +236,14 @@ fun ListPage(title: String, onBack: () -> Unit, note: String? = null, onDone: ((
 }
 
 @Composable
-fun PickAppPage(trigger: Trigger, apps: List<AppItem>, chosen: String?, onPick: (AppItem) -> Unit, onBack: () -> Unit) =
-    ListPage(triggerName(trigger), onBack) {
-        items(apps, key = { it.id }) { app -> PickRow(app.name, app.id == chosen) { onPick(app) } }
+fun PickAppPage(trigger: Trigger, apps: List<AppItem>, chosen: String?, onPick: (AppItem) -> Unit, onBack: () -> Unit) {
+    val field = rememberTextFieldState()
+    val found = remember(apps, field.wanted) { search(apps, field.wanted) }
+    ListPage(triggerName(trigger), onBack, search = field) {
+        items(found, key = { it.id }) { app -> PickRow(app.name, app.id == chosen) { onPick(app) } }
+        if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
     }
+}
 
 @Composable
 fun HomeAppsPage(
@@ -227,29 +251,59 @@ fun HomeAppsPage(
 ) {
     // The first time there is no page to go back to, only a home to arrive at.
     val first = remember { prefs.favourites.isEmpty() }
-    val chosen = prefs.favourites.filter { catalog.find(it) != null }.toSet()
-    // Yours first. Decided once, so rows never move under the finger.
-    val before = remember { chosen }
-    val apps = remember(catalog) { catalog.apps.sortedBy { it.id !in before } }
-    val full = chosen.size >= Prefs.MAX_FAVOURITES
+    val choices = rememberHomeChoices(prefs, catalog)
+    val field = rememberTextFieldState()
     ListPage(
         stringResource(R.string.home_apps), onBack,
-        "${stringResource(R.string.count_of, chosen.size, Prefs.MAX_FAVOURITES)}. ${stringResource(R.string.reorder_hint)}",
-        onDone = if (first) onBack else null,
-    ) {
-        if (!first) {
-            items(catalog.folders, key = { it.id }) { folder ->
-                val size = folder.inside.orEmpty().size
-                NavRow(folder.name, pluralStringResource(R.plurals.apps, size, size)) { onFolder(folder) }
-            }
-            if (!full) item(key = "new") { ActionRow(stringResource(R.string.new_folder), onClick = onNewFolder) }
-            item(key = "line") { Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp)) }
-        }
-        items(apps, key = { it.id }) { app ->
-            val on = app.id in chosen
-            PickRow(app.name, on, enabled = on || !full) { onToggle(app) }
-        }
+        "${stringResource(R.string.count_of, choices.chosen.size, Prefs.MAX_FAVOURITES)}. ${stringResource(R.string.reorder_hint)}",
+        onDone = if (first) onBack else null, search = field,
+    ) { homeChoices(choices, prefs, field.wanted, onToggle, onFolder, onNewFolder) }
+}
+
+/** The apps a home screen can be made of, in the order they are offered. */
+class HomeChoices(val catalog: Catalog, val chosen: Set<String>, val yours: List<AppItem>, val recommended: List<AppItem>, val others: List<AppItem>) {
+    val full: Boolean get() = chosen.size >= Prefs.MAX_FAVOURITES
+}
+
+@Composable
+fun rememberHomeChoices(prefs: Prefs, catalog: Catalog): HomeChoices {
+    val chosen = prefs.favourites.filter { catalog.find(it) != null }.toSet()
+    // Decided once, so rows never move under the finger.
+    val before = remember { chosen }
+    return remember(catalog, chosen) {
+        val (yours, rest) = catalog.apps.partition { it.id in before }
+        val recommended = catalog.recommended.filter { it.id !in before }
+        HomeChoices(catalog, chosen, yours, recommended, rest - recommended.toSet())
     }
+}
+
+/** What is there already, a few good ones, folders, and then everything. While searching only what was found. */
+fun LazyListScope.homeChoices(
+    choices: HomeChoices, prefs: Prefs, query: String, onToggle: (AppItem) -> Unit, onFolder: (AppItem) -> Unit, onNewFolder: () -> Unit,
+) {
+    fun rows(apps: List<AppItem>) = items(apps, key = { it.id }) { app ->
+        val on = app.id in choices.chosen
+        val folder = prefs.folders.firstOrNull { app.id in it.apps }
+        PickRow(app.name, on, folder?.let { stringResource(R.string.in_folder, it.name) }, enabled = on || !choices.full) { onToggle(app) }
+    }
+    if (query.isNotEmpty()) {
+        val found = search(choices.catalog.apps, query)
+        rows(found)
+        if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
+        return
+    }
+    if (choices.yours.isNotEmpty()) item { Section(stringResource(R.string.on_home)) }
+    rows(choices.yours)
+    if (choices.recommended.isNotEmpty()) item { Section(stringResource(R.string.recommended)) }
+    rows(choices.recommended)
+    item { Section(stringResource(R.string.folders)) }
+    items(choices.catalog.folders, key = { it.id }) { folder ->
+        val size = folder.inside.orEmpty().size
+        NavRow(folder.name, pluralStringResource(R.plurals.apps, size, size)) { onFolder(folder) }
+    }
+    if (!choices.full) item(key = "new") { ActionRow(stringResource(R.string.new_folder), stringResource(R.string.new_folder_note), onNewFolder) }
+    item { Section(stringResource(R.string.act_apps)) }
+    rows(choices.others)
 }
 
 @Composable
@@ -272,29 +326,24 @@ fun AccessPage(protected: Boolean, onOpen: () -> Unit, onAppInfo: () -> Unit, on
         )
         PillButton(stringResource(R.string.access_open), Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 20.dp), onClick = onOpen)
         OutlineButton(stringResource(R.string.not_now), Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 10.dp), onClick = onBack)
-        Label(
-            stringResource(R.string.access_restricted), Modifier.padding(horizontal = Grid.edge),
-            size = 14.sp, color = Ink.dim, maxLines = 12, lineHeight = 21.sp,
-        )
-        NavRow(stringResource(R.string.app_info), onClick = onAppInfo)
+        AccessSteps(stringResource(R.string.app_name), onAppInfo)
     }
 
 /** For an access that looks inside other apps, so it says exactly which and at what. */
 @Composable
-fun InsidePage(title: Int, body: Int, onOpen: () -> Unit, onAppInfo: () -> Unit, onBack: () -> Unit) =
+fun InsidePage(title: Int, body: Int, service: Int, onOpen: () -> Unit, onAppInfo: () -> Unit, onBack: () -> Unit) =
     ScrollPage(stringResource(title), onBack) {
         Label(
             stringResource(body), Modifier.padding(horizontal = Grid.edge, vertical = 8.dp), maxLines = 40, lineHeight = 26.sp,
         )
         PillButton(stringResource(R.string.access_open), Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 20.dp), onClick = onOpen)
         OutlineButton(stringResource(R.string.not_now), Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 10.dp), onClick = onBack)
-        Note(stringResource(R.string.access_restricted))
-        NavRow(stringResource(R.string.app_info), onClick = onAppInfo)
+        AccessSteps(stringResource(service), onAppInfo)
     }
 
 @Composable
 fun ShortsAccessPage(onOpen: () -> Unit, onAppInfo: () -> Unit, onBack: () -> Unit) =
-    InsidePage(R.string.shorts_title, R.string.shorts_body, onOpen, onAppInfo, onBack)
+    InsidePage(R.string.shorts_title, R.string.shorts_body, R.string.shorts_service, onOpen, onAppInfo, onBack)
 
 @Composable
 fun AboutPage(onBack: () -> Unit) = ScrollPage(stringResource(R.string.about), onBack) {

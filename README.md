@@ -5,9 +5,10 @@
 A text-only Android home screen that helps you use your phone on purpose: a clock, a battery
 gauge, a vertical list of favourite apps, and a say in when apps and notifications may interrupt you.
 
+- **A guided start.** Six short steps: apps for home, apps that distract you, how strict to be, the access that needs, the home screen, and how to get around. It can be skipped, and taken again under Settings → More settings → Setup guide.
 - **All apps.** Swipe left for a single alphabetical list. Swipe up to search. Both bring up the keyboard; the list can do without. Settings → Gestures changes any of them, for example to Google Search or your browser. Swipe right does nothing until you give it something, such as an app.
 - **Bottom bar.** Tap today’s screen time for the app breakdown. Hold any shortcut to change it, or use Settings → Gestures → Bottom bar.
-- **Distracting apps.** One tap on a level sets it up for the usual time-wasters. *Light* is a 10 second pause, shown as a bar that runs out, then one time to say yes to. *Medium* adds up to 30 minutes per visit and an hour a day per app. *Strict* pauses for 20 seconds, allows 15 minutes per visit and 30 a day, and blocks the app for 30 minutes after a visit that used up its time. Time that runs out while you are elsewhere or the screen is off blocks nothing. *Custom* takes any numbers of your own, and an app can have a pause and a limit of its own. After a long session the next offer is about half as long. Off by default.
+- **Distracting apps.** One tap on a level sets it up for the usual time-wasters. *Light* is a 10 second pause, shown as a bar that runs out, then one time to say yes to. *Medium* pauses for 20 seconds and allows up to 45 minutes per visit and an hour a day per app. *Strict* pauses for 30 seconds, allows 15 minutes per visit and 30 a day, and blocks the app for 30 minutes after a visit that used up its time. Time that runs out while you are elsewhere or the screen is off blocks nothing. *Custom* takes any numbers of your own, and an app can have a pause and a limit of its own. After a long session the next offer is about half as long. Off by default.
 - **Time left.** While a chosen time runs, a thin line at the top of the app closes in on its middle. Custom can turn it off, or have the app close by itself at the end.
 - **Block for…** Hold an app or a folder to shut it for an hour, four hours, a day or a week. Distracting apps → Block all for… does it for all of them at once. Unblocking takes a 30 second wait, or a day with “Wait a day to loosen limits”.
 - **Calls get through.** While an app rings or has a call going on, nothing stands in front of it, even if it is blocked.
@@ -18,7 +19,7 @@ gauge, a vertical list of favourite apps, and a say in when apps and notificatio
 - **Websites.** A website can have a pause, a limit and a block like an app. One that a browser installed as an app works without any further access: LessPhone knows its site from the app itself. For normal tabs, an optional switch lets LessPhone see the address bar of Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera and DuckDuckGo.
 - **Short videos.** YouTube Shorts and Instagram Reels count as apps of their own, with their own limits, while the rest of YouTube and Instagram stays open.
 - **Grouped notifications.** They can wait and arrive together, a few times a day. Calls, alarms, navigation and sign-in codes always get through.
-- **Folders.** A few apps behind one word on home. They open as a small card.
+- **Folders.** A few apps behind one word on home, from the first start on. They open as a small card.
 - **Leaving is the easy part.** The bright button always closes; more time is small and dim.
 - **Private by construction.** No internet permission, no accounts. Only two optional switches can look inside an app: one for short videos, in YouTube and Instagram alone, and one for websites, at the address bar of browsers alone. The build fails if a library adds a permission.
 - **Fast and small.** The app list is cached, so the first frame is complete. No polling anywhere. Kotlin and Compose foundation only.

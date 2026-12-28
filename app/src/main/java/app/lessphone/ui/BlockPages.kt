@@ -113,4 +113,4 @@ fun SiteForm(taken: Set<String>, onPick: (String) -> Unit, onOther: () -> Unit) 
 /** Before Android's own screen, so it is clear what is being granted and what is not needed at all. */
 @Composable
 fun SitesAccessPage(onOpen: () -> Unit, onAppInfo: () -> Unit, onBack: () -> Unit) =
-    InsidePage(R.string.sites_title, R.string.sites_body, onOpen, onAppInfo, onBack)
+    InsidePage(R.string.sites_title, R.string.sites_body, R.string.sites_service, onOpen, onAppInfo, onBack)

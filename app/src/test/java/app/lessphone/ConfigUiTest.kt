@@ -44,6 +44,8 @@ import app.lessphone.core.Act
 import app.lessphone.core.Action
 import app.lessphone.core.AppEntry
 import app.lessphone.core.Prefs
+import app.lessphone.core.SetupStep
+import app.lessphone.core.recommended
 import app.lessphone.core.Trigger
 import app.lessphone.ui.GOOGLE_APP
 import app.lessphone.ui.LauncherRoot
@@ -78,6 +80,7 @@ class ConfigUiTest {
         compose.waitForIdle()
     }
 
+    private fun more() { compose.onNodeWithText("More settings").performScrollTo(); tap("More settings") }
     private fun tap(text: String) {
         compose.onNodeWithText(text).performClick()
         compose.waitForIdle()
@@ -246,51 +249,141 @@ class ConfigUiTest {
         assertTrue("pages did move", !first[0].contentEquals(first[3]))
     }
 
-    @Test fun firstAppsAreChosenFromTheEmptyHome() {
+    private fun setup(step: SetupStep) = assertEquals(step, host.prefs.value.setupStep)
+    private fun back() { compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle() }
+
+    @Test fun theFirstStartGoesThroughEveryStepAndEndsAtHome() {
+        host.withYouTube(); host.access = false; host.default = false
         host.update { Prefs() }
         start()
-        tap("Choose your apps"); tap("AliExpress"); tap("Booking"); tap("AliExpress")
+        compose.onNodeWithText("Welcome to LessPhone").assertIsDisplayed()
+        tap("Set up LessPhone")
+        compose.onNodeWithText("Step 1 of 6").assertIsDisplayed()
+        tap("AliExpress"); tap("AliExpress")
+        search.performTextInput("boo"); compose.waitForIdle(); tap("Booking"); tap("Continue")
         assertEquals(FakeHost.ids("Booking"), host.prefs.value.favourites)
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForIdle()
-        // Once: what LessPhone is for. No is an answer.
+        // The usual ones are ticked, and nothing holds before a level was chosen.
+        compose.onNodeWithText("YouTube").assertIsSelected()
+        tap("Continue")
+        assertTrue(host.prefs.value.timed.isEmpty())
+        compose.onNodeWithText("Medium").assertIsSelected()
+        tap("Strict"); tap("Continue")
+        assertEquals(setOf("com.google.android.youtube"), host.prefs.value.timed)
+        assertEquals(Level.Strict, host.prefs.value.rules.level)
+        tap("Open accessibility settings")
+        assertEquals(listOf("access settings"), host.log)
+        setup(SetupStep.Access)
+        tap("Not now"); tap("Choose home screen")
+        assertEquals("role", host.log.last())
         tap("Not now")
-        assertTrue(host.prefs.value.rules.limited.isEmpty())
+        compose.onNodeWithText("Limits aren’t working. Tap to fix").assertIsDisplayed()
+        tap("Go to home screen")
+        assertNull(host.prefs.value.setupStep)
         compose.onNodeWithText("3:40").assertIsDisplayed()
         // The closed list holds a second "Booking"; the first is on home.
         compose.onAllNodesWithText("Booking")[0].performClick()
-        assertEquals(listOf("launch Booking"), host.log)
+        assertEquals("launch Booking", host.log.last())
     }
 
-    @Test fun theFirstStartEndsWithALevelAndItsAccess() {
-        host.withYouTube(); host.access = false
+    @Test fun theFirstStartCanBeSkippedAndTakenAgainWithoutLosingAnything() {
+        host.withYouTube()
         host.update { Prefs() }
         start()
-        tap("Choose your apps"); tap("Booking"); tap("Done")
-        compose.onNodeWithText("YouTube").assertIsDisplayed()
-        tap("Medium")
-        assertEquals(setOf("com.google.android.youtube"), host.prefs.value.timed)
-        assertEquals(app.lessphone.core.Level.Medium, host.prefs.value.rules.level)
-        tap("Open accessibility settings")
-        assertEquals(listOf("access settings"), host.log)
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForIdle()
+        tap("Skip setup")
+        assertTrue(host.prefs.value.rules.limited.isEmpty())
+        compose.onNodeWithText("Choose your apps").assertIsDisplayed()
+        val tuned = app.lessphone.core.Rules(timed = setOf("com.google.android.youtube"), friction = Friction(wait = 45))
+        host.update { it.with(tuned).withFavourite(entry("Booking").id) }
+        settings(); more(); tap("Setup guide")
+        tap("Set up LessPhone"); tap("Continue"); tap("Continue")
+        compose.onNodeWithText("45-second pause.", substring = true).assertIsSelected()
+        tap("Continue")
+        assertEquals(tuned, host.prefs.value.rules)
+        // What is allowed already is only said.
+        compose.onNodeWithText("This access is on.", substring = true).assertIsDisplayed()
+        tap("Continue"); tap("Continue"); tap("Go to home screen")
         compose.onNodeWithText("3:40").assertIsDisplayed()
     }
 
-    @Test fun withoutFirstAppsTheFirstStartGoesNoFurther() {
+    @Test fun theFirstStartTakesNumbersOfYourOwn() {
+        host.withYouTube(); host.access = false
+        host.update { Prefs(setup = SetupStep.Level.ordinal) }
+        start()
+        compose.onNodeWithText("Longest visit").assertDoesNotExist()
+        tap("Custom")
+        // Starts from Medium, and nothing holds before "Continue".
+        compose.onNodeWithText("20 s").assertIsSelected()
+        tap("10 s"); tap("15 min")
+        fun show(text: String) = compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        compose.onAllNodesWithText("Custom")[1].performClick(); compose.waitForIdle()
+        turnTo(25); tap("Set to 25 s")
+        compose.onNodeWithText("25 s").assertIsSelected()
+        show("Block the app"); flip("Block the app")
+        assertTrue(host.prefs.value.timed.isEmpty())
+        tap("Continue")
+        val rules = host.prefs.value.rules
+        assertEquals(setOf("com.google.android.youtube"), rules.timed)
+        assertEquals(Friction(wait = 25, longest = 15, daily = 60, rest = 15), rules.friction)
+        assertTrue(rules.block)
+        setup(SetupStep.Access)
+        // They are still there on the way back.
+        back()
+        compose.onNodeWithText("25-second pause.", substring = true).assertExists()
+    }
+
+    @Test fun withoutDistractingAppsTheFirstStartAsksForNoLevel() {
+        host.update { Prefs(setup = SetupStep.Distracting.ordinal) }
+        start()
+        tap("Continue without apps")
+        setup(SetupStep.Access)
+        back(); setup(SetupStep.Distracting)
+        tap("Continue without apps")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle()
+        setup(SetupStep.Distracting)
+        tap("AliExpress"); tap("Continue"); tap("No limits for now"); tap("Continue")
+        assertTrue(host.prefs.value.timed.isEmpty())
+        assertEquals("kept for later", setOf(entry("AliExpress").pkg), host.prefs.value.picked)
+    }
+
+    @Test fun theFirstHomeOffersGoodAppsFoldersAndASearch() {
+        host.entries += listOf(AppEntry("com.whatsapp", "Main", 0, "Chat"), AppEntry("org.telegram.messenger", "Main", 0, "Second chat"), AppEntry("com.google.android.apps.maps", "Main", 0, "Way"))
+        host.update { Prefs(setup = SetupStep.HomeApps.ordinal) }
+        start()
+        compose.onNodeWithText("Recommended").assertIsDisplayed()
+        compose.onNodeWithText("Way").assertIsDisplayed()
+        tap("Chat")
+        compose.onNodeWithText("1 of 10").assertIsDisplayed()
+        // One of a kind is enough to begin with.
+        val recommended = host.catalog.value.recommended.map { it.name }
+        assertEquals(listOf("Chat", "Way"), recommended)
+
+        search.performTextInput("zoo"); compose.waitForIdle()
+        compose.onNodeWithText("Recommended").assertDoesNotExist()
+        tap("Zoom")
+        compose.onNodeWithText("2 of 10").assertIsDisplayed()
+        search.performTextInput("qqq"); compose.waitForIdle()
+        compose.onNodeWithText("No app with that name.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear").performClick(); compose.waitForIdle()
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("New folder")); tap("New folder")
+        compose.onNode(hasSetTextAction() and hasContentDescription("New folder")).performTextInput("Travel")
+        tap("Save")
+        search.performTextInput("uber"); compose.waitForIdle(); tap("Uber"); tap("Done")
+        setup(SetupStep.HomeApps)
+        assertEquals(FakeHost.ids("Uber"), host.prefs.value.folders.single().apps)
+        compose.onNodeWithText("3 of 10").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Travel")); tap("Travel")
+        tap("Remove folder")
+        setup(SetupStep.HomeApps)
+        assertTrue(host.prefs.value.folders.isEmpty())
+    }
+
+    @Test fun homeCannotBeReachedUnderTheFirstStart() {
         host.update { Prefs() }
         start()
-        tap("Choose your apps"); tap("Done")
-        compose.onNodeWithText("Choose your apps").assertIsDisplayed()
-        // Nothing here that usually distracts: a level needs an app first.
-        tap("Choose your apps"); tap("Booking"); tap("Done"); tap("Medium")
-        assertTrue(host.prefs.value.timed.isEmpty())
-        tap("Choose apps"); tap("AliExpress")
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForIdle()
-        tap("Light")
-        assertEquals(setOf(entry("AliExpress").pkg), host.prefs.value.timed)
+        swipe(0f, -.25f); swipe(-.4f, 0f)
+        search.assertIsNotDisplayed()
+        compose.onNodeWithText("Set up LessPhone").assertIsDisplayed()
     }
 
     @Test fun allDistractingAppsAreBlockedAtOnce() {
@@ -347,7 +440,7 @@ class ConfigUiTest {
         compose.onNodeWithText("Apps on home").assertIsDisplayed()
         compose.onNodeWithText("Gestures").assertIsDisplayed()
         compose.onNodeWithText("Distracting apps").assertExists()
-        tap("More settings")
+        more()
         compose.onNodeWithText("Permissions").assertIsDisplayed()
         compose.onNodeWithText("Modes").assertDoesNotExist()
     }
@@ -359,9 +452,12 @@ class ConfigUiTest {
 
     @Test fun closedHoursAreAddedAndKeepAnAppShut() {
         openSetting("Blocked hours")
-        tap("Add blocked hours"); tap("Blocked apps"); tap("AliExpress")
+        tap("Add blocked hours")
+        compose.onNodeWithText("Nothing is blocked yet", substring = true).assertIsDisplayed()
+        tap("Blocked apps"); tap("AliExpress")
         compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
         compose.onNodeWithContentDescription("Sunday").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("these won’t open: AliExpress", substring = true).assertIsDisplayed()
         val hours = host.prefs.value.hours.single()
         assertEquals(setOf(entry("AliExpress").pkg), hours.apps)
         assertEquals((1..6).toSet(), hours.days)
@@ -394,14 +490,14 @@ class ConfigUiTest {
         flip("YouTube")
         assertEquals(setOf(entry("Reddit").pkg), host.prefs.value.timed)
         // Off and on again brings back the same apps, with another level just as well.
-        pick("Off")
+        flip("Pause distracting apps")
         assertTrue(host.prefs.value.timed.isEmpty())
         row("Reddit").assertIsOn(); row("YouTube").assertIsOff()
         pick("Strict")
         assertEquals(setOf(entry("Reddit").pkg), host.prefs.value.timed)
         assertTrue(host.prefs.value.block)
         flip("Reddit")
-        compose.onNodeWithText("Off").assertIsSelected(); row("Reddit").assertIsOff()
+        row("Pause distracting apps").assertIsOff(); row("Reddit").assertIsOff()
     }
 
     /** Turns the dial to one of its steps, counted from one. */
@@ -443,7 +539,7 @@ class ConfigUiTest {
         assertTrue(host.prefs.value.block)
         compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
         compose.onNodeWithText("Custom").assertIsSelected()
-        compose.onNodeWithText("30-second pause. Blocked for 15 min after each visit.").assertIsDisplayed()
+        compose.onNodeWithText("30-second pause.\nBlocked for 15 min when your time runs out.").assertIsDisplayed()
         tap("Light")
         compose.onNodeWithText("Custom").assertIsNotSelected()
         assertEquals(Friction(), host.prefs.value.friction)
@@ -459,7 +555,7 @@ class ConfigUiTest {
         assertEquals(60, host.prefs.value.rules.waitOf(reddit))
         assertNull(host.prefs.value.rules.budget(reddit))
         compose.onAllNodesWithText("Default").onFirst().performClick(); compose.waitForIdle()
-        assertEquals(10, host.prefs.value.rules.waitOf(reddit))
+        assertEquals(20, host.prefs.value.rules.waitOf(reddit))
     }
 
     @Test fun appsAddedWhileItIsOffJoinTheOthers() {
@@ -477,7 +573,11 @@ class ConfigUiTest {
         openSetting("Distracting apps")
         tap("Light")
         compose.onNodeWithText("Add another app").assertIsDisplayed()
-        compose.onNodeWithText("AliExpress").assertIsDisplayed()
+        tap("AliExpress")
+        assertTrue(host.prefs.value.timed.isEmpty())
+        back()
+        assertEquals("on, as was asked", setOf(entry("AliExpress").pkg), host.prefs.value.timed)
+        row("Pause distracting apps").assertIsOn()
     }
 
     @Test fun groupingSaysSoWhenNoAppIsGroupedYet() {
@@ -503,7 +603,7 @@ class ConfigUiTest {
         compose.mainClock.advanceTimeUntil { compose.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.advanceTimeByFrame()
         // Already where it will stay, not growing out of a corner.
-        val last = compose.onNodeWithText("Hidden apps").fetchSemanticsNode()
+        val last = compose.onNodeWithText("Gestures").fetchSemanticsNode()
         assertTrue("cut off while opening: ${last.boundsInRoot}", last.boundsInRoot.height >= last.size.height)
         compose.mainClock.autoAdvance = true
     }
@@ -555,7 +655,7 @@ class ConfigUiTest {
         host.withYouTube(); host.quiet = false; openSetting("Distracting apps")
         compose.onNodeWithText("Stop videos when time is up").assertDoesNotExist()
         pick("Light")
-        tap("Stop videos when time is up")
+        pick("Stop videos when time is up")
         compose.onNodeWithText("Open notification settings").assertExists()
     }
 
@@ -637,11 +737,11 @@ class ConfigUiTest {
         compose.onNodeWithContentDescription("Back").performClick(); compose.waitForIdle()
         compose.onNodeWithText("Daily limits").performScrollTo(); tap("Daily limits")
         tap("Add a website"); tap("Another website")
-        compose.onNode(hasSetTextAction()).performTextInput("two words")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Add a website")).performTextInput("two words")
         tap("Add")
         assertEquals("it stays there to be corrected", 1, host.prefs.value.rules.limited.count { it.startsWith("web:") })
         compose.onNodeWithContentDescription("Clear").performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("news.example.org/today")
+        compose.onNode(hasSetTextAction() and hasContentDescription("Add a website")).performTextInput("news.example.org/today")
         tap("Add")
         compose.onNodeWithText("news.example.org").assertIsDisplayed()
         tap("30 min")
@@ -659,7 +759,7 @@ class ConfigUiTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle()
         row("YouTube").performScrollTo().assertIsOff()
         row("x.com").performScrollTo().assertIsOn()
-        compose.onNodeWithText("x.com").performClick(); compose.waitForIdle()
+        compose.onAllNodesWithText("x.com").onLast().performClick(); compose.waitForIdle()
         tap("Block for…"); tap("Block for 1 h")
         assertEquals(host.now + 3_600_000L, host.prefs.value.blockedUntil["web:x.com"])
         compose.onNodeWithText("Blocked until", substring = true).performScrollTo().assertIsDisplayed()

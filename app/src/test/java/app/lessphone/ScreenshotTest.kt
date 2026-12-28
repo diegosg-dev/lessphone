@@ -5,6 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +26,7 @@ import app.lessphone.core.Hours
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Quiet
+import app.lessphone.core.SetupStep
 import app.lessphone.core.Spent
 import app.lessphone.core.review
 import app.lessphone.ui.HomeInfo
@@ -69,10 +73,30 @@ class ScreenshotTest {
     @Test fun homeWithFolderAndAlarm() { withFolder(); start(christmas.copy(alarm = "7:00")); shot("home-folder") }
     @Test fun folder() { withFolder(); start(); tap("Travel"); shot("folder") }
     @Test fun homeAppsWithFolder() { withFolder(); start(); settings(); tap("Apps on home"); shot("home-apps") }
-    @Test fun firstApps() { host.update { Prefs() }; start(); tap("Choose your apps"); tap("Calendar"); tap("Clock"); shot("first-apps") }
-    @Test fun firstLevel() {
-        host.withYouTube(); host.entries += AppEntry("com.instagram.android", "Main", 0, "Instagram"); host.update { Prefs() }
-        start(); tap("Choose your apps"); tap("Calendar"); tap("Done"); shot("first-level")
+    @Test fun firstStart() {
+        host.withYouTube()
+        // Real packages, which is what the usual ones are known by.
+        val real = mapOf(
+            "Instagram" to "com.instagram.android", "WhatsApp" to "com.whatsapp", "Google Maps" to "com.google.android.apps.maps",
+            "Spotify" to "com.spotify.music", "Gmail" to "com.google.android.gm",
+        )
+        host.entries = host.entries.map { it.copy(pkg = real[it.label] ?: it.pkg) }
+        host.update { Prefs() }
+        host.access = false; host.default = false
+        start(); shot("setup-welcome")
+        tap("Set up LessPhone"); tap("WhatsApp"); tap("Google Maps"); shot("setup-home")
+        compose.onNodeWithContentDescription("Search apps").performTextInput("ca"); compose.waitForIdle(); shot("setup-search")
+        compose.onNodeWithContentDescription("Clear").performClick(); compose.waitForIdle()
+        tap("Continue"); shot("setup-apps")
+        tap("Continue"); shot("setup-level")
+        tap("Custom"); shot("setup-custom"); compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Medium")); tap("Medium")
+        tap("Continue"); shot("setup-access")
+        tap("Not now"); shot("setup-default")
+        host.access = true; tap("Not now"); shot("setup-done")
+    }
+    @Test @Config(qualifiers = "es-rES-w320dp-h568dp-xhdpi") fun firstStartSmall() {
+        host.withYouTube(); host.access = false; host.update { Prefs(setup = SetupStep.Level.ordinal) }
+        start(fontScale = 1.3f); shot("setup-small")
     }
     private fun browse() {
         start()
@@ -132,10 +156,11 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Search apps").performTextInput("pizza near me")
         compose.waitForIdle(); shot("search-web")
     }
-    @Test fun about() { start(); settings(); tap("More settings"); compose.onNodeWithText("About").performScrollTo(); tap("About"); shot("about") }
+    @Test fun about() { start(); settings(); more(); compose.onNodeWithText("About").performScrollTo(); tap("About"); shot("about") }
     private fun settings() {
         compose.onRoot().performTouchInput { longClick(Offset(width * .85f, height * .6f)) }; compose.waitForIdle()
     }
+    private fun more() { compose.onNodeWithText("More settings").performScrollTo(); tap("More settings") }
     private fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
 
     @Test @Config(qualifiers = "es-rES-w360dp-h780dp-xxhdpi") fun spanish() { start(); settings(); shot("spanish-settings") }
@@ -161,11 +186,11 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(5_000); shot("time-up-wait")
     }
     @Test fun permissions() { open("Permissions"); shot("permissions") }
-    @Test fun moreSettings() { start(); settings(); tap("More settings"); shot("more-settings") }
+    @Test fun moreSettings() { start(); settings(); more(); shot("more-settings") }
     private val minute = 60_000L
     private fun open(target: String, inside: String? = null) {
         start(); settings()
-        if (target !in listOf("Distracting apps", "Daily limits", "Blocked hours", "Screen time", "Grouped notifications")) tap("More settings")
+        if (target !in listOf("Distracting apps", "Daily limits", "Blocked hours", "Screen time", "Grouped notifications")) more()
         compose.onNodeWithText(target).performScrollTo().performClick(); compose.waitForIdle()
         if (inside != null) tap(inside)
     }
@@ -235,7 +260,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w900dp-h600dp-xhdpi") fun wideSettings() { start(); settings(); shot("wide-settings") }
 
     @Test fun firstRun() {
-        host.update { Prefs() }; host.default = false
+        host.update { Prefs().atSetup(null) }; host.default = false
         start(christmas.copy(battery = 100)); shot("first-run")
     }
     @Test fun midSwipe() {

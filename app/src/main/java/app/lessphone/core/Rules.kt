@@ -124,10 +124,10 @@ data class Friction(
 enum class Level(val friction: Friction, val block: Boolean = false) {
     /** Only a moment to think again. */
     Light(Friction()),
-    /** The same moment, and an end to every visit and every day. */
-    Medium(Friction(longest = 30, daily = 60)),
+    /** A longer moment, and an end to every visit and every day. */
+    Medium(Friction(wait = 20, longest = 45, daily = 60)),
     /** Short visits with a rest after each. */
-    Strict(Friction(wait = 20, longest = 15, daily = 30, rest = 30), block = true),
+    Strict(Friction(wait = 30, longest = 15, daily = 30, rest = 30), block = true),
 }
 
 private fun least(a: Int?, b: Int?): Int? = if (a == null || b == null) a ?: b else minOf(a, b)

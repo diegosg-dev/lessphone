@@ -78,6 +78,28 @@ class Catalog(
     }
 }
 
+/**
+ * What most people open on purpose, the best known of each kind first. The phone and the camera are missing:
+ * the bottom bar has them already.
+ */
+private val everyday = listOf(
+    // Chats, then text messages.
+    listOf("com.whatsapp", "org.thoughtcrime.securesms", "org.telegram.messenger", "com.facebook.orca", "com.viber.voip", "jp.naver.line.android"),
+    listOf("com.google.android.apps.messaging", "com.samsung.android.messaging"),
+    listOf("com.google.android.apps.maps", "com.waze", "com.here.app.maps"),
+    listOf("com.google.android.calendar", "com.samsung.android.calendar", "com.microsoft.office.outlook"),
+    listOf("com.google.android.gm", "com.samsung.android.email.provider", "ch.protonmail.android"),
+    listOf("com.spotify.music", "com.google.android.apps.youtube.music", "com.apple.android.music", "deezer.android.app", "com.amazon.mp3"),
+    listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery"),
+    listOf("com.google.android.keep", "com.samsung.android.app.notes", "com.miui.notes", "notion.id"),
+)
+
+/** One app of each kind that is on this phone, to begin a home screen with. */
+val Catalog.recommended: List<AppItem> get() {
+    val own = apps.filter { it.entry.run { shortcut == null && !work && !twin } }.associateBy { it.entry.pkg }
+    return everyday.mapNotNull { kind -> kind.firstNotNullOfOrNull(own::get) }
+}
+
 /** Every app under the name the user sees, in order. By far the most work in a [Catalog], and only names change it. */
 fun namedApps(entries: List<AppEntry>, renamed: Map<String, String>, collator: Collator = defaultCollator()): List<AppItem> =
     entries

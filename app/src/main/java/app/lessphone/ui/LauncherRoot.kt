@@ -66,6 +66,7 @@ import app.lessphone.core.Prompt
 import app.lessphone.core.Quiet
 import app.lessphone.core.Review
 import app.lessphone.core.Rules
+import app.lessphone.core.SetupStep
 import app.lessphone.core.Site
 import app.lessphone.core.Spent
 import app.lessphone.core.Trigger
@@ -168,8 +169,8 @@ private sealed interface Layer {
 
     data object Home : Page { override val depth = 0 }
     data object Settings : Page { override val depth = 1 }
-    /** Waits under the choice of the first apps, and comes up when that is done. */
-    data object Start : Page { override val depth = 3 }
+    /** Never among the layers: it stands in for home until the first start is over. */
+    data class Setup(val step: SetupStep) : Page { override val depth = step.ordinal - SetupStep.entries.size }
     data class Sub(val target: SettingsTarget) : Page {
         override val depth = when (target) {
             SettingsTarget.Gestures, SettingsTarget.HomeApps, SettingsTarget.More -> 2
@@ -237,6 +238,8 @@ fun LauncherRoot(
     var quietAllowed by remember { mutableStateOf(host.isQuietAllowed()) }
     /** What the user wanted when they were sent to allow notification access. */
     var afterQuiet by remember { mutableStateOf<(() -> Unit)?>(null) }
+    /** Slowing down was asked for before there was any app to slow. It starts once some were picked. */
+    var slowOnceChosen by remember { mutableStateOf(false) }
     var backupMessage by remember { mutableStateOf<Int?>(null) }
     /** Goes up whenever something outside the flows may have changed. */
     var visits by remember { mutableIntStateOf(0) }
@@ -264,20 +267,16 @@ fun LauncherRoot(
     }
     LaunchedEffect(homePresses) {
         if (homePresses > 0) {
-            // Pressing home is as good as "Done" for the first apps.
-            val start = Layer.Start in layers && layers.lastOrNull() != Layer.Start && host.prefs.value.favourites.isNotEmpty()
             layers.clear()
-            if (start) layers.add(Layer.Start)
+            // Pressing home is as good as going back. What is still missing for it is said on home.
+            if (slowOnceChosen) host.prefs.value.picked?.let { apps -> host.changeRules { it.copy(timed = apps) } }
+            slowOnceChosen = false
             panes.animateTo(false)
         }
     }
-    BackHandler(enabled = layers.isEmpty()) { panes.animateTo(false) }
-
     fun back() {
         val left = layers.removeLastOrNull()
         if (left == Layer.QuietAccess) afterQuiet = null
-        // No apps were chosen: home still has to be begun with.
-        if (layers.lastOrNull() == Layer.Start && host.prefs.value.favourites.isEmpty()) layers.remove(Layer.Start)
         if (left is Layer.Ask && left.prompt !is Prompt.TimeUp) host.declined(left.app.entry.place)
     }
 
@@ -362,6 +361,8 @@ fun LauncherRoot(
         val before = host.prefs.value.chosen.limited
         host.changeRules(change)
         val added = host.prefs.value.chosen.limited - before
+        // The first start has a page of its own for that.
+        if (host.prefs.value.setupStep != null) return after()
         // The first access goes on top, so it is asked for first and the second only after it.
         if (added.any { Feed.of(it) != null }) needShorts()
         // One that is installed as an app is noticed without looking into the browser.
@@ -380,6 +381,14 @@ fun LauncherRoot(
 
     // Only settings need these two, so home does not work them out.
     val slowable by remember(catalog) { lazy { catalog.packages.map { it.entry.place }.toSet() - host.exempt } }
+    BackHandler(enabled = layers.isEmpty()) {
+        when (val step = prefs.setupStep) {
+            null, SetupStep.Welcome -> panes.animateTo(false)
+            // How strict to be was only asked if there were apps for it.
+            SetupStep.Access -> host.update { it.atSetup(if (it.slowed(slowable).isEmpty()) SetupStep.Distracting else SetupStep.Level) }
+            else -> host.update { it.atSetup(SetupStep.entries[step.ordinal - 1]) }
+        }
+    }
     @Composable
     fun off() = listOfNotNull(
         if (!shortsEnabled && catalog.feeds.any { it.entry.pkg in prefs.chosen.limited }) Notice(stringResource(R.string.shorts_off), ::needShorts) else null,
@@ -399,7 +408,18 @@ fun LauncherRoot(
     fun slowTo(level: Level?) {
         val apps = host.prefs.value.slowed(slowable).ifEmpty { distracting intersect slowable }
         changeLimits { it.copy(timed = apps).run { if (level == null) this else at(level) } }
-        if (apps.isEmpty()) go(SettingsTarget.SlowApps)
+        if (apps.isEmpty()) {
+            slowOnceChosen = true
+            go(SettingsTarget.SlowApps)
+        }
+    }
+
+    /** Back from choosing apps: what was switched on before there were any starts now. */
+    fun slowIfWaiting() {
+        if (!slowOnceChosen) return
+        slowOnceChosen = false
+        val now = host.prefs.value
+        if (now.chosen.timed.isEmpty() && now.slowed(slowable).isNotEmpty()) slowTo(null)
     }
 
     fun toggleSlow(pkg: String) {
@@ -415,6 +435,7 @@ fun LauncherRoot(
         when (use) {
             // It pauses from now on, also when nothing else does. The card comes first, under the page that may ask for access.
             SiteUse.Slow -> {
+                slowIfWaiting()
                 card()
                 if (site !in host.prefs.value.chosen.timed) changeLimits { it.toggledTimed(site) }
             }
@@ -441,11 +462,25 @@ fun LauncherRoot(
         trigger = ::perform,
         editShortcut = { layers.add(Layer.ActionFor(it)) },
         settings = { layers.add(Layer.Settings) },
-        chooseApps = {
-            if (prefs.chosen.limited.isEmpty() && prefs.picked == null) layers.add(Layer.Start)
-            layers.add(Layer.Sub(SettingsTarget.HomeApps))
-        },
+        chooseApps = { layers.add(Layer.Sub(SettingsTarget.HomeApps)) },
         openList = { panes.openWith(keyboard = prefs.listKeyboard) },
+    )
+    fun setup(step: SetupStep?) = host.update { it.atSetup(step) }
+    val setupActions = SetupActions(
+        go = ::setup, finish = { setup(null) },
+        toggleHome = { app -> host.update { if (app.id in it.favourites) it.withoutFavourite(app.id) else it.withFavourite(app.id) } },
+        openFolder = { layers.add(Layer.FolderApps(it.id)) }, newFolder = { layers.add(Layer.FolderName(null)) },
+        toggleSlow = { toggleSlow(it.entry.place) },
+        custom = ::custom,
+        strict = { strict ->
+            val apps = host.prefs.value.slowed(slowable)
+            changeLimitsWith(after = {
+                if (strict == null) host.update { it.copy(picked = apps) }
+                setup(SetupStep.Access)
+            }) { if (strict == null) it.copy(timed = emptySet()) else strict(it.copy(timed = apps)) }
+        },
+        openAccess = host::openAccessSettings, appInfo = host::showOwnInfo,
+        makeHome = host::requestDefaultHome, homeSettings = host::openHomeSettings,
     )
     val limitsOff = !accessEnabled && prefs.rules.limited.isNotEmpty()
     val notice = when {
@@ -459,7 +494,7 @@ fun LauncherRoot(
         val asking = layers.lastOrNull() as? Layer.Ask
         val soft = animateDpAsState(if (asking == null) 0.dp else SOFT, tween(260), label = "soft")
         val focus = Modifier.softened(soft)
-        val underneath = if (layers.isEmpty()) Modifier else Modifier.clearAndSetSemantics { }
+        val underneath = if (layers.isEmpty() && prefs.setupStep == null) Modifier else Modifier.clearAndSetSemantics { }
         Box(Modifier.fillMaxSize().background(Ink.back)) {
             // Minutes left only need to be right to the minute, so the clock's own tick is enough.
             val left = remember(info.time, visits, catalog.favourites) {
@@ -486,7 +521,7 @@ fun LauncherRoot(
             )
             DrawerPane(
                 catalog,
-                panes, covered = layers.isNotEmpty(),
+                panes, covered = layers.isNotEmpty() || prefs.setupStep != null,
                 onLaunch = ::open,
                 onOptions = ::options,
                 onSettings = homeActions.settings,
@@ -506,7 +541,7 @@ fun LauncherRoot(
                 }.background(Ink.back).sheetEdge(panes, Ink.line).then(if (panes.open) underneath else Modifier.clearAndSetSemantics { }),
             )
 
-            val page: Layer.Page = layers.lastOrNull { it is Layer.Page } as Layer.Page? ?: Layer.Home
+            val page: Layer.Page = layers.lastOrNull { it is Layer.Page } as Layer.Page? ?: prefs.setupStep?.let(Layer::Setup) ?: Layer.Home
             // Pages fade into each other. Without something solid behind them, home shines through halfway.
             val behind by animateFloatAsState(if (page == Layer.Home) 0f else 1f, tween(130), label = "behind")
             val back = Ink.back
@@ -526,11 +561,10 @@ fun LauncherRoot(
                     Layer.Home -> Spacer(Modifier.fillMaxSize())
                     Layer.Settings -> SettingsPage(
                         prefs, catalog, accessEnabled, quietAllowed, today?.ms,
-                        open = ::go, onBack = ::back,
+                        open = ::go, change = changeLimits, onKeep = keepStrict, onBack = ::back,
                     )
-                    Layer.Start -> StartPage(
-                        prefs, catalog, slowable, onApps = { go(SettingsTarget.SlowApps) },
-                        onLevel = { layers.remove(Layer.Start); slowTo(it) }, ::back,
+                    is Layer.Setup -> SetupPage(
+                        shown.step, prefs, catalog, slowable, accessEnabled, isDefaultHome, remember { host.isProtected() }, setupActions,
                     )
                     is Layer.Sub -> when (shown.target) {
                         SettingsTarget.Gestures -> GesturesPage(prefs, catalog, host::update, { layers.add(Layer.ActionFor(it)) }, ::back)
@@ -562,10 +596,10 @@ fun LauncherRoot(
                             },
                             keepStrict, ::back,
                         )
-                        SettingsTarget.More -> MoreSettingsPage(prefs, accessEnabled, host::update, ::go, ::back)
+                        SettingsTarget.More -> MoreSettingsPage(prefs, accessEnabled, host::update, ::go, onSetup = { layers.clear(); setup(SetupStep.Welcome) }, ::back)
                         SettingsTarget.Slow -> SlowPage(
                             prefs, catalog, slowable, off(), quietAllowed, onQuiet = { withQuiet { } },
-                            onOff = ::stopSlowing, onLevel = ::slowTo,
+                            onSwitch = { on -> if (on) slowTo(null) else stopSlowing() }, onLevel = ::slowTo,
                             // Like any level it is on once it is tapped. What still needs an answer goes over the page with the numbers.
                             onTune = { go(SettingsTarget.Tune); if (prefs.chosen.timed.isEmpty()) slowTo(null) }, onApp = ::toggleSlow,
                             onAdd = { go(SettingsTarget.SlowApps) }, onSite = { layers.add(Layer.AddSite(SiteUse.Slow)) },
@@ -577,7 +611,7 @@ fun LauncherRoot(
                             val sites = catalog.sites(prefs.slowed(slowable) + first)
                             val apps = sites + remember(catalog) { catalog.packages.filter { it.entry.pkg !in host.exempt }.sortedBy { it.entry.place !in first } }
                             PickAppsPage(
-                                stringResource(R.string.add_app), null, apps, { it.entry.place in prefs.slowed(slowable) }, true, { toggleSlow(it.entry.place) }, ::back,
+                                stringResource(R.string.add_app), null, apps, { it.entry.place in prefs.slowed(slowable) }, true, { toggleSlow(it.entry.place) }, { back(); slowIfWaiting() },
                                 extra = stringResource(R.string.add_site) to { layers.add(Layer.AddSite(SiteUse.Slow)) },
                             )
                         }
@@ -632,11 +666,12 @@ fun LauncherRoot(
                         PickAppsPage(
                             folder.name, null, catalog.apps, { it.id in folder.apps }, folder.apps.size < Prefs.MAX_IN_FOLDER,
                             { app -> host.update { it.toggledInFolder(folder.id, app.id) } }, ::back,
+                            extra = stringResource(R.string.remove_folder) to { layers.remove(shown); host.update { it.withoutFolder(folder.id) } }, onDone = ::back,
                         )
                     }
                     is Layer.HoursEdit -> prefs.chosen.hours.firstOrNull { it.key == shown.key }?.let { hours ->
                         HoursEditPage(
-                            hours, prefs, onChange = { next -> changeLimits { it.withHours(next) } },
+                            hours, prefs, catalog, onChange = { next -> changeLimits { it.withHours(next) } },
                             onName = { layers.add(Layer.HoursName(hours.key)) },
                             onApps = { layers.add(Layer.HoursApps(hours.key)) }, onTime = { layers.add(Layer.HoursTime(hours.key, it)) },
                             onRemove = { changeLimitsWith(after = { layers.remove(shown) }) { r -> r.copy(hours = r.hours.filterNot { it.key == hours.key }) } },
@@ -807,7 +842,11 @@ fun LauncherRoot(
         }
     }
     // Declared last so it wins over the handler above.
-    BackHandler(enabled = layers.isNotEmpty()) { back() }
+    BackHandler(enabled = layers.isNotEmpty()) {
+        val picked = layers.last() == Layer.Sub(SettingsTarget.SlowApps)
+        back()
+        if (picked) slowIfWaiting()
+    }
 }
 
 @Composable

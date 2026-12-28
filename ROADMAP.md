@@ -16,7 +16,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Quiet deliveries, with calls, alarms and sign-in codes always let through | built |
 | Block all distracting apps at once, for a while | built |
 | Calls in a paused or blocked app get through | built, needs device testing |
-| A first start that offers a level and explains the access | built |
+| A guided first start, step by step, that can be taken again | built |
 | Looser limits can wait a day | built |
 | Today and the last seven days, counted on the phone | built |
 | App shortcuts, "Add to home screen", phone settings in search, torch | built |
