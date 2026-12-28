@@ -322,6 +322,8 @@ async function start() {
   }
 
   /* ---------- where the phone stands: x and y in half screens ---------- */
+  // the first scene, once its icons are gone: turned a little more to you, so that the words can be read
+  const calmer = { wide: { x: .47, y: -.08, s: 1.12, rx: -.16, ry: -.4, rz: .06 }, tall: { x: .06, y: -.74, s: .74, rx: -.18, ry: -.3, rz: .07 } };
   const wide = [
     { x: .47, y: -.1, s: 1.2, rx: -.32, ry: -.56, rz: .13 },
     { x: .47, y: -.02, s: 1.1, rx: 0, ry: -.3, rz: 0 },
@@ -341,7 +343,7 @@ async function start() {
   let narrow = false;
 
   /* ---------- size ---------- */
-  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], moreAt = 0, endAt = 0, faqAt = 0;
+  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], below = [0, 0, 0, 0, 0], moreAt = 0, endAt = 0, faqAt = 0;
   let ratio = 1.75, cw = 0, ch = 0, cr = 0, dirty = true;
   const canvas = $('#stage'), track = $('#track'), endEl = $('#pricing');
   function size() {
@@ -354,6 +356,10 @@ async function start() {
     fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 1500) / 700, 0, 1);
     const top = e => e.getBoundingClientRect().top + scrollY;
     marks = scenesEl.slice(0, 5).map(s => { const t = top(s); return { top: t, end: t + s.offsetHeight }; });
+    if (narrow) below = pins.map(p => { // where each text ends, in half screens
+      const from = p.getBoundingClientRect().top, end = Math.max(...[...p.querySelectorAll('.copy *, .lead *, .side *')].map(e => e.getBoundingClientRect().bottom)) - from;
+      p.style.setProperty('--text', end + 'px'); return (end + 14) * 2 / h;
+    });
     moreAt = top(more); endAt = top(endEl); faqAt = top(faq); dirty = true; read();
   }
 
@@ -402,13 +408,19 @@ async function start() {
     return true;
   };
   const at = x => ({ x, v: 0 });
-  const place = i => (narrow ? tall : wide)[i];
+  let held = 0, cleared = false; // the icons stay for a moment, then leave by themselves, for good
+  const NEAR = 1.36; // how much closer the phone comes when the feed's time is up
+  const place = i => {
+    const p = i === 0 && cleared ? calmer[narrow ? 'tall' : 'wide'] : (narrow ? tall : wide)[i];
+    // on a phone the text comes first: whatever its length, this one stands below it
+    return narrow && i < 5 ? { ...p, y: Math.min(p.y, 1 - (p.s * (i === 2 ? NEAR : 1) * H / 2) / halfH - below[i]) } : p;
+  };
   const pose = Object.fromEntries(Object.entries(wide[0]).map(([k, v]) => [k, at(v)]));
   const turn = at(0), burst = at(0), tiltX = at(0), tiltY = at(0), LAST = [0, 0, 5, 4.6, 14.3]; // seconds; the pause really takes ten
   const played = [0, 0, 0, 0, 0]; let fall = 0, tx = 0, ty = 0;
   const grounds = scenesEl.map(s => new THREE.Color(s.dataset.bg)), ground = grounds[0].clone();
   function jump(i) { // no journey: be there
-    now = i; turn.x = i; turn.v = 0; burst.x = 1; fall = +(i > 0); played.forEach((_, k) => { played[k] = +(k < i); });
+    now = i; turn.x = i; turn.v = 0; burst.x = 1; cleared = true; fall = 1; played.forEach((_, k) => { played[k] = +(k < i); });
     const p = place(i); for (const k in p) { pose[k].x = p[k]; pose[k].v = 0; }
     ground.copy(grounds[atEnd ? 5 : i]); dirty = true;
   }
@@ -427,11 +439,12 @@ async function start() {
     let busy = false; const run = v => { if (v) busy = true; };
     if (calm.matches) { if (atEnd) { const e = place(5); for (const k in e) pose[k].x = e[k]; } else { jump(now); played[now] = 1; dirty = false; } }
     else {
+      if (!cleared) { held += dt; cleared = now > 0 || held > 1.6; busy = true; }
       const p = place(atEnd && flipped ? 5 : now);
       if (!atEnd || flipped) for (const k in p) run(spring(pose[k], p[k], atEnd ? 4.5 : 7, dt));
       run(spring(turn, now, 6.5, dt)); run(spring(burst, 1, 5, dt));
       run(spring(tiltX, tx, 8, dt)); run(spring(tiltY, ty, 8, dt));
-      const f = toward(fall, +(now > 0), dt / (now ? 1.25 : .5)); run(f !== fall); fall = f;
+      const f = toward(fall, +cleared, dt / (now ? 1.25 : 1.7)); run(f !== fall); fall = f;
       for (let i = 2; i < 5; i++) { // a scene you left early finishes, or rewinds, quickly
         const v = now === i ? (turn.x > i - .35 ? toward(played[i], 1, dt / LAST[i]) : played[i]) : toward(played[i], +(now > i), dt / .35);
         run(v !== played[i] || (now === i && v < 1)); played[i] = v;
@@ -443,7 +456,7 @@ async function start() {
 
     const near = inOut(span(played[2], .6, .92)) * (1 - smooth(span(T, 2, 2.6)));
     rig.position.set(pose.x.x * halfW, pose.y.x * halfH, 0);
-    rig.scale.setScalar(pose.s.x * fit * (1 + near * .36));
+    rig.scale.setScalar(pose.s.x * fit * (1 + near * (NEAR - 1)));
     phone.rotation.set(pose.rx.x + tiltY.x * .16, pose.ry.x * (1 - near * .55) + tiltX.x * .26, pose.rz.x);
     rig.updateMatrixWorld();
     phoneShadow.matrix.multiplyMatrices(onWall, phone.matrixWorld); phoneShadow.matrixWorldNeedsUpdate = true;

@@ -159,8 +159,9 @@ dialog::backdrop{background:none}
   .facts{display:none}
   .split{flex-direction:column;justify-content:start;gap:14px}
   .feed .lead,.side{width:100%;align-self:start;padding:0}
-  .feed .lead{gap:16px}.side .open-list,.day .open-list{display:none}
-  .feed .pin::before{content:"";position:absolute;inset:0 0 auto;height:43svh;background:linear-gradient(#fff 88%,#fff0);z-index:-1}
+  .feed .lead{gap:16px}.side{gap:14px}.day{gap:18px}
+  .open-list h3{padding:0;border:0;font-size:16px}.open-list ul,.day ul{display:flex;flex-wrap:wrap;gap:0 12px;font-size:16px}.open-list li{padding:0;border:0}
+  .feed .pin::before{content:"";position:absolute;inset:0 0 auto;height:calc(var(--text,40svh) + 24px);background:linear-gradient(#fff 88%,#fff0);z-index:-1}
   .meter{max-width:none;display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
   .meter b{font-size:34px;letter-spacing:-.04em;min-width:2.5em}.meter i{margin:0}.meter span{display:none}
   .day ol{font-size:19px}
@@ -168,7 +169,8 @@ dialog::backdrop{background:none}
   .levels legend{position:absolute;opacity:0}.levels{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:16px;padding:4px}
   .levels label,.levels label:last-child{display:grid;grid-template-columns:1fr;place-items:center;min-height:44px;padding:0;border:0;border-radius:12px}
   .levels label:has(:checked){background:#2c2c2f}.levels label:has(:focus-visible){outline:2px solid #fff}
-  .levels b{font-size:17px}.levels span{display:none}.levels input{position:absolute;opacity:0}
+  .levels b{font-size:17px}.levels span{display:none}
+  .levels{position:relative;margin-bottom:52px}.levels :checked~span{display:block;position:absolute;left:0;right:0;top:calc(100% + 10px)}.levels input{position:absolute;opacity:0}
   .tiles{grid-template-columns:1fr}.week{grid-row:auto}.tiles article{gap:28px}
   .rows{grid-template-columns:1fr;gap:0}.rows div{padding:16px 0;border-top:1px solid var(--line)}
   .private,.faq{grid-template-columns:1fr}
