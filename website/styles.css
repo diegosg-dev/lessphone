@@ -72,17 +72,7 @@ section{position:relative}
 .day ul{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
 
 .pause,.more{color:#fff;--dim:#a3a4a9;--line:#ffffff2e}
-.pause .pill{background:#fff;color:#000}
 .pause .copy{gap:26px}
-.levels{border:0;margin:0;padding:0;width:100%;max-width:560px}
-.levels legend{padding:0 0 12px;font-weight:500}
-.levels label{display:grid;grid-template-columns:92px 1fr 22px;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--line);cursor:pointer;color:var(--dim);transition:color .25s}
-.levels label:last-child{border-bottom:1px solid var(--line)}
-.levels b{font-weight:500;font-size:20px;letter-spacing:-.02em}
-.levels span{font-size:16px;line-height:1.35}
-.levels label:hover,.levels label:has(:checked){color:#fff}
-.levels input{appearance:none;order:3;width:20px;height:20px;margin:0;border:1.5px solid #77787d;border-radius:50%;cursor:pointer}
-.levels input:checked{border:6px solid #fff}
 
 .flow{padding:clamp(90px,13vh,150px) var(--gut)}
 .more{background:#000}
@@ -130,24 +120,10 @@ footer div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 40
 footer nav{flex-wrap:wrap;gap:0 28px}footer p{display:flex;flex-wrap:wrap;gap:0 28px;color:inherit;max-width:none}footer p a{padding:10px 0}
 .still{display:none}
 
-dialog{border:0;padding:20px;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#000000e6;display:none;place-items:center;color:#fff}
-dialog[open]{display:grid;animation:in .3s}
-dialog::backdrop{background:none}
-@keyframes in{from{opacity:0}}
-.card{width:min(400px,100%);padding:44px 30px 28px;border-radius:44px;background:#1a1a1c;text-align:center;animation:rise .5s var(--ease)}
-@keyframes rise{from{transform:scale(.94)}}
-.card h3{font-weight:400;font-size:40px;letter-spacing:-.02em;line-height:1.1}
-.card p{color:#98999e;margin:10px auto 0;font-size:17px}
-.slot{height:130px;display:grid;place-items:center}
-.bar{width:100%;height:5px;border-radius:9px;background:#333336;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:9px;background:#fff}
-.run .bar i{animation:shut var(--for,10s) linear forwards}@keyframes shut{to{transform:scaleX(0)}}
-.card button{width:100%;min-height:62px;border:0;border-radius:99px;font:500 18px Figtree,sans-serif;cursor:pointer}
-.open{background:#303033;color:#fff;animation:in .4s}.no{background:#fff;color:#000}
 [hidden]{display:none!important}
 
 @media(max-width:1100px) and (min-width:821px){header nav a:last-child{display:none}.facts{grid-template-columns:1fr 1fr}.facts div:last-child{display:none}.rows{grid-template-columns:1fr 1fr}.day ul{grid-template-columns:1fr}}
-@media(max-height:760px) and (min-width:821px){.pin{padding-top:88px}h1{font-size:clamp(40px,5vw,80px)}h2{font-size:clamp(38px,4.4vw,70px)}.copy,.pause .copy{gap:18px}.levels label{padding:9px 0}.open-list li{padding:6px 0}.day{gap:26px}.end dl div{padding:8px 0}}
+@media(max-height:760px) and (min-width:821px){.pin{padding-top:88px}h1{font-size:clamp(40px,5vw,80px)}h2{font-size:clamp(38px,4.4vw,70px)}.copy,.pause .copy{gap:18px}.open-list li{padding:6px 0}.day{gap:26px}.end dl div{padding:8px 0}}
 @media(max-width:820px){
   body{font-size:17px}
   header nav{display:none}header{grid-template-columns:1fr auto;padding-block:12px}
@@ -166,11 +142,6 @@ dialog::backdrop{background:none}
   .meter b{font-size:34px;letter-spacing:-.04em;min-width:2.5em}.meter i{margin:0}.meter span{display:none}
   .day ol{font-size:19px}
   .pause .copy{gap:16px}
-  .levels legend{position:absolute;opacity:0}.levels{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:16px;padding:4px}
-  .levels label,.levels label:last-child{display:grid;grid-template-columns:1fr;place-items:center;min-height:44px;padding:0;border:0;border-radius:12px}
-  .levels label:has(:checked){background:#2c2c2f}.levels label:has(:focus-visible){outline:2px solid #fff}
-  .levels b{font-size:17px}.levels span{display:none}
-  .levels{position:relative;margin-bottom:52px}.levels :checked~span{display:block;position:absolute;left:0;right:0;top:calc(100% + 10px)}.levels input{position:absolute;opacity:0}
   .tiles{grid-template-columns:1fr}.week{grid-row:auto}.tiles article{gap:28px}
   .rows{grid-template-columns:1fr;gap:0}.rows div{padding:16px 0;border-top:1px solid var(--line)}
   .private,.faq{grid-template-columns:1fr}
@@ -181,7 +152,7 @@ dialog::backdrop{background:none}
   footer nav{gap:0 24px}
 }
 @media(max-width:380px){.signup input{padding-left:18px;font-size:16px}.signup .pill{padding:0 16px;font-size:15px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.card,dialog[open],.open{animation:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* No WebGL: plain screenshots carry the page */
 .flat #stage{display:none}
 .flat .scene{height:auto!important;margin:0;background:var(--own)}

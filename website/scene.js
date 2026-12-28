@@ -15,25 +15,6 @@ const root = document.documentElement;
 const written = new Map();
 const put = (key, value, write) => { if (written.get(key) !== value) { written.set(key, value); write(value); } };
 
-/* ---------- the pause, for real ---------- */
-const ask = $('#ask');
-{
-  const open = $('.open', ask), bar = $('.bar', ask);
-  let timer, n = 4;
-  const stop = () => { clearTimeout(timer); ask.classList.remove('run'); };
-  $('#try').onclick = () => {
-    const [wait, visit] = $('[name=level]:checked').value.split(',');
-    $('#ask-sub').textContent = `Opened ${n} times today · 12 minutes left`;
-    open.textContent = `Open for ${Math.min(visit, 10)} minutes`; ask.style.setProperty('--for', wait + 's');
-    open.hidden = true; bar.hidden = false;
-    ask.showModal(); $('.no', ask).focus(); void ask.offsetWidth; ask.classList.add('run');
-    timer = setTimeout(() => { bar.hidden = true; open.hidden = false; }, wait * 1000);
-  };
-  $('.no', ask).onclick = () => { stop(); ask.close(); };
-  open.onclick = () => { n++; stop(); ask.close(); };
-  ask.oncancel = stop;
-}
-
 const scenesEl = [...document.querySelectorAll('.scene')], more = $('#more'), faq = $('#questions');
 scenesEl.forEach(s => s.style.setProperty('--own', s.dataset.bg));
 
@@ -433,7 +414,7 @@ async function start() {
 
   function frame(ms) {
     const gap = fresh ? 1 / 60 : (ms - last) / 1000, dt = Math.min(gap, .1); last = ms;
-    if (!seen || ask.open) { going = false; dirty = true; return; }
+    if (!seen) { going = false; dirty = true; return; }
     if (!fresh) pace(gap); fresh = false; dirty = false;
 
     let busy = false; const run = v => { if (v) busy = true; };
@@ -480,7 +461,6 @@ async function start() {
   addEventListener('scroll', read, { passive: true });
   addEventListener('resize', size); new ResizeObserver(size).observe(document.body);
   if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; wake(); }, { passive: true });
-  ask.addEventListener('close', () => wake());
   addEventListener('visibilitychange', () => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; noisy.redraw(); wordy.redraw(); } dirty = true; wake(); });
   size(); if (now) jump(now);
 

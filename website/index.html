@@ -21,7 +21,7 @@
 <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -111,14 +111,7 @@
     <div class="pin">
       <div class="copy">
         <h2>Ten seconds to change your mind.</h2>
-        <p>Distracting apps pause before they open. Leaving is always the big button.</p>
-        <fieldset class="levels">
-          <legend>How strict should it be?</legend>
-          <label><input type="radio" name="level" value="10,10" checked><b>Light</b><span>10-second pause. You choose how long.</span></label>
-          <label><input type="radio" name="level" value="20,45"><b>Medium</b><span>20-second pause. Up to 45 minutes a visit, an hour a day.</span></label>
-          <label><input type="radio" name="level" value="30,15"><b>Strict</b><span>30-second pause. Up to 15 minutes a visit, 30 a day.</span></label>
-        </fieldset>
-        <button class="pill" id="try" type="button">Try the pause</button>
+        <p>A distracting app makes you wait first: 10, 20 or 30 seconds, as strict as you like. Then you pick a time, or leave. Leaving is always the big button.</p>
       </div>
       <img class="still" src="screens/ask-limit.webp" width="1080" height="2340" loading="lazy" alt="Instagram, opened 4 times today, 12 minutes left. Open for 10 minutes, or not now">
     </div>
@@ -200,15 +193,7 @@
   </div>
 </footer>
 
-<dialog id="ask" aria-labelledby="ask-title">
-  <div class="card">
-    <h3 id="ask-title">Instagram</h3>
-    <p id="ask-sub">Opened 4 times today · 12 minutes left</p>
-    <div class="slot"><div class="bar"><i></i></div><button type="button" class="open" hidden>Open for 10 minutes</button></div>
-    <button type="button" class="no">Not now</button>
-  </div>
-</dialog>
 <script src="signup.js?v=1" defer></script>
-<script type="module" src="scene.js?v=7" onerror="document.documentElement.className='flat'"></script>
+<script type="module" src="scene.js?v=8" onerror="document.documentElement.className='flat'"></script>
 </body>
 </html>
