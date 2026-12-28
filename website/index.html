@@ -21,7 +21,7 @@
 <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -121,20 +121,10 @@
 
   <section class="flow more" id="more" data-dark>
     <h2>For the rest of your day.</h2>
-    <div class="tiles">
-      <article class="week">
-        <div><h3>Your week, clearly</h3><p>These seven days beside the seven before.</p></div>
-        <div class="total"><b>11 h 35 min</b><span>3 h 22 min less than the week before</span></div>
-        <ol aria-hidden="true"><li><i style="height:100%"></i><i style="height:60%"></i><span>S</span></li><li><i style="height:89%"></i><i style="height:70%"></i><span>M</span></li><li><i style="height:95%"></i><i style="height:79%"></i><span>T</span></li><li><i style="height:98%"></i><i style="height:72%"></i><span>W</span></li><li><i style="height:87%"></i><i style="height:82%"></i><span>T</span></li><li><i style="height:93%"></i><i style="height:69%"></i><span>F</span></li><li><i style="height:99%"></i><i style="height:79%"></i><span>S</span></li></ol>
-      </article>
-      <article class="hours">
-        <div><h3>Blocked hours</h3><p>Chosen apps won’t open at work, at night, or whenever you decide.</p></div>
-        <div class="strip"><div><b>Work</b><span>9 AM – 5 PM</span></div><div><b>Night</b><span>10 PM – 7 AM</span></div></div>
-      </article>
-      <article class="sites">
-        <div><h3>Websites count too</h3><p>Pause, limit or block a site like an app, also in a browser tab.</p></div>
-        <div class="tab" aria-hidden="true"><span>x.com</span><i></i><b>Not now</b></div>
-      </article>
+    <div class="shots" role="group" aria-label="Three more screens">
+      <figure><figcaption><h3>Your week</h3><p>How long you were on your phone, next to the week before.</p></figcaption><img src="screens/week.webp" width="800" height="1333" loading="lazy" alt="Last 7 days: 11 h 35 min, 3 h 22 min less than the week before. Instagram changed most."></figure>
+      <figure><figcaption><h3>Blocked hours</h3><p>Chosen apps stay shut at night, at work, or whenever you decide.</p></figcaption><img src="screens/blocked.webp" width="800" height="1333" loading="lazy" alt="Blocked until 7:00 AM, with a large button to close Instagram"></figure>
+      <figure><figcaption><h3>Websites too</h3><p>A site can have a pause, a limit or a block, just like an app.</p></figcaption><img src="screens/website.webp" width="800" height="1333" loading="lazy" alt="Settings for x.com: pause before opening, daily limit, and block for a while"></figure>
     </div>
     <dl class="rows">
       <div><dt>Block for a while</dt><dd>Shut one app, a folder, or everything distracting for an hour, a day or a week.</dd></div>
