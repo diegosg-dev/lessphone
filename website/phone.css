@@ -1,7 +1,7 @@
 /* The phone version. index.html decides who gets it: phones and tablets, by what they are and not by the size of a window.
    It comes after styles.css. The first lines undo what that file does for a PC in a small window. */
 body{font-size:17px}
-header{gap:44px}.brand{font-size:23px}.small{padding:0 20px;font-size:16px}
+header{gap:44px}.brand svg{height:25px}.small{padding:0 20px;font-size:16px}
 .hero .signup,.end .signup{flex-wrap:nowrap;padding:5px;gap:0;background:#fff;box-shadow:inset 0 0 0 1px #0a0a0b2e}.hero .signup:focus-within,.end .signup:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
 .signup input{flex:1;min-height:0;border-radius:0;background:none;box-shadow:none;padding:0 8px 0 22px;font-size:18px}.signup .pill{min-height:50px;padding:0 24px;font-size:17px}
 .rows dd,.facts dd{font-size:16px}.end small{font-size:16px;margin-left:10px}.end dl div{flex-wrap:nowrap;gap:20px}.shots h3{font-size:22px}
