@@ -1,0 +1,38 @@
+/* The phone version. index.html decides who gets it: phones and tablets, by what they are and not by the size of a window.
+   It comes after styles.css. The first lines undo what that file does for a PC in a small window. */
+body{font-size:17px}
+header{gap:44px}.brand{font-size:23px}.small{padding:0 20px;font-size:16px}
+.hero .signup,.end .signup{flex-wrap:nowrap;padding:5px;gap:0;background:#fff;box-shadow:inset 0 0 0 1px #0a0a0b2e}.hero .signup:focus-within,.end .signup:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.signup input{flex:1;min-height:0;border-radius:0;background:none;box-shadow:none;padding:0 8px 0 22px;font-size:18px}.signup .pill{min-height:50px;padding:0 24px;font-size:17px}
+.rows dd,.facts dd{font-size:16px}.end small{font-size:16px;margin-left:10px}.end dl div{flex-wrap:nowrap;gap:20px}.shots h3{font-size:22px}
+header nav{display:none}header{grid-template-columns:1fr auto;padding-block:12px}
+h1,h2{font-size:clamp(36px,10.4vw,64px)}
+.scene .pin{align-items:start;padding-top:84px}
+.copy,.notes .copy{width:100%;gap:18px}.tall>:first-child{gap:14px}
+.tall{align-content:start}
+.act{gap:9px}.promise{font-size:15px}
+.facts{grid-template-columns:1fr;gap:0;padding:0;margin-top:14px}.facts div{padding:14px 0;border-bottom:1px solid var(--line)}
+.split{flex-direction:column;justify-content:start;gap:14px}
+.feed .lead,.side{width:100%;align-self:start;padding:0}
+.feed .lead{gap:16px}.side{gap:14px}.day{gap:18px}
+.open-list h3{padding:0;border:0;font-size:16px}.open-list ul,.day ul{display:flex;flex-wrap:wrap;gap:0 12px;font-size:16px}.open-list li{padding:0;border:0}
+/* A page like any other: a text, its picture, the next text. Nothing is pinned. */
+#stage{display:none}
+.scene{height:auto;background:var(--own)}
+.scene .pin{position:static;min-height:0;padding:72px var(--gut) 0}.hero .pin{padding-top:84px}
+.live #track .pin{opacity:1}
+html:not(.flat) .view{display:block;width:100%;height:min(136vw,680px);margin-top:12px;-webkit-mask:linear-gradient(#0000,#000 9%,#000 91%,#0000);mask:linear-gradient(#0000,#000 9%,#000 91%,#0000)}
+html:not(.flat) .words .view{display:none}.words .pin{padding-block:32px 72px}
+.solid header,.solid.dark header{background:inherit}
+.meter{max-width:none;display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
+.meter b{font-size:34px;letter-spacing:-.04em;min-width:2.5em}.meter i{margin:0}.meter span{display:none}
+.day ol{font-size:19px}
+.pause .copy{gap:16px}
+.shots{grid-template-columns:repeat(3,min(74vw,320px));gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 var(--gut);margin-inline:calc(var(--gut)*-1);padding-inline:var(--gut);scrollbar-width:none}.shots figure{scroll-snap-align:start}
+.rows{grid-template-columns:1fr;gap:0}.rows div{padding:16px 0;border-top:1px solid var(--line)}
+.private,.faq{grid-template-columns:1fr}
+.end dl{margin:0}.end dl div{font-size:27px;padding:10px 0}
+.pill{min-height:52px}.small{min-height:44px}
+details p{padding-right:0}
+footer nav{gap:0 24px}
+@media(max-width:380px){.signup input{padding-left:18px;font-size:16px}.signup .pill{padding:0 16px;font-size:15px}}

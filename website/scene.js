@@ -10,7 +10,7 @@ const inOut = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const out = t => 1 - (1 - t) ** 3;
 let seed = 7; const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const handheld = matchMedia('(max-width: 600px), (max-width: 820px) and (pointer: coarse)'); // the same question as in styles.css
+const handheld = matchMedia($('#phone').media); // index.html decided: phone version or PC version
 const root = document.documentElement;
 /* The page is only touched when a value really changes: a write per frame makes scrolling stutter. */
 const written = new Map();
