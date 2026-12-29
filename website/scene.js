@@ -10,6 +10,7 @@ const inOut = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const out = t => 1 - (1 - t) ** 3;
 let seed = 7; const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const handheld = matchMedia('(max-width: 600px), (max-width: 820px) and (pointer: coarse)'); // the same question as in styles.css
 const root = document.documentElement;
 /* The page is only touched when a value really changes: a write per frame makes scrolling stutter. */
 const written = new Map();
@@ -123,7 +124,7 @@ async function start() {
   const names = ['Calendar', 'WhatsApp', 'Slack', 'Uber', 'Spotify', 'Health', 'Files', 'Telegram'];
   const labels = ['Clips', 'Chat', 'Snap', 'Mail', 'Shop', 'Beat', 'News', 'Date', 'Play', 'Maps', 'Bids', 'Live', 'Feed', 'Food', 'Pics', 'Gems', 'Talk', 'Cash', 'Find', 'Deal'];
   const COL = i => 540 + (i - 1.5) * 246, ROW = r => 520 + r * 292;
-  const small = innerWidth <= 820 ? .6 : .8;
+  const small = handheld.matches ? .6 : .8;
   const text = (X, s, x, y, f, color, align = 'left') => { X.font = f; X.fillStyle = color; X.textAlign = align; X.fillText(s, x, y); };
   const page = draw => {
     const c = sheet(1080 * small, 2340 * small), X = c.getContext('2d'), t = tex(c);
@@ -334,7 +335,7 @@ async function start() {
   let ready = false, ratio = 1.75, cw = 0, ch = 0, cr = 0, dirty = true;
   const canvas = $('#stage'), track = $('#track'), endEl = $('#pricing');
   function size() {
-    const was = narrow; VH = innerHeight; narrow = innerWidth <= 820;
+    const was = narrow; VH = innerHeight; narrow = handheld.matches;
     const box = narrow ? views[0] : canvas, w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
     const redo = narrow && (w !== cw || h !== ch);
     // enough pixels to look sharp, never more than about two and a half million
