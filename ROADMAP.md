@@ -8,6 +8,9 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 |---|---|
 | "How long?" with one tap, and an easy way out | built |
 | Minutes a day per app | built |
+| One daily limit for all distracting apps together | built |
+| Visits a day, other limits on weekends, a pause that grows with each visit | built, needs device testing |
+| A day that starts later than midnight | built |
 | Optional delayed opening with short sessions and custom minutes | built |
 | Mandatory breaks or delayed extensions per app | built |
 | Picture-in-picture settings and playback pause requests | needs device testing |
@@ -29,7 +32,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 ## Later, if people ask
 
 - A widget page
-- A delay that grows by itself when an app is opened often or screen time is high, drawn as a living circle
+- A pause that also grows when screen time is high, drawn as a living circle
 
 ## Not planned
 

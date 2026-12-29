@@ -67,7 +67,7 @@ fun SettingsPage(
     NavRow(
         stringResource(R.string.daily_limits),
         // Those that come with a level count too: they hold just the same.
-        countOrNone((rules.budgets.keys + rules.timed).count { rules.budget(it) != null }), stringResource(R.string.daily_limits_row),
+        countOrNone(rules.daily.size), stringResource(R.string.daily_limits_row),
     ) { open(SettingsTarget.Limits) }
     NavRow(stringResource(R.string.closed_hours), when {
         rules.hours.isNotEmpty() -> rules.hours.size.toString()
@@ -118,7 +118,7 @@ fun MoreSettingsPage(
     NavRow(stringResource(R.string.about), BuildConfig.VERSION_NAME) { open(SettingsTarget.About) }
 }
 
-enum class SettingsTarget { Gestures, HomeApps, Slow, SlowApps, Tune, Limits, Hours, More, Today, Week, Quiet, QuietApps, Inbox, Hidden, DefaultHome, Access, Permissions, Phone, Backup, Report, About }
+enum class SettingsTarget { Gestures, HomeApps, Slow, SlowApps, Tune, MoreLimits, Limits, Hours, More, Today, Week, Quiet, QuietApps, Inbox, Hidden, DefaultHome, Access, Permissions, Phone, Backup, Report, About }
 
 @Composable
 private fun countOrNone(n: Int) =

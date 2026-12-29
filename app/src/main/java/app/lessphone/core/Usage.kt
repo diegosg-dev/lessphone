@@ -88,6 +88,9 @@ class UsageLog(today: Day = Day(), private val stored: Lazy<List<Day>> = lazyOf(
 
     fun extended(pkg: String) = edit(pkg) { it.copy(extended = it.extended + 1) }
 
+    /** Whether [pkg], or a part of it, is being visited: coming back to it now is not a new opening. */
+    fun visiting(pkg: String): Boolean = pkg == last || pkg == around
+
     fun of(pkg: String): AppDay = today.apps[pkg] ?: AppDay()
 
     /** Null until there is a minute worth showing. */

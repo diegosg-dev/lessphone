@@ -1,6 +1,8 @@
 package app.lessphone.core
 
 import androidx.compose.runtime.Immutable
+import java.time.DayOfWeek
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
 /** Everything that limits the user, and nothing that only changes how things look. */
@@ -24,7 +26,47 @@ data class Rules(
     val autoClose: Boolean = false,
     /** Loosening any of this waits a day. Tightening never does. */
     val slowToLoosen: Boolean = false,
+    /** Minutes a day for all [timed] apps together. */
+    val together: Int? = null,
+    /** Visits a day for each of the [timed] apps that has no number of its own. */
+    val opensEach: Int? = null,
+    /** Visits a day, by package name. [ANY] leaves an app out of [opensEach]. */
+    val opens: Map<String, Int> = emptyMap(),
+    /** Whether the wait gets longer with every visit of the day. */
+    val growing: Boolean = false,
+    /** What is different on Saturday and Sunday. */
+    val weekend: Weekend = Weekend(),
+    /** Minutes after midnight at which a new day begins for everything that is counted by the day. */
+    val dayStart: Int = 0,
 ) {
+    /** The rules as they are on [day], with the weekend worked into them. */
+    fun on(day: LocalDate): Rules = on(day.dayOfWeek == DayOfWeek.SATURDAY || day.dayOfWeek == DayOfWeek.SUNDAY)
+
+    internal fun on(free: Boolean): Rules = when {
+        weekend == Weekend() -> this
+        !free -> copy(weekend = Weekend())
+        else -> copy(
+            budgets = budgets + weekend.budgets,
+            friction = friction.copy(daily = (weekend.daily ?: friction.daily)?.takeIf { it < Hours.DAY }),
+            together = (weekend.together ?: together)?.takeIf { it < Hours.DAY },
+            weekend = Weekend(),
+        )
+    }
+
+    fun withOpens(pkg: String, most: Int?): Rules = copy(opens = if (most == null) opens - pkg else opens + (pkg to most))
+
+    fun withWeekend(pkg: String, minutes: Int?): Rules =
+        copy(weekend = weekend.copy(budgets = if (minutes == null) weekend.budgets - pkg else weekend.budgets + (pkg to minutes)))
+
+    /** Visits a day for [pkg]. Null without a limit. */
+    fun mostOpens(pkg: String): Int? = (opens[pkg] ?: sharedOpens(pkg))?.takeIf { it < ANY }
+
+    fun sharedOpens(pkg: String): Int? = opensEach.takeIf { pkg in timed }
+
+    /** Everything that has a limit by the day of its own, on any day. */
+    val daily: Set<String> get() = on(true).let { free ->
+        (budgets.keys + weekend.budgets.keys + opens.keys + timed).filterTo(LinkedHashSet()) { budget(it) != null || free.budget(it) != null || mostOpens(it) != null }
+    }
 
     fun withBudget(pkg: String, minutes: Int?): Rules =
         copy(budgets = if (minutes == null) budgets - pkg else budgets + (pkg to minutes))
@@ -40,7 +82,9 @@ data class Rules(
     /** What [pkg] gets without a number of its own. */
     fun sharedBudget(pkg: String): Int? = friction.daily.takeIf { pkg in timed }
 
-    val hasBudgets: Boolean get() = budgets.isNotEmpty() || timed.isNotEmpty() && friction.daily != null
+    /** Whether anything rests on what was counted today. */
+    val hasBudgets: Boolean get() = budgets.isNotEmpty() || weekend.budgets.isNotEmpty() || opens.isNotEmpty() ||
+        timed.isNotEmpty() && listOf(friction.daily, together, opensEach, weekend.daily, weekend.together).any { it != null }
 
     /** The preset these rules match, or null once the user has tuned them. */
     val level: Level? get() = Level.entries.firstOrNull { it.block == block && it.friction == if (block) friction else friction.copy(rest = it.friction.rest) }
@@ -72,11 +116,12 @@ data class Rules(
         return copy(
             timed = timed.moved(), budgets = budgets.moved(), ownWait = ownWait.moved(), blockedUntil = blockedUntil.moved(),
             hours = hours.map { it.copy(apps = it.apps.moved()) },
+            opens = opens.moved(), weekend = weekend.copy(budgets = weekend.budgets.moved()),
         )
     }
 
     /** Everything any of these rules touches. */
-    val limited: Set<String> get() = timed + budgets.keys + blockedUntil.keys + hours.flatMap { it.apps }
+    val limited: Set<String> get() = timed + budgets.keys + weekend.budgets.keys + opens.keys + blockedUntil.keys + hours.flatMap { it.apps }
 
     /** Fit to be shown and counted with, whatever a file said. A typo in one must not shut an app for years. */
     fun checked(): Rules = copy(
@@ -84,6 +129,11 @@ data class Rules(
         friction = friction.checked(),
         ownWait = ownWait.mapValues { it.value.coerceIn(1, Friction.MOST) },
         hours = hours.map { it.checked() }.distinctBy { it.key },
+        together = together?.coerceIn(1, Hours.DAY),
+        opensEach = opensEach?.coerceIn(1, ANY),
+        opens = opens.mapValues { it.value.coerceIn(1, ANY) },
+        weekend = Weekend(weekend.budgets.mapValues { it.value.coerceIn(0, Hours.DAY) }, weekend.daily?.coerceIn(1, Hours.DAY), weekend.together?.coerceIn(1, Hours.DAY)),
+        dayStart = dayStart.coerceIn(0, LATEST_DAY_START),
     )
 
     fun toggledTimed(pkg: String): Rules = copy(timed = if (pkg in timed) timed - pkg else timed + pkg)
@@ -95,9 +145,24 @@ data class Rules(
         const val SHORT = 15
         /** Minutes that going past a limit gives. */
         const val EXTRA = 5
+        /** As many visits as one likes. */
+        const val ANY = 1_000
+        /** Seconds that each visit adds to the next wait, if it grows. */
+        const val GROWS = 5
+        const val LATEST_DAY_START = 6 * 60
         const val LONGEST_BLOCK_MS = 7 * 24 * 60 * 60_000L
     }
 }
+
+/** Limits by the day that are not the same on Saturday and Sunday. What is not named here is; [Hours.DAY] is no limit at all. */
+@Immutable
+@Serializable
+data class Weekend(
+    val budgets: Map<String, Int> = emptyMap(),
+    /** Instead of [Friction.daily]. */
+    val daily: Int? = null,
+    val together: Int? = null,
+)
 
 /** What stands between a tap and a slowed app. */
 @Immutable
@@ -133,7 +198,15 @@ enum class Level(val friction: Friction, val block: Boolean = false) {
 private fun least(a: Int?, b: Int?): Int? = if (a == null || b == null) a ?: b else minOf(a, b)
 
 /** The stricter of the two in every respect; what holds while a looser [wanted] is still waiting. */
-fun Rules.strictestWith(wanted: Rules): Rules = Rules(
+fun Rules.strictestWith(wanted: Rules): Rules {
+    val days = strictestDay(wanted)
+    if (weekend == Weekend() && wanted.weekend == Weekend()) return days
+    val free = on(true).strictestDay(wanted.on(true))
+    return days.copy(weekend = Weekend(free.budgets, free.friction.daily ?: Hours.DAY, free.together ?: Hours.DAY))
+}
+
+/** The same for one kind of day: neither weekend is looked at. */
+private fun Rules.strictestDay(wanted: Rules): Rules = Rules(
     timed = timed + wanted.timed,
     budgets = (budgets.keys + wanted.budgets.keys).associateWith { pkg ->
         listOfNotNull(budgets[pkg] ?: sharedBudget(pkg), wanted.budgets[pkg] ?: wanted.sharedBudget(pkg)).min()
@@ -155,16 +228,38 @@ fun Rules.strictestWith(wanted: Rules): Rules = Rules(
     blockedUntil = (blockedUntil.keys + wanted.blockedUntil.keys).associateWith { maxOf(blockedUntil[it] ?: 0, wanted.blockedUntil[it] ?: 0) },
     autoClose = autoClose || wanted.autoClose,
     slowToLoosen = slowToLoosen || wanted.slowToLoosen,
+    together = leastForAll(wanted) { it.together },
+    opensEach = leastForAll(wanted) { it.opensEach },
+    opens = (opens.keys + wanted.opens.keys).associateWith { pkg ->
+        listOfNotNull(opens[pkg] ?: sharedOpens(pkg), wanted.opens[pkg] ?: wanted.sharedOpens(pkg)).min()
+    },
+    growing = growing || wanted.growing,
+    // Neither early nor late is stricter, but moving it can bring a fresh day sooner.
+    dayStart = if (hasBudgets) dayStart else wanted.dayStart,
 )
 
+/** Like friction, a number for all of the slowed apps counts for nothing while there are none. */
+private fun Rules.leastForAll(wanted: Rules, number: (Rules) -> Int?): Int? = when {
+    timed.isEmpty() -> number(wanted)
+    wanted.timed.isEmpty() -> number(this)
+    else -> least(number(this), number(wanted))
+}
+
 /** Whether [next] allows anything that these rules do not. */
-fun Rules.loosenedBy(next: Rules): Boolean = strictestWith(next).bare() != next.bare()
+fun Rules.loosenedBy(next: Rules): Boolean = strictestWith(next).let { strict ->
+    listOf(false, true).any { free -> strict.on(free).bare() != next.on(free).bare() }
+}
 
 /** Without what makes no difference, so that two ways to say the same thing are equal. */
 private fun Rules.bare() = copy(
     budgets = budgets.filter { (pkg, minutes) -> minutes != (sharedBudget(pkg) ?: Hours.DAY) },
     ownWait = ownWait.filter { (pkg, seconds) -> pkg in timed && seconds != friction.wait },
     friction = if (block) friction else friction.copy(rest = 0),
+    together = together.takeIf { timed.isNotEmpty() },
+    opensEach = opensEach.takeIf { timed.isNotEmpty() },
+    opens = opens.filter { (pkg, most) -> most != (sharedOpens(pkg) ?: Rules.ANY) },
+    growing = growing && timed.isNotEmpty(),
+    dayStart = if (hasBudgets) dayStart else 0,
 )
 
 /** The minutes to offer after [last] ones: about half of a long time, so that saying yes slowly comes to mean less. */

@@ -54,7 +54,7 @@ class ModelTest {
 
     @Test fun aBackupBringsEverythingBack() {
         model.update { it.copy(favourites = listOf("x"), statusBar = true) }
-        model.changeRules { it.withBudget("com.b", 15) }
+        model.changeRules { it.withBudget("com.b", 15).withOpens("com.b", 5).withWeekend("com.b", 45).copy(together = 60, opensEach = 9, growing = true, dayStart = 240) }
         val saved = model.export()
         val before = model.prefs.value
         model.update { Prefs() }
@@ -171,5 +171,19 @@ class ModelTest {
         assertEquals("Calls", model.catalog.value.hidden.single().name)
         model.update { Prefs() }
         assertEquals(listOf("Álbum", "Mail", "Zoom"), names())
+    }
+
+    @Test fun movingTheStartOfTheDayIsNoWayAroundALimitThatIsReached() {
+        val now = java.time.LocalDateTime.now()
+        val minute = now.hour * 60 + now.minute
+        // Only before six in the morning can it change which day it is.
+        model.changeRules { it.copy(dayStart = 360, timed = setOf("com.b"), opensEach = 1) }
+        assertEquals(now.toLocalDate().minusDays(if (minute < 360) 1 else 0), model.day())
+        model.onFront("com.b")
+        model.onFront(null)
+        assertTrue(model.hasActiveDailyLimit())
+        assertEquals(app.lessphone.core.Prompt.LimitUp("com.b", app.lessphone.core.Cap.Opens), model.promptBefore("com.b"))
+        assertEquals(minute < 360, model.loosensActiveBlock { it.copy(dayStart = 0) })
+        assertTrue(model.loosensActiveBlock { it.copy(opensEach = 2) })
     }
 }

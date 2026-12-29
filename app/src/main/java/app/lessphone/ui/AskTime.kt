@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lessphone.R
 import app.lessphone.core.AppDay
+import app.lessphone.core.Cap
 import app.lessphone.core.Friction
 import app.lessphone.core.Prompt
 import app.lessphone.core.Rules
@@ -110,13 +111,15 @@ fun PromptCard(
     longest: Int?,
     onPick: (Int) -> Unit,
     onClose: () -> Unit,
+    /** Minutes after midnight at which what is used up today starts over. */
+    dayStart: Int = 0,
 ) = Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 32.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     val asking = prompt is Prompt.Ask
     val left = waitLeft(waitSeconds)
     val waiting by remember(left) { derivedStateOf { left.floatValue > 0f } }
     var dial by remember { mutableStateOf(false) }
 
-    FitLabel(if (asking) appName else stopTitle(prompt), Modifier.semantics { heading() }, size = 32.sp)
+    FitLabel(if (asking) appName else stopTitle(prompt, dayStart), Modifier.semantics { heading() }, size = 32.sp)
     val facts = usedToday(use, leftToday.takeIf { asking })
     if (facts.isNotEmpty()) Label(
         facts.joinToString(" · "), Modifier.padding(top = 6.dp), size = Type.note, color = Ink.dim, maxLines = 2, align = TextAlign.Center,
@@ -138,9 +141,16 @@ fun PromptCard(
 }
 
 @Composable
-private fun stopTitle(prompt: Prompt): String = when (prompt) {
-    is Prompt.Blocked -> prompt.until?.let { stringResource(R.string.closed_until, minuteTime(it)) } ?: stringResource(R.string.until_tomorrow)
-    is Prompt.LimitUp -> stringResource(R.string.limit_is_up)
+private fun stopTitle(prompt: Prompt, dayStart: Int): String = when (prompt) {
+    // After midnight "tomorrow" would be a day too late if the new one only begins in the morning.
+    is Prompt.Blocked -> (prompt.until ?: dayStart.takeIf { it > 0 })?.let { stringResource(R.string.closed_until, minuteTime(it)) } ?: stringResource(R.string.until_tomorrow)
+    is Prompt.LimitUp -> stringResource(
+        when (prompt.cap) {
+            Cap.Time -> R.string.limit_is_up
+            Cap.Together -> R.string.together_is_up
+            Cap.Opens -> R.string.visits_are_up
+        },
+    )
     is Prompt.Closed -> when {
         prompt.far != null -> stringResource(R.string.closed_until, momentText(prompt.far, remember(prompt) { System.currentTimeMillis() }))
         prompt.until != null -> stringResource(R.string.closed_until, minuteTime(prompt.until))
@@ -219,6 +229,7 @@ fun PauseScreen(
     onClose: () -> Unit,
     leftToday: Int? = null,
     longest: Int? = null,
+    dayStart: Int = 0,
 ) {
     val enter = remember(prompt) { Animatable(0f) }
     LaunchedEffect(enter) { enter.animateTo(1f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) }
@@ -233,7 +244,7 @@ fun PauseScreen(
                 scaleY = scaleX
             },
         ) {
-            key(prompt) { PromptCard(appName, prompt, waitSeconds, use, lastMinutes, leftToday, longest, onPick, onClose) }
+            key(prompt) { PromptCard(appName, prompt, waitSeconds, use, lastMinutes, leftToday, longest, onPick, onClose, dayStart) }
         }
     }
 }

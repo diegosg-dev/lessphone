@@ -466,4 +466,34 @@
     <string name="in_folder">Im Ordner %1$s</string>
     <string name="no_match">Keine App mit diesem Namen.</string>
     <string name="new_folder_note">Mehrere Apps hinter einem Wort, zum Beispiel „Reisen“</string>
+    <string name="more_limits">Weitere Limits</string>
+    <string name="more_limits_row">Ein Limit für alle zusammen, Besuche am Tag, Wochenenden</string>
+    <string name="more_limits_note">Das gilt für alle deine ablenkenden Apps, zusätzlich zur gewählten Strenge.</string>
+    <string name="together">Alle zusammen, pro Tag</string>
+    <string name="together_note">Die Zeit in allen ablenkenden Apps zusammengerechnet.</string>
+    <string name="together_short">%1$s am Tag für alle zusammen</string>
+    <string name="together_is_up">Gemeinsames Limit erreicht</string>
+    <string name="visits">Besuche am Tag</string>
+    <string name="visits_note">Wie oft jede App geöffnet werden kann. Auch die Rückkehr zu einer App zählt als Besuch.</string>
+    <string name="visits_are_up">Heute keine Besuche mehr</string>
+    <string name="default_is_more">Standard ist %1$d, wie unter „Weitere Limits“ festgelegt.</string>
+    <string name="growing">Längere Pause bei jedem Besuch</string>
+    <string name="weekend">Am Wochenende</string>
+    <string name="weekend_other">Am Wochenende anders</string>
+    <string name="on_weekends">Wochenende: %1$s</string>
+    <string name="same">Gleich</string>
+    <string name="day_start">Ein neuer Tag beginnt um</string>
+    <string name="day_start_note">Dann beginnen Tageslimits und Bildschirmzeit von vorn. Liegt das nach Mitternacht, zählt ein später Abend noch zum selben Tag.</string>
+    <plurals name="visits_word">
+        <item quantity="one">Besuch</item>
+        <item quantity="other">Besuche</item>
+    </plurals>
+    <plurals name="visits_a_day">
+        <item quantity="one">%1$d Besuch am Tag</item>
+        <item quantity="other">%1$d Besuche am Tag</item>
+    </plurals>
+    <plurals name="growing_note">
+        <item quantity="one">Jeder Besuch heute verlängert die Pause vor dem nächsten um %1$d Sekunde, bis zu einer Minute.</item>
+        <item quantity="other">Jeder Besuch heute verlängert die Pause vor dem nächsten um %1$d Sekunden, bis zu einer Minute.</item>
+    </plurals>
 </resources>

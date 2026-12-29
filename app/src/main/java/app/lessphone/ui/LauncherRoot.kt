@@ -104,6 +104,10 @@ interface LauncherHost {
     /** What stands in the way of opening [pkg] right now. */
     fun promptBefore(pkg: String): Prompt?
     fun useToday(pkg: String): AppDay
+    /** Minutes left today before a limit by the day is reached. */
+    fun leftToday(pkg: String): Int?
+    /** The day that counts, which can begin later than the calendar's. */
+    fun today(): LocalDate
     fun spent(pkg: String): Spent?
     fun sessionLeft(pkg: String): Long?
     fun startSession(pkg: String, seconds: Int, extra: Boolean = false)
@@ -174,7 +178,7 @@ private sealed interface Layer {
     data class Sub(val target: SettingsTarget) : Page {
         override val depth = when (target) {
             SettingsTarget.Gestures, SettingsTarget.HomeApps, SettingsTarget.More -> 2
-            SettingsTarget.SlowApps, SettingsTarget.Tune, SettingsTarget.QuietApps, SettingsTarget.Inbox, SettingsTarget.Week -> 4
+            SettingsTarget.SlowApps, SettingsTarget.Tune, SettingsTarget.MoreLimits, SettingsTarget.QuietApps, SettingsTarget.Inbox, SettingsTarget.Week -> 4
             else -> 3
         }
     }
@@ -510,7 +514,7 @@ fun LauncherRoot(
             }
             val leftText = left.mapValues { stringResource(R.string.left_short, ((it.value + 59_999) / 60_000).toInt()) }
             val today = if (accessEnabled) remember(usageDay, visits, info.time, info.date) {
-                if (usageDay.date == LocalDate.now().toString()) usageDay else Day()
+                if (usageDay.date == host.today().toString()) usageDay else Day()
             } else null
             HomePane(
                 info, prefs, catalog.favourites, catalog::nameOf, notice,
@@ -582,7 +586,7 @@ fun LauncherRoot(
                             onFolder = { layers.add(Layer.FolderApps(it.id)) }, onNewFolder = { layers.add(Layer.FolderName(null)) }, ::back,
                         )
                         SettingsTarget.Limits -> LimitsPage(
-                            prefs, catalog, host.exempt, off(), { layers.add(Layer.LimitsOf(it)) }, { layers.add(Layer.AddSite(SiteUse.Limit)) }, keepStrict, ::back,
+                            prefs, catalog, host.exempt, off(), changeLimits, { layers.add(Layer.LimitsOf(it)) }, { layers.add(Layer.AddSite(SiteUse.Limit)) }, keepStrict, ::back,
                         )
                         SettingsTarget.Hours -> HoursPage(
                             prefs, off(),
@@ -609,11 +613,12 @@ fun LauncherRoot(
                             prefs, catalog, slowable, off(), quietAllowed, onQuiet = { withQuiet { } },
                             onSwitch = { on -> if (on) slowTo(null) else stopSlowing() }, onLevel = ::slowTo,
                             // Like any level it is on once it is tapped. What still needs an answer goes over the page with the numbers.
-                            onTune = { go(SettingsTarget.Tune); if (prefs.chosen.timed.isEmpty()) slowTo(null) }, onApp = ::toggleSlow,
+                            onTune = { go(SettingsTarget.Tune); if (prefs.chosen.timed.isEmpty()) slowTo(null) }, onMore = { go(SettingsTarget.MoreLimits) }, onApp = ::toggleSlow,
                             onAdd = { go(SettingsTarget.SlowApps) }, onSite = { layers.add(Layer.AddSite(SiteUse.Slow)) },
                             onOpen = { layers.add(Layer.LimitsOf(it)) }, onBlockAll = { layers.add(Layer.Block(null, it)) }, now = host::now, keepStrict, ::back,
                         )
                         SettingsTarget.Tune -> TunePage(prefs, changeLimits, ::custom, onLine = { on -> host.update { it.copy(timeLine = on) } }, onPip = host::openPip, keepStrict, ::back)
+                        SettingsTarget.MoreLimits -> MoreLimitsPage(prefs, changeLimits, ::custom, keepStrict, ::back)
                         SettingsTarget.SlowApps -> {
                             val first = remember { prefs.slowed(slowable) }
                             val sites = catalog.sites(prefs.slowed(slowable) + first)
@@ -718,14 +723,15 @@ fun LauncherRoot(
             CenterCard(asking, onDismiss = ::back) { ask ->
                 val pkg = ask.app.entry.place
                 PromptCard(
-                    ask.app.name, ask.prompt, waitFor(ask.prompt, ask.use.extended, prefs.rules), ask.use,
-                    prefs.lastMinutes[pkg], prefs.rules.budget(pkg)?.let { it - ask.use.minutes }, prefs.friction.longest,
+                    ask.app.name, ask.prompt, waitFor(ask.prompt, ask.use.extended, prefs.rules, ask.use.opens), ask.use,
+                    prefs.lastMinutes[pkg], remember(ask) { host.leftToday(pkg) }, prefs.friction.longest,
                     onPick = { seconds ->
                         if (ask.prompt is Prompt.Ask) host.update { it.copy(lastMinutes = it.lastMinutes + (pkg to seconds / 60)) }
                         host.startSession(pkg, seconds, extra = ask.prompt.pastLimit)
                         host.launch(ask.app.entry)
                     },
                     onClose = ::back,
+                    dayStart = prefs.dayStart,
                 )
             }
             CenterCard(layers.lastOrNull().takeIf { it !is Layer.Ask } as? Layer.Panel, onDismiss = ::back) { panel ->
@@ -892,7 +898,7 @@ private fun Menu(
         timed = if (limitable) pkg in prefs.chosen.timed else null,
         onTimed = onTimed,
         choices = listOfNotNull(
-            if (limitable) choice(R.string.time_a_day, value = prefs.chosen.budget(pkg)?.let { duration(it * 60_000L) } ?: stringResource(R.string.no_limit)) { onLimit(app) } else null,
+            if (limitable) choice(R.string.time_a_day, value = prefs.chosen.on(host.today()).budget(pkg)?.let { duration(it * 60_000L) } ?: stringResource(R.string.no_limit)) { onLimit(app) } else null,
             if (limitable) choice(
                 R.string.block_for, value = prefs.rules.blockEnd(setOf(pkg), host.now())?.let { stringResource(R.string.until, momentText(it, host.now())) }, action = onBlock,
             ) else null,

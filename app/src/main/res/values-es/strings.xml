@@ -483,4 +483,37 @@
     <string name="in_folder">En la carpeta %1$s</string>
     <string name="no_match">No hay ninguna app con ese nombre.</string>
     <string name="new_folder_note">Varias apps tras una sola palabra, por ejemplo «Viajes»</string>
+    <string name="more_limits">Más límites</string>
+    <string name="more_limits_row">Un límite para todas juntas, visitas al día, fines de semana</string>
+    <string name="more_limits_note">Valen para todas tus apps que distraen, además del nivel que elegiste.</string>
+    <string name="together">Todas juntas, al día</string>
+    <string name="together_note">La suma del tiempo en todas tus apps que distraen.</string>
+    <string name="together_short">%1$s al día para todas juntas</string>
+    <string name="together_is_up">Límite conjunto alcanzado</string>
+    <string name="visits">Visitas al día</string>
+    <string name="visits_note">Cuántas veces se puede abrir cada app. Volver a una app también cuenta como visita.</string>
+    <string name="visits_are_up">No quedan visitas hoy</string>
+    <string name="default_is_more">Por defecto son %1$d, según Más límites.</string>
+    <string name="growing">Pausa más larga en cada visita</string>
+    <string name="weekend">Los fines de semana</string>
+    <string name="weekend_other">Distinto los fines de semana</string>
+    <string name="on_weekends">fines de semana: %1$s</string>
+    <string name="same">Igual</string>
+    <string name="day_start">El nuevo día empieza a las</string>
+    <string name="day_start_note">Entonces se reinician los límites diarios y el tiempo de pantalla. Si es después de medianoche, trasnochar cuenta como el mismo día.</string>
+    <plurals name="visits_word">
+        <item quantity="one">visita</item>
+        <item quantity="many">visitas</item>
+        <item quantity="other">visitas</item>
+    </plurals>
+    <plurals name="visits_a_day">
+        <item quantity="one">%1$d visita al día</item>
+        <item quantity="many">%1$d visitas al día</item>
+        <item quantity="other">%1$d visitas al día</item>
+    </plurals>
+    <plurals name="growing_note">
+        <item quantity="one">Cada visita de hoy suma %1$d segundo a la pausa antes de la siguiente, hasta un minuto.</item>
+        <item quantity="many">Cada visita de hoy suma %1$d segundos a la pausa antes de la siguiente, hasta un minuto.</item>
+        <item quantity="other">Cada visita de hoy suma %1$d segundos a la pausa antes de la siguiente, hasta un minuto.</item>
+    </plurals>
 </resources>

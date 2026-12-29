@@ -52,7 +52,6 @@ import app.lessphone.ui.SystemPage
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.time.DayOfWeek
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
@@ -159,12 +158,14 @@ class MainActivity : ComponentActivity(), LauncherHost {
     override fun hasActiveDailyLimit() = model.hasActiveDailyLimit()
     override fun promptBefore(pkg: String): Prompt? = model.promptBefore(pkg)
     override fun useToday(pkg: String) = model.useToday(pkg)
+    override fun leftToday(pkg: String) = model.leftToday(pkg)
+    override fun today() = model.day()
     override fun spent(pkg: String) = model.spent(pkg)
     override fun sessionLeft(pkg: String) = model.sessions.remaining(pkg, SystemClock.elapsedRealtime())
     override fun startSession(pkg: String, seconds: Int, extra: Boolean) = model.startSession(pkg, seconds, extra)
     override fun declined(pkg: String) = model.declined(pkg)
     override fun review() = model.review()
-    override fun sundayLook() = if (LocalDate.now().dayOfWeek == DayOfWeek.SUNDAY) model.weekBack() else null
+    override fun sundayLook() = if (model.day().dayOfWeek == DayOfWeek.SUNDAY) model.weekBack() else null
     override fun clearUsage() = model.clearUsage()
     override fun shortcuts(app: AppEntry) = model.shortcutsOf(app)
     override fun unpin(app: AppEntry) = model.unpin(app)

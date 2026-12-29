@@ -61,6 +61,12 @@ data class Prefs(
     val blockedUntil: Map<String, Long> = emptyMap(),
     val autoClose: Boolean = false,
     val slowToLoosen: Boolean = false,
+    val together: Int? = null,
+    val opensEach: Int? = null,
+    val opens: Map<String, Int> = emptyMap(),
+    val growing: Boolean = false,
+    val weekend: Weekend = Weekend(),
+    val dayStart: Int = 0,
     /** Looser limits that were asked for and start at [wantedAt], in wall-clock time. */
     val wanted: Rules? = null,
     val wantedAt: Long = 0,
@@ -138,7 +144,10 @@ data class Prefs(
         if (id in hidden) copy(hidden = hidden - id)
         else copy(hidden = hidden + id, favourites = favourites - id)
 
-    val rules: Rules get() = Rules(timed, budgets, block, friction, ownWait, hours, blockedUntil, autoClose, slowToLoosen)
+    val rules: Rules get() = Rules(
+        timed, budgets, block, friction, ownWait, hours, blockedUntil, autoClose, slowToLoosen,
+        together, opensEach, opens, growing, weekend, dayStart,
+    )
 
     /** What settings show: the limits as the user last chose them, even if they have not started yet. */
     val chosen: Rules get() = wanted ?: rules
@@ -147,6 +156,7 @@ data class Prefs(
     fun with(r: Rules): Prefs = copy(
         timed = r.timed, budgets = r.budgets, block = r.block, friction = r.friction, ownWait = r.ownWait, hours = r.hours,
         blockedUntil = r.blockedUntil, autoClose = r.autoClose, slowToLoosen = r.slowToLoosen,
+        together = r.together, opensEach = r.opensEach, opens = r.opens, growing = r.growing, weekend = r.weekend, dayStart = r.dayStart,
     )
 
     /**

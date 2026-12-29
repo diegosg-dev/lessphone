@@ -469,4 +469,34 @@
     <string name="in_folder">In the folder %1$s</string>
     <string name="no_match">No app with that name.</string>
     <string name="new_folder_note">Several apps behind one word, for example “Travel”</string>
+    <string name="more_limits">More limits</string>
+    <string name="more_limits_row">One limit for all together, visits a day, weekends</string>
+    <string name="more_limits_note">These hold for all your distracting apps, on top of how strict you chose to be.</string>
+    <string name="together">All together, per day</string>
+    <string name="together_note">The time in all your distracting apps added up.</string>
+    <string name="together_short">%1$s a day for all together</string>
+    <string name="together_is_up">Shared limit reached</string>
+    <string name="visits">Visits a day</string>
+    <string name="visits_note">How often each app can be opened. Going back to an app counts as a visit too.</string>
+    <string name="visits_are_up">No visits left today</string>
+    <string name="default_is_more">Default is %1$d, as set in More limits.</string>
+    <string name="growing">Longer pause with each visit</string>
+    <string name="weekend">On weekends</string>
+    <string name="weekend_other">Different on weekends</string>
+    <string name="on_weekends">weekends: %1$s</string>
+    <string name="same">Same</string>
+    <string name="day_start">A new day starts at</string>
+    <string name="day_start_note">Daily limits and screen time start over then. Later than midnight, a late evening still counts as the same day.</string>
+    <plurals name="visits_word">
+        <item quantity="one">visit</item>
+        <item quantity="other">visits</item>
+    </plurals>
+    <plurals name="visits_a_day">
+        <item quantity="one">%1$d visit a day</item>
+        <item quantity="other">%1$d visits a day</item>
+    </plurals>
+    <plurals name="growing_note">
+        <item quantity="one">Every visit today adds %1$d second to the pause before the next one, up to a minute.</item>
+        <item quantity="other">Every visit today adds %1$d seconds to the pause before the next one, up to a minute.</item>
+    </plurals>
 </resources>

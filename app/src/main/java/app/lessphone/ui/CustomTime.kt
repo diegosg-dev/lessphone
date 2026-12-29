@@ -27,6 +27,8 @@ enum class Scale(val steps: List<Int>) {
     Daily((5..60 step 5) + (75..240 step 15)),
     /** Hours of a block, up to a week. */
     Hours((1 until DAY) + (1..7).map { it * DAY }),
+    /** Visits in a day. */
+    Visits((1..30).toList()),
 }
 
 /** A time as it stands in a row of choices. */
@@ -34,12 +36,14 @@ enum class Scale(val steps: List<Int>) {
 fun Scale.name(value: Int): String = when (this) {
     Scale.Seconds -> stringResource(R.string.sec_short, value)
     Scale.Minutes, Scale.Daily -> if (value % 60 == 0) duration(value * 60_000L) else stringResource(R.string.min_short, value)
+    Scale.Visits -> "$value"
     Scale.Hours -> if (value < DAY) stringResource(R.string.whole_hours, value) else (value / DAY).let { pluralStringResource(R.plurals.days, it, it) }
 }
 
 /** The same time in the middle of the dial: a number and what it counts. */
 @Composable
 private fun Scale.face(value: Int): Pair<String, String> = when {
+    this == Scale.Visits -> "$value" to pluralStringResource(R.plurals.visits_word, value)
     this == Scale.Seconds -> "$value" to pluralStringResource(R.plurals.seconds_word, value)
     this == Scale.Hours && value >= DAY -> (value / DAY).let { "$it" to pluralStringResource(R.plurals.days_word, it) }
     this == Scale.Hours -> "$value" to pluralStringResource(R.plurals.hours_word, value)

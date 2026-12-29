@@ -183,6 +183,11 @@ class ScreenshotTest {
     @Test fun action() { start(); settings(); tap("Gestures"); tap("Swipe up"); shot("action") }
     @Test fun access() { host.access = false; open("Permissions", "Accessibility access"); shot("access") }
     @Test fun slowDown() { host.withYouTube(); open("Distracting apps"); shot("slow-down-off"); tap("Medium"); shot("slow-down"); tap("Custom"); shot("fine-tune") }
+    @Test fun moreLimits() {
+        host.withYouTube(); open("Distracting apps"); tap("Medium")
+        compose.onNodeWithText("More limits").performScrollTo(); tap("More limits"); tap("2 h"); shot("more-limits")
+    }
+    @Test fun sharedLimitUp() { pause(Prompt.LimitUp("ig", app.lessphone.core.Cap.Together)); shot("limit-up-together") }
     @Test fun sunday() {
         host.history = twoWeeks(); host.sunday = true
         start(christmas.copy(weekday = "Sunday", monthDay = "27 December")); shot("home-sunday")

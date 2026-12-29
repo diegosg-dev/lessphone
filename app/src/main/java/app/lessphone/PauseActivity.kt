@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import app.lessphone.core.Cap
 import app.lessphone.core.Prompt
 import app.lessphone.core.pastLimit
 import app.lessphone.core.waitFor
@@ -43,7 +44,7 @@ class PauseActivity : ComponentActivity() {
                         info = rememberHomeInfo(),
                         appName = model.catalog.collectAsState().value.nameFor(p.pkg),
                         prompt = p,
-                        waitSeconds = waitFor(p, use.extended, prefs.rules),
+                        waitSeconds = waitFor(p, use.extended, prefs.rules, use.opens),
                         use = use,
                         lastMinutes = prefs.lastMinutes[p.pkg],
                         onPick = { seconds ->
@@ -54,8 +55,9 @@ class PauseActivity : ComponentActivity() {
                             finish()
                         },
                         onClose = ::leave,
-                        leftToday = prefs.rules.budget(p.pkg)?.let { it - use.minutes },
+                        leftToday = remember(p) { model.leftToday(p.pkg) },
                         longest = prefs.friction.longest,
+                        dayStart = prefs.dayStart,
                     )
                 }
             }
@@ -123,6 +125,7 @@ class PauseActivity : ComponentActivity() {
         private const val KIND = "kind"
         private const val UNTIL = "until"
         private const val FAR = "far"
+        private const val CAP = "cap"
 
         /** Whether the question is in front of everything else. */
         var visible = false
@@ -144,7 +147,8 @@ class PauseActivity : ComponentActivity() {
                     .putExtra(PKG, prompt.pkg)
                     .putExtra(KIND, prompt.kind)
                     .putExtra(UNTIL, (prompt as? Prompt.Closed)?.until ?: (prompt as? Prompt.Blocked)?.until ?: -1)
-                    .putExtra(FAR, (prompt as? Prompt.Closed)?.far ?: -1L),
+                    .putExtra(FAR, (prompt as? Prompt.Closed)?.far ?: -1L)
+                    .putExtra(CAP, (prompt as? Prompt.LimitUp)?.cap?.name),
             )
         }
 
@@ -160,7 +164,7 @@ class PauseActivity : ComponentActivity() {
             val pkg = getStringExtra(PKG) ?: return null
             return when (getStringExtra(KIND)) {
                 "timeUp" -> Prompt.TimeUp(pkg)
-                "limit" -> Prompt.LimitUp(pkg)
+                "limit" -> Prompt.LimitUp(pkg, Cap.entries.firstOrNull { it.name == getStringExtra(CAP) } ?: Cap.Time)
                 "blocked" -> Prompt.Blocked(pkg, getIntExtra(UNTIL, -1).takeIf { it >= 0 })
                 "closed" -> Prompt.Closed(pkg, getIntExtra(UNTIL, -1).takeIf { it >= 0 }, getLongExtra(FAR, -1).takeIf { it >= 0 })
                 else -> Prompt.Ask(pkg)

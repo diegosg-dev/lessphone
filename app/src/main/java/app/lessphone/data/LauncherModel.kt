@@ -24,6 +24,7 @@ import app.lessphone.core.AppEntry
 import app.lessphone.core.AppDay
 import app.lessphone.core.Catalog
 import app.lessphone.core.Day
+import app.lessphone.core.Hours
 import app.lessphone.core.Limits
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
@@ -36,6 +37,7 @@ import app.lessphone.core.Site
 import app.lessphone.core.Spent
 import app.lessphone.core.UsageLog
 import app.lessphone.core.WeekBack
+import app.lessphone.core.Weekend
 import app.lessphone.core.buildCatalog
 import app.lessphone.core.namedApps
 import app.lessphone.core.ownerOf
@@ -233,11 +235,12 @@ class LauncherModel(
         if (current.slowToLoosen) return false
         val now = wallNow()
         val next = change(current.chosen.current(now)).current(now)
-        val at = LocalDateTime.now()
+        // Moving the start of the day can begin a new one, or bring yesterday back.
+        if (day(next.dayStart) != day() && hasActiveDailyLimit()) return true
         return sessions.loosensActiveBlock(
             SystemClock.elapsedRealtime(),
-            Limits(current.rules, exempt, at) { usage.today.msOf(it) },
-            Limits(next, exempt, at) { usage.today.msOf(it) },
+            limits(current.rules),
+            limits(next),
         )
     }
 
@@ -249,7 +252,7 @@ class LauncherModel(
         if (current.slowToLoosen) return false
         val limits = limits()
         return (current.rules.limited - exempt).any { pkg ->
-            (current.rules.budget(pkg) ?: 0) > 0 && (limits.left(pkg) ?: 1L) <= 0L
+            limits.rules.budget(pkg) != 0 && limits.cap(pkg) != null
         }
     }
 
@@ -284,7 +287,16 @@ class LauncherModel(
 
     // ---- Limits ----
 
-    fun limits(): Limits = Limits(_prefs.value.rules, exempt, LocalDateTime.now()) { usage.today.msOf(it) }
+    fun limits(): Limits = limits(_prefs.value.rules)
+
+    private fun limits(rules: Rules) = Limits(
+        rules.on(day()), exempt, LocalDateTime.now(), { usage.of(it).opens }, usage::visiting,
+        // Nobody else would look again when a day without a limit is over.
+        dayEndsIn = if (rules.weekend == Weekend()) null else Hours.DAY * 60_000L - sinceDayStart(),
+    ) { usage.today.msOf(it) }
+
+    /** Minutes left today before a limit by the day is reached, rounded up. */
+    fun leftToday(pkg: String): Int? = limits().left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }
 
     /** Today's counts for [pkg], with the time in its short videos included. */
     fun useToday(pkg: String): AppDay = usage.of(pkg).copy(ms = usage.today.msOf(pkg))
@@ -311,14 +323,14 @@ class LauncherModel(
 
     fun onFront(pkg: String?, paused: Boolean = false, owner: String? = pkg?.let(::ownerOf)) {
         val counted = pkg?.takeIf { it != context.packageName }
-        saveUsage(usage.onFront(counted, SystemClock.elapsedRealtime(), today(), paused, sinceMidnight(), owner))
+        saveUsage(usage.onFront(counted, SystemClock.elapsedRealtime(), today(), paused, sinceDayStart(), owner))
     }
 
-    fun settleUsage() = saveUsage(usage.settle(SystemClock.elapsedRealtime(), today(), sinceMidnight()))
+    fun settleUsage() = saveUsage(usage.settle(SystemClock.elapsedRealtime(), today(), sinceDayStart()))
 
     /** Counts up to now for a decision, without a write to disk. Whoever asks calls [onFront] right after, which saves it. */
     fun countUsage() {
-        if (usage.settle(SystemClock.elapsedRealtime(), today(), sinceMidnight())) dayEnded = true
+        if (usage.settle(SystemClock.elapsedRealtime(), today(), sinceDayStart())) dayEnded = true
     }
 
     private fun saveUsage(rolled: Boolean) {
@@ -351,9 +363,13 @@ class LauncherModel(
         return weekBack(usage.today, usage.past)
     }
 
-    private fun today() = LocalDate.now().toString()
+    /** The day that counts right now: until the new one begins it is still yesterday. */
+    fun day(start: Int = _prefs.value.dayStart): LocalDate = LocalDateTime.now().minusMinutes(start.toLong()).toLocalDate()
 
-    private fun sinceMidnight() = java.time.LocalTime.now().toNanoOfDay() / 1_000_000
+    private fun today() = day().toString()
+
+    private fun sinceDayStart() =
+        LocalDateTime.now().minusMinutes(_prefs.value.dayStart.toLong()).toLocalTime().toNanoOfDay() / 1_000_000
     private fun wallNow() = System.currentTimeMillis()
 
     private fun findExempt(): Set<String> = buildSet {

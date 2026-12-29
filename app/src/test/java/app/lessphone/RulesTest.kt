@@ -1,6 +1,8 @@
 package app.lessphone
 
 import app.lessphone.core.Spent
+import app.lessphone.core.Cap
+import app.lessphone.core.Weekend
 import app.lessphone.core.Hours
 import app.lessphone.core.Feed
 import app.lessphone.core.AppDay
@@ -363,5 +365,125 @@ class RulesTest {
         assertEquals(6 * minute, log.today.msOf(tube))
         assertEquals(6 * minute, log.today.ms)
         assertEquals(Spent(6 * minute, 6 * minute), log.spent(tube))
+    }
+
+    // ---- One limit for all, visits, weekends, the start of the day ----
+
+    @Test fun allSlowedAppsShareOneLimit() {
+        val used = mapOf("ig" to 20 * minute, "tt" to 25 * minute, "maps" to 90 * minute)
+        fun limits(rules: Rules) = Limits(rules) { used[it] ?: 0 }
+        val rules = Rules(timed = setOf("ig", "tt"), together = 60)
+        assertEquals(15 * minute, limits(rules).left("ig"))
+        assertNull("not one of them", limits(rules).left("maps"))
+        assertEquals("the stricter one counts", 5 * minute, limits(rules.withBudget("ig", 25)).left("ig"))
+        val over = rules.copy(together = 45)
+        assertEquals(Prompt.LimitUp("ig", Cap.Together), SessionTracker().opening("ig", 0, limits(over)))
+        assertEquals(Prompt.Blocked("ig", null), SessionTracker().opening("ig", 0, limits(over.copy(block = true))))
+        assertNull(SessionTracker().opening("maps", 0, limits(over)))
+    }
+
+    @Test fun shortVideosCountOnceInTheSharedLimit() {
+        val log = UsageLog()
+        log.onFront(short, 0, "2026-12-25")
+        log.settle(10 * minute, "2026-12-25")
+        fun left(vararg timed: String) = Limits(Rules(timed = timed.toSet(), together = 30)) { log.today.msOf(it) }.left(timed.first())
+        assertEquals(20 * minute, left(tube, short))
+        assertEquals(20 * minute, left(short))
+        assertEquals(20 * minute, left(tube))
+    }
+
+    @Test fun theLastVisitMayGoOnButTheNextOneIsTooMany() {
+        val log = UsageLog()
+        val t = SessionTracker()
+        val limits = Limits(Rules().withOpens("ig", 2), opens = { log.of(it).opens }, visiting = log::visiting)
+        for (visit in 0..1) {
+            assertNull(t.opening("ig", visit * minute, limits))
+            t.onForeground("ig", visit * minute)
+            log.onFront("ig", visit * minute, "d")
+            assertNull("while it lasts", t.prompt(visit * minute + 1, limits))
+            log.onFront(null, visit * minute + 2, "d", paused = true) // screen off and on again
+            assertNull(t.prompt(visit * minute + 3, limits))
+            log.onFront(null, visit * minute + 4, "d") // home
+        }
+        assertEquals(Prompt.LimitUp("ig", Cap.Opens), t.opening("ig", 3 * minute, limits))
+        // Five more minutes are five minutes, and not the rest of the day.
+        t.start("ig", 3 * minute, 5)
+        t.onForeground("ig", 3 * minute)
+        log.onFront("ig", 3 * minute, "d")
+        assertNull(t.prompt(7 * minute, limits))
+        assertEquals(Prompt.LimitUp("ig", Cap.Opens), t.prompt(8 * minute, limits))
+    }
+
+    @Test fun theWaitGrowsWithEachVisitUpToAMinute() {
+        val rules = Rules(timed = setOf("ig"), growing = true)
+        assertEquals(listOf(10, 15, 30, 60, 60), listOf(0, 1, 4, 10, 40).map { waitFor(Prompt.Ask("ig"), 0, rules, it) })
+        assertEquals(10, waitFor(Prompt.Ask("ig"), 0, rules.copy(growing = false), 8))
+    }
+
+    @Test fun weekendsHaveTheirOwnNumbers() {
+        val friday = LocalDate.parse("2026-12-25")
+        val rules = Rules(
+            timed = setOf("ig", "tt"), friction = Friction(daily = 30), budgets = mapOf("tt" to 10), together = 60,
+            weekend = Weekend(budgets = mapOf("yt" to 90), daily = 45, together = Hours.DAY),
+        )
+        val week = rules.on(friday)
+        assertEquals(listOf(30, 10, null, 60), listOf(week.budget("ig"), week.budget("tt"), week.budget("yt"), week.together))
+        for (d in 1L..2L) {
+            val free = rules.on(friday.plusDays(d))
+            assertEquals(listOf(45, 10, 90, null), listOf(free.budget("ig"), free.budget("tt"), free.budget("yt"), free.together))
+        }
+        assertEquals(week, rules.on(friday.plusDays(3)))
+        assertEquals(setOf("ig", "tt", "yt"), rules.daily)
+    }
+
+    @Test fun someoneLooksAgainWhenAFreeDayEnds() {
+        val t = SessionTracker()
+        t.onForeground("ig", 0)
+        assertEquals(7 * minute, t.nextCheck(0, Limits(Rules(), dayEndsIn = 7 * minute)))
+    }
+
+    @Test fun theNewLimitsAreSlowToLoosenToo() {
+        val p = Prefs(
+            timed = setOf("ig"), friction = Friction(daily = 30), together = 60, opensEach = 5, opens = mapOf("x" to 3), growing = true,
+            weekend = Weekend(mapOf("x" to 20), daily = 40), dayStart = 240, slowToLoosen = true,
+        )
+        val looser = listOf<(Rules) -> Rules>(
+            { it.copy(together = 90) }, { it.copy(together = null) }, { it.copy(opensEach = null) }, { it.withOpens("x", 4) }, { it.withOpens("ig", Rules.ANY) },
+            { it.copy(growing = false) }, { it.withWeekend("x", null) }, { it.copy(weekend = it.weekend.copy(daily = 50)) },
+            { it.copy(weekend = it.weekend.copy(together = Hours.DAY)) }, { it.copy(dayStart = 0) }, { it.copy(weekend = Weekend()).copy(friction = Friction(daily = 45)) },
+        )
+        looser.forEachIndexed { i, change ->
+            val q = p.withRules(0, change)
+            assertEquals("$i waits", change(p.rules), q.wanted)
+            for (free in listOf(false, true)) {
+                val was = p.rules.on(free)
+                val now = q.rules.on(free)
+                assertEquals("$i", listOf(was.budget("ig"), was.budget("x"), was.together, was.mostOpens("ig"), was.mostOpens("x"), was.growing, was.dayStart),
+                    listOf(now.budget("ig"), now.budget("x"), now.together, now.mostOpens("ig"), now.mostOpens("x"), now.growing, now.dayStart))
+            }
+            assertEquals(change(p.rules), q.settled(day).rules)
+        }
+        val stricter = listOf<(Rules) -> Rules>(
+            { it.copy(together = 45) }, { it.copy(opensEach = 4) }, { it.withOpens("y", 9) }, { it.withWeekend("x", 10) }, { it.withWeekend("ig", 10) },
+            { it.copy(weekend = it.weekend.copy(daily = 35, together = 50)) }, { it },
+        )
+        stricter.forEachIndexed { i, change ->
+            val q = p.withRules(0, change)
+            assertNull("$i starts now", q.wanted)
+            assertEquals(change(p.rules), q.rules)
+        }
+        // With nothing counted by the day there is nothing to win.
+        assertNull(Prefs(slowToLoosen = true).withRules(0) { it.copy(dayStart = 240) }.wanted)
+    }
+
+    @Test fun yesterdayGoesOnWhenTheDayIsMadeToStartLater() {
+        val log = UsageLog(Day("2026-12-26"), listOf(Day("2026-12-25", mapOf("ig" to AppDay(3, 30 * minute)))))
+        log.onFront("ig", 0, "2026-12-26")
+        log.settle(minute, "2026-12-26")
+        log.settle(minute, "2026-12-25")
+        assertEquals(30 * minute, log.of("ig").ms)
+        log.settle(minute, "2026-12-26")
+        assertEquals(minute, log.of("ig").ms)
+        assertEquals(listOf("2026-12-25"), log.past.map { it.date })
     }
 }

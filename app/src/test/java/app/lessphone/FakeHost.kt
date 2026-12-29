@@ -81,12 +81,14 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
         if (current.slowToLoosen) return false
         val limits = Limits(current.rules, exempt, at) { use.ms }
         return (current.rules.limited - exempt).any { pkg ->
-            (current.rules.budget(pkg) ?: 0) > 0 && (limits.left(pkg) ?: 1L) <= 0L
+            current.rules.budget(pkg) != 0 && limits.cap(pkg) != null
         }
     }
     override fun promptBefore(pkg: String): Prompt? =
         SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt).opening(pkg, 0, Limits(prefs.value.rules, exempt, at) { use.ms })
     override fun useToday(pkg: String) = use
+    override fun leftToday(pkg: String) = Limits(prefs.value.rules, exempt, at) { use.ms }.left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }
+    override fun today(): java.time.LocalDate = java.time.LocalDate.now()
     override fun spent(pkg: String) = time
     override fun sessionLeft(pkg: String) = if (running && pkg in prefs.value.timed) 6 * 60_000L else null
     override fun declined(pkg: String) { log += "declined $pkg" }

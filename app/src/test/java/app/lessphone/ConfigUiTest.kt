@@ -86,6 +86,9 @@ class ConfigUiTest {
         compose.waitForIdle()
     }
 
+    /** Several rows of a card offer the same words. */
+    private fun tapFirst(text: String) { compose.onAllNodesWithText(text).onFirst().performClick(); compose.waitForIdle() }
+
     private fun set(trigger: Trigger, act: Act) = host.update { it.withAction(trigger, Action(act)) }
 
     @Test fun everyDirectionCanDoAnything() {
@@ -510,7 +513,7 @@ class ConfigUiTest {
         val reddit = entry("Reddit").pkg
         openSetting("Daily limits")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reddit")); tap("Reddit")
-        tap("Custom"); turnTo(5)
+        tapFirst("Custom"); turnTo(5)
         tap("Set to 25 min")
         assertEquals(25, host.prefs.value.budgets[reddit])
         // Back on the card, which shows it. Tapping it goes on from there.
@@ -520,9 +523,10 @@ class ConfigUiTest {
         tap("Set to 75 min")
         assertEquals(75, host.prefs.value.budgets[reddit])
         tap("Pause before opening")
-        compose.onAllNodesWithText("Custom").assertCountEquals(1); tap("Custom"); turnTo(45); tap("Set to 45 s")
+        // The wait, the weekend and the visits. The daily limit shows its own time instead.
+        compose.onAllNodesWithText("Custom").assertCountEquals(3); tapFirst("Custom"); turnTo(45); tap("Set to 45 s")
         assertEquals(45, host.prefs.value.rules.waitOf(reddit))
-        tap("No limit")
+        tapFirst("No limit")
         assertNull(host.prefs.value.rules.budget(reddit))
     }
 
@@ -551,11 +555,45 @@ class ConfigUiTest {
         host.update { it.copy(timed = setOf(reddit)).with(it.copy(timed = setOf(reddit)).rules.at(Level.Medium)) }
         openSetting("Daily limits")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reddit")); tap("Reddit")
-        tap("60 s"); tap("No limit")
+        tap("60 s"); tapFirst("No limit")
         assertEquals(60, host.prefs.value.rules.waitOf(reddit))
         assertNull(host.prefs.value.rules.budget(reddit))
         compose.onAllNodesWithText("Default").onFirst().performClick(); compose.waitForIdle()
         assertEquals(20, host.prefs.value.rules.waitOf(reddit))
+    }
+
+    @Test fun moreLimitsHoldForAllDistractingApps() {
+        host.withYouTube()
+        openSetting("Distracting apps")
+        compose.onNodeWithText("More limits").assertDoesNotExist()
+        tap("Medium"); pick("More limits")
+        tap("2 h")
+        tap("5")
+        compose.onNodeWithText("Longer pause with each visit").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onAllNodesWithText("1 h").let { it[it.fetchSemanticsNodes().lastIndex - 1] }.performScrollTo().performClick(); compose.waitForIdle()
+        val rules = host.prefs.value.rules
+        assertEquals(listOf(120, 5, 60), listOf(rules.together, rules.opensEach, rules.weekend.daily))
+        assertTrue(rules.growing)
+        assertEquals("on top of the level", Level.Medium, rules.level)
+    }
+
+    @Test fun oneAppCanHaveItsOwnWeekendAndVisits() {
+        val reddit = entry("Reddit").pkg
+        openSetting("Daily limits")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reddit")); tap("Reddit")
+        compose.onAllNodesWithText("1 h")[1].performClick(); compose.waitForIdle()
+        tap("10")
+        val rules = host.prefs.value.rules
+        assertEquals(mapOf(reddit to 60), rules.weekend.budgets)
+        assertEquals(10, rules.mostOpens(reddit))
+        assertNull(rules.budget(reddit))
+    }
+
+    @Test fun theDayCanStartInTheMorning() {
+        openSetting("Daily limits")
+        compose.onNodeWithText("A new day starts at").assertExists()
+        compose.onNodeWithText("4:00", substring = true).performClick(); compose.waitForIdle()
+        assertEquals(240, host.prefs.value.dayStart)
     }
 
     @Test fun appsAddedWhileItIsOffJoinTheOthers() {
@@ -841,7 +879,7 @@ class ConfigUiTest {
         openSetting("Daily limits")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reddit")); tap("Reddit")
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("No limit").performClick()
+        compose.onAllNodesWithText("No limit").onFirst().performClick()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(5_000)
         compose.onNodeWithText("Active right now").assertIsDisplayed()
