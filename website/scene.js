@@ -278,6 +278,8 @@ async function start() {
   const desk = new THREE.Group(); phone.add(desk);
   const spots = [[-1.3, 1.08, .8], [1.3, 1.3, .5], [-1.5, .42, .35], [1.45, .75, 1.2], [.15, .8, 1.5], [-1.35, -.3, 1.3], [1.5, -.1, .4], [.35, -.55, 1.5], [-1.3, -1.15, .5], [1.35, -.95, 1.1], [-.3, -1.75, .9], [1.1, -1.7, .35]];
   const notes = said.map((_, i) => { const [x, y, z] = spots[i]; return { x, y, z, i, at: rnd(0, .16), sx: x * 3.4 + rnd(-1, 1), sy: y * 2 + rnd(-1, 1), rx: rnd(-.25, .25), ry: rnd(-.3, .3), rz: rnd(-.16, .16) }; });
+  // on a phone they rise from below the screen and stay inside its sides
+  const upright = notes.map(u => ({ ...u, x: u.x * .27, y: 1.05 - u.i * .24, z: .3 + u.z * .4, sx: u.x * .5, sy: -5 - u.i * .3, rz: u.rz * .6 }));
   const noteM = many(noteG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45 }), 12, desk);
   const wordM = many(cells(noteF, said.map((_, i) => i)), atlas(12, 2, 992, 216, (g, i) => label(g, said[i][0], said[i][1], hues[said[i][2]])), 12, desk, 2);
   const noteS = many(...soft(NW, NH, .085, .16, .13), 13, scene, -1);
@@ -288,7 +290,7 @@ async function start() {
     const e = (enter - .1) / .9 * .5 + s * .9, shrink = Math.max(.001, 1 - inOut(leave)); // arrive while the phone turns
     M.multiplyMatrices(onWall, phone.matrixWorld);
     const shade = new THREE.Matrix4();
-    for (const u of notes) {
+    for (const u of narrow ? upright : notes) {
       const a = out(span(e, u.at, u.at + .42)), g = inOut(span(s, .46 + u.i * .012, .72 + u.i * .012)), j = 11 - u.i;
       O.position.set(lerp(lerp(u.sx, u.x, a), 0, g), lerp(lerp(u.sy, u.y, a), .53 - j * .006, g), lerp(lerp(5.5, u.z, a), D / 2 + .03 + (11 - j) * .044, g) + Math.sin(g * Math.PI) * .35);
       O.rotation.set(lerp(u.rx, 0, g), lerp(u.ry, 0, g), lerp(u.rz * (1 + 3 * (1 - a)), 0, g));
@@ -296,7 +298,7 @@ async function start() {
       noteM.setMatrixAt(u.i, O.matrix); wordM.setMatrixAt(u.i, O.matrix); noteS.setMatrixAt(u.i, g < 1 ? shade.multiplyMatrices(M, O.matrix) : NONE);
     }
     const c = out(span(s, .16, .42));
-    O.position.set(lerp(2.6, 0, c), lerp(2.2, 1.32, c), lerp(5, D / 2 + .05, c)); O.rotation.set(0, lerp(-.6, 0, c), lerp(.5, 0, c)); O.updateMatrix();
+    O.position.set(lerp(2.6, 0, c), lerp(narrow ? 1.32 : 2.2, 1.32, c), lerp(narrow ? 1 : 5, D / 2 + .05, c)); O.rotation.set(0, lerp(-.6, 0, c), lerp(.5, 0, c)); O.updateMatrix();
     call.position.copy(O.position); call.rotation.copy(O.rotation); call.scale.copy(O.scale); call.visible = c > 0;
     noteS.setMatrixAt(12, c > 0 && c < 1 ? shade.multiplyMatrices(M, O.matrix) : NONE); O.scale.setScalar(1);
     for (const m of [noteM, wordM, noteS]) m.instanceMatrix.needsUpdate = true;
@@ -315,16 +317,16 @@ async function start() {
   ];
   const tall = [
     { x: .1, y: -.79, s: .74, rx: -.4, ry: -.42, rz: .16 },
-    { x: 0, y: -.42, s: .74, rx: 0, ry: -.22, rz: 0 },
-    { x: 0, y: -.46, s: .5, rx: .04, ry: .5, rz: -.04 },
-    { x: 0, y: -.4, s: .56, rx: -.16, ry: .34, rz: -.04 },
-    { x: 0, y: -.64, s: .84, rx: 0, ry: -.14, rz: 0 },
-    { x: .26, y: -.62, s: .56, rx: -.42, ry: Math.PI - .4, rz: -.35 },
+    { x: 0, y: -.38, s: .84, rx: 0, ry: -.22, rz: 0 },
+    { x: 0, y: -.46, s: .66, rx: .04, ry: .5, rz: -.04 },
+    { x: 0, y: -.4, s: .84, rx: -.1, ry: .24, rz: -.03 },
+    { x: 0, y: -.6, s: .8, rx: 0, ry: -.14, rz: 0 },
+    { x: .16, y: -.47, s: .52, rx: -.42, ry: Math.PI - .4, rz: -.35 },
   ];
   let narrow = false;
 
   /* ---------- size ---------- */
-  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], below = [0, 0, 0, 0, 0], moreAt = 0, endAt = 0, faqAt = 0;
+  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], step = 1, below = [0, 0, 0, 0, 0], moreAt = 0, endAt = 0, faqAt = 0;
   let ratio = 1.75, cw = 0, ch = 0, cr = 0, dirty = true;
   const canvas = $('#stage'), track = $('#track'), endEl = $('#pricing');
   function size() {
@@ -336,7 +338,9 @@ async function start() {
     halfH = Math.tan(camera.fov * Math.PI / 360) * DIST; halfW = halfH * camera.aspect;
     fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 1500) / 700, 0, 1);
     const top = e => e.getBoundingClientRect().top + scrollY;
-    marks = scenesEl.slice(0, 5).map(s => { const t = top(s); return { top: t, end: t + s.offsetHeight }; });
+    // on a phone the texts lie on top of each other, and each gets an equal part of the way
+    step = track.offsetHeight / 5.7 * 1.1;
+    marks = scenesEl.slice(0, 5).map((s, i) => { const t = narrow ? i * step : top(s); return { top: t, end: t + s.offsetHeight }; });
     if (narrow) below = pins.map(p => { // where each text ends, in half screens
       const from = p.getBoundingClientRect().top, end = Math.max(...[...p.querySelectorAll('.copy *, .lead *, .side *')].map(e => e.getBoundingClientRect().bottom)) - from;
       p.style.setProperty('--text', end + 'px'); return (end + 14) * 2 / h;
@@ -358,18 +362,21 @@ async function start() {
   /* ---------- scrolling only chooses the scene ----------
      The page scrolls like any other. The phone then plays the scene on its own clock,
      so a wheel, a finger and a slow machine all see the same movement. */
-  let now = 0, atEnd = false, flipped = false, seen = true, lastY = scrollY;
+  let tx = 0, ty = 0, now = 0, atEnd = false, flipped = false, seen = true, lastY = scrollY;
   const pins = scenesEl.slice(0, 5).map(s => $('.pin', s));
+  const end0 = y => y > (moreAt + endAt - VH) / 2; // behind the black section
   function read() {
     const y = scrollY, leap = Math.abs(y - lastY) > VH * 1.5;
     if (y < 80 || y < lastY - 4) put('away', false, v => root.classList.toggle('away', v));
     else if (y > lastY + 4) put('away', true, v => root.classList.toggle('away', v));
     lastY = y;
+    let next = 0; marks.forEach((m, i) => { if (m.top < y + (narrow ? step * .5 : VH * .78)) next = i; });
     // the text leaves as soon as it starts to move away, and is there before the next one lands
-    marks.forEach((m, i) => put('on' + i, (m.top - y) < VH * (narrow ? .3 : .7) && (y + VH - m.end) < VH * .24, v => pins[i].classList.toggle('on', v)));
-    let next = 0; marks.forEach((m, i) => { if (m.top < y + VH * .78) next = i; });
+    marks.forEach((m, i) => put('on' + i, narrow ? i === next : (m.top - y) < VH * .7 && (y + VH - m.end) < VH * .24, v => pins[i].classList.toggle('on', v)));
+    // under a finger the phone turns a little all the way, so that the page never feels stuck
+    if (narrow) { const t = end0(y) ? 0 : clamp(y / step - next, -.5, .5); if (t !== tx) { tx = t; wake(); } }
     // behind the black section the phone changes places: it is never in both at once
-    const end = y > (moreAt + endAt - VH) / 2;
+    const end = end0(y);
     if (end !== atEnd) { atEnd = end; (end ? endEl : track).prepend(canvas); jump(4); flipped = false; if (end) { const e = place(5); for (const k in e) pose[k].x = e[k]; pose.ry.x -= 2.5; } }
     if (end && !flipped && endAt < y + VH * .6) { flipped = true; wake(); }
     seen = end ? endAt < y + VH && faqAt > y : moreAt > y;
@@ -398,7 +405,7 @@ async function start() {
   };
   const pose = Object.fromEntries(Object.entries(wide[0]).map(([k, v]) => [k, at(v)]));
   const turn = at(0), burst = at(0), tiltX = at(0), tiltY = at(0), LAST = [0, 0, 5, 4.6, 14.3]; // seconds; the pause really takes ten
-  const played = [0, 0, 0, 0, 0]; let fall = 0, tx = 0, ty = 0;
+  const played = [0, 0, 0, 0, 0]; let fall = 0;
   const grounds = scenesEl.map(s => new THREE.Color(s.dataset.bg)), ground = grounds[0].clone();
   function jump(i) { // no journey: be there
     now = i; turn.x = i; turn.v = 0; burst.x = 1; cleared = true; fall = 1; played.forEach((_, k) => { played[k] = +(k < i); });
@@ -458,6 +465,8 @@ async function start() {
     renderer.render(scene, camera);
     if (busy || dirty) requestAnimationFrame(frame); else going = false; // nothing moves: nothing is drawn
   }
+  // the keyboard can reach a field whose text is not showing: go there
+  track.addEventListener('focusin', e => { const i = pins.findIndex(p => p.contains(e.target)); if (narrow && i >= 0 && i !== now) scrollTo(0, marks[i].top); });
   addEventListener('scroll', read, { passive: true });
   addEventListener('resize', size); new ResizeObserver(size).observe(document.body);
   if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; wake(); }, { passive: true });
