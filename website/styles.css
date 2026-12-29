@@ -104,7 +104,7 @@ footer{position:relative;z-index:1;background:#fff;padding:0 var(--gut) 30px;fon
 .big{display:block;font-weight:600;letter-spacing:-.065em;font-size:21vw;line-height:.95;margin-left:-.05em;white-space:nowrap}
 footer div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 40px;margin-top:3vw;padding-top:18px;border-top:1px solid var(--line)}
 footer nav{flex-wrap:wrap;gap:0 28px}footer p{display:flex;flex-wrap:wrap;gap:0 28px;color:inherit;max-width:none}footer p a{padding:10px 0}
-.still{display:none}
+.still,.view{display:none}
 
 [hidden]{display:none!important}
 
@@ -118,22 +118,19 @@ footer nav{flex-wrap:wrap;gap:0 28px}footer p{display:flex;flex-wrap:wrap;gap:0 
   .copy,.notes .copy{width:100%;gap:18px}.tall>:first-child{gap:14px}
   .tall{align-content:start}
   .act{gap:9px}.promise{font-size:15px}
-  .facts{display:none}
+  .facts{grid-template-columns:1fr;gap:0;padding:0;margin-top:14px}.facts div{padding:14px 0;border-bottom:1px solid var(--line)}
   .split{flex-direction:column;justify-content:start;gap:14px}
   .feed .lead,.side{width:100%;align-self:start;padding:0}
   .feed .lead{gap:16px}.side{gap:14px}.day{gap:18px}
   .open-list h3{padding:0;border:0;font-size:16px}.open-list ul,.day ul{display:flex;flex-wrap:wrap;gap:0 12px;font-size:16px}.open-list li{padding:0;border:0}
-  /* Every text stands in the same place above the phone, and they take turns. Nothing slides over anything. */
-  html:not(.flat) #track{height:570vh}
-  html:not(.flat) #track .scene{position:absolute;inset:0;height:auto;pointer-events:none}
-  html:not(.flat) #track .pin{min-height:0;height:100vh}
-  .live #track .pin.on{pointer-events:auto}
-  .wait #track .scene:not(.hero) .pin{opacity:0}
-  #how{scroll-margin-top:-110vh}
-  /* what flies around the phone goes under the text, never through it */
-  html:not(.flat) :is(.feed,.notes) .pin::before{content:"";position:absolute;inset:0 0 auto;height:calc(var(--text,40vh) + 22px);background:linear-gradient(var(--own) calc(100% - 22px),transparent);z-index:-1}
-  /* the last phone fades into the black section that follows */
-  html:not(.flat) .pause .pin::after{content:"";position:absolute;inset:auto 0 0;height:9vh;background:linear-gradient(#0000,#000 90%);z-index:-1}
+  /* A page like any other: a text, its picture, the next text. Nothing is pinned. */
+  #stage{display:none}
+  .scene{height:auto;background:var(--own)}
+  .scene .pin{position:static;min-height:0;padding:72px var(--gut) 0}.hero .pin{padding-top:84px}
+  .live #track .pin{opacity:1}
+  html:not(.flat) .view{display:block;width:100%;height:min(136vw,680px);margin-top:12px;-webkit-mask:linear-gradient(#0000,#000 9%,#000 91%,#0000);mask:linear-gradient(#0000,#000 9%,#000 91%,#0000)}
+  html:not(.flat) .words .view{display:none}.words .pin{padding-block:32px 72px}
+  .solid header,.solid.dark header{background:inherit}
   .meter{max-width:none;display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
   .meter b{font-size:34px;letter-spacing:-.04em;min-width:2.5em}.meter i{margin:0}.meter span{display:none}
   .day ol{font-size:19px}
@@ -141,16 +138,13 @@ footer nav{flex-wrap:wrap;gap:0 28px}footer p{display:flex;flex-wrap:wrap;gap:0 
   .shots{grid-template-columns:repeat(3,min(74vw,320px));gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 var(--gut);margin-inline:calc(var(--gut)*-1);padding-inline:var(--gut);scrollbar-width:none}.shots figure{scroll-snap-align:start}
   .rows{grid-template-columns:1fr;gap:0}.rows div{padding:16px 0;border-top:1px solid var(--line)}
   .private,.faq{grid-template-columns:1fr}
-  .end .pin{position:relative;min-height:0;padding-bottom:58svh}
-  .end #stage{-webkit-mask:linear-gradient(#000 88%,#0000);mask:linear-gradient(#000 88%,#0000)}
   .end dl{margin:0}.end dl div{font-size:27px;padding:10px 0}
   .pill{min-height:52px}.small{min-height:44px}
   details p{padding-right:0}
   footer nav{gap:0 24px}
 }
 @media(max-width:380px){.signup input{padding-left:18px;font-size:16px}.signup .pill{padding:0 16px;font-size:15px}}
-/* very short screens, and phones held sideways: the picture matters more than the small lists */
-@media(max-width:820px) and (max-height:620px){.feed .open-list{display:none}}
+/* phones held sideways: the picture matters more than the small lists */
 @media(max-height:480px) and (min-width:821px){.open-list,.facts{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* No WebGL: plain screenshots carry the page */

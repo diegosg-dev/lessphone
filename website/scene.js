@@ -18,6 +18,10 @@ const put = (key, value, write) => { if (written.get(key) !== value) { written.s
 const scenesEl = [...document.querySelectorAll('.scene')], more = $('#more'), faq = $('#questions');
 scenesEl.forEach(s => s.style.setProperty('--own', s.dataset.bg));
 
+/* On a phone nothing is pinned: every part has its own picture below its text, and the page scrolls like any other.
+   One hidden stage paints them all, and only the one you are looking at moves. */
+const views = scenesEl.map(s => { const c = document.createElement('canvas'); c.className = 'view'; c.setAttribute('aria-hidden', 'true'); s.append(c); return c; });
+
 const flat = e => { if (e) console.error(e); root.className = 'flat'; };
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: true, alpha: false, powerPreference: 'high-performance' }); }
@@ -278,8 +282,8 @@ async function start() {
   const desk = new THREE.Group(); phone.add(desk);
   const spots = [[-1.3, 1.08, .8], [1.3, 1.3, .5], [-1.5, .42, .35], [1.45, .75, 1.2], [.15, .8, 1.5], [-1.35, -.3, 1.3], [1.5, -.1, .4], [.35, -.55, 1.5], [-1.3, -1.15, .5], [1.35, -.95, 1.1], [-.3, -1.75, .9], [1.1, -1.7, .35]];
   const notes = said.map((_, i) => { const [x, y, z] = spots[i]; return { x, y, z, i, at: rnd(0, .16), sx: x * 3.4 + rnd(-1, 1), sy: y * 2 + rnd(-1, 1), rx: rnd(-.25, .25), ry: rnd(-.3, .3), rz: rnd(-.16, .16) }; });
-  // on a phone they rise from below the screen and stay inside its sides
-  const upright = notes.map(u => ({ ...u, x: u.x * .27, y: 1.05 - u.i * .24, z: .3 + u.z * .4, sx: u.x * .5, sy: -5 - u.i * .3, rz: u.rz * .6 }));
+  // on a phone they rise from below and stay inside its sides
+  const upright = notes.map(u => ({ ...u, x: u.x * .36, y: 1.05 - u.i * .24, z: .3 + u.z * .4, sx: u.x * .5, sy: -4 - u.i * .3, rz: u.rz * .6 }));
   const noteM = many(noteG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45 }), 12, desk);
   const wordM = many(cells(noteF, said.map((_, i) => i)), atlas(12, 2, 992, 216, (g, i) => label(g, said[i][0], said[i][1], hues[said[i][2]])), 12, desk, 2);
   const noteS = many(...soft(NW, NH, .085, .16, .13), 13, scene, -1);
@@ -287,7 +291,7 @@ async function start() {
   callF.renderOrder = 2; call.add(mesh(noteG, new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: .3 })), callF); desk.add(call);
   function setNotes(enter, s, leave) {
     desk.visible = noteS.visible = enter > .1 && leave < 1; if (!desk.visible) return;
-    const e = (enter - .1) / .9 * .5 + s * .9, shrink = Math.max(.001, 1 - inOut(leave)); // arrive while the phone turns
+    const e = narrow ? s * 1.3 : (enter - .1) / .9 * .5 + s * .9, shrink = Math.max(.001, 1 - inOut(leave)); // arrive while the phone turns
     M.multiplyMatrices(onWall, phone.matrixWorld);
     const shade = new THREE.Matrix4();
     for (const u of narrow ? upright : notes) {
@@ -306,7 +310,7 @@ async function start() {
 
   /* ---------- where the phone stands: x and y in half screens ---------- */
   // the first scene, once its icons are gone: turned a little more to you, so that the words can be read
-  const calmer = { wide: { x: .47, y: -.08, s: 1.12, rx: -.16, ry: -.4, rz: .06 }, tall: { x: .06, y: -.74, s: .74, rx: -.18, ry: -.3, rz: .07 } };
+  const calmer = { wide: { x: .47, y: -.08, s: 1.12, rx: -.16, ry: -.4, rz: .06 }, tall: { x: 0, y: 0, s: 1.04, rx: -.18, ry: -.3, rz: .07 } };
   const wide = [
     { x: .47, y: -.1, s: 1.2, rx: -.32, ry: -.56, rz: .13 },
     { x: .47, y: -.02, s: 1.1, rx: 0, ry: -.3, rz: 0 },
@@ -315,22 +319,24 @@ async function start() {
     { x: .5, y: -.06, s: 1.36, rx: 0, ry: -.2, rz: 0 },
     { x: .5, y: -.02, s: 1.02, rx: -.42, ry: Math.PI - .42, rz: -.3 },
   ];
-  const tall = [
-    { x: .1, y: -.79, s: .74, rx: -.4, ry: -.42, rz: .16 },
-    { x: 0, y: -.38, s: .84, rx: 0, ry: -.22, rz: 0 },
-    { x: 0, y: -.46, s: .66, rx: .04, ry: .5, rz: -.04 },
-    { x: 0, y: -.4, s: .84, rx: -.1, ry: .24, rz: -.03 },
-    { x: 0, y: -.6, s: .8, rx: 0, ry: -.14, rz: 0 },
-    { x: .16, y: -.47, s: .52, rx: -.42, ry: Math.PI - .4, rz: -.35 },
+  const tall = [ // each in the middle of its own picture
+    { x: 0, y: 0, s: .98, rx: -.4, ry: -.42, rz: .16 },
+    { x: 0, y: 0, s: 1.1, rx: 0, ry: -.22, rz: 0 },
+    { x: 0, y: 0, s: .8, rx: .04, ry: .5, rz: -.04 },
+    { x: 0, y: 0, s: 1.06, rx: -.1, ry: .24, rz: -.03 },
+    { x: 0, y: 0, s: 1.1, rx: 0, ry: -.14, rz: 0 },
+    { x: -.04, y: .04, s: 1, rx: -.42, ry: Math.PI - .4, rz: -.35 },
   ];
   let narrow = false;
 
   /* ---------- size ---------- */
-  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], step = 1, below = [0, 0, 0, 0, 0], moreAt = 0, endAt = 0, faqAt = 0;
-  let ratio = 1.75, cw = 0, ch = 0, cr = 0, dirty = true;
+  let tight = 1, fit = 1, halfW = 1, halfH = 1, VH = 1, marks = [], frames = [], moreAt = 0, endAt = 0, faqAt = 0;
+  let ready = false, ratio = 1.75, cw = 0, ch = 0, cr = 0, dirty = true;
   const canvas = $('#stage'), track = $('#track'), endEl = $('#pricing');
   function size() {
-    const w = canvas.clientWidth, h = canvas.clientHeight; VH = innerHeight; narrow = innerWidth <= 820;
+    const was = narrow; VH = innerHeight; narrow = innerWidth <= 820;
+    const box = narrow ? views[0] : canvas, w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    const redo = narrow && (w !== cw || h !== ch);
     // enough pixels to look sharp, never more than about two and a half million
     const r = Math.min(devicePixelRatio, ratio, Math.sqrt(2.5e6 / (w * h)));
     if (w !== cw || h !== ch || r !== cr) { cw = w; ch = h; cr = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
@@ -338,14 +344,12 @@ async function start() {
     halfH = Math.tan(camera.fov * Math.PI / 360) * DIST; halfW = halfH * camera.aspect;
     fit = narrow ? 1 : clamp(camera.aspect / 1.6, .62, 1); tight = narrow ? 1 : clamp((innerWidth - 1500) / 700, 0, 1);
     const top = e => e.getBoundingClientRect().top + scrollY;
-    // on a phone the texts lie on top of each other, and each gets an equal part of the way
-    step = track.offsetHeight / 5.7 * 1.1;
-    marks = scenesEl.slice(0, 5).map((s, i) => { const t = narrow ? i * step : top(s); return { top: t, end: t + s.offsetHeight }; });
-    if (narrow) below = pins.map(p => { // where each text ends, in half screens
-      const from = p.getBoundingClientRect().top, end = Math.max(...[...p.querySelectorAll('.copy *, .lead *, .side *')].map(e => e.getBoundingClientRect().bottom)) - from;
-      p.style.setProperty('--text', end + 'px'); return (end + 14) * 2 / h;
-    });
-    moreAt = top(more); endAt = top(endEl); faqAt = top(faq); dirty = true; read();
+    marks = scenesEl.slice(0, 5).map(s => { const t = top(s); return { top: t, end: t + s.offsetHeight }; });
+    if (narrow) frames = views.map(v => v.offsetHeight ? top(v) : 1e9); // the second text has no picture of its own
+    moreAt = top(more); endAt = top(endEl); faqAt = top(faq); dirty = true;
+    if (redo) { const k = Math.min(devicePixelRatio, 2); views.forEach((v, i) => { v.width = w * k; v.height = h * k; if (ready) paint(i); }); }
+    if (was && !narrow) { put('active', -1, () => {}); jump(now); }
+    read();
   }
 
   /* ---------- keep it smooth on slow machines: fewer pixels, as long as that helps ---------- */
@@ -362,21 +366,28 @@ async function start() {
   /* ---------- scrolling only chooses the scene ----------
      The page scrolls like any other. The phone then plays the scene on its own clock,
      so a wheel, a finger and a slow machine all see the same movement. */
-  let tx = 0, ty = 0, now = 0, atEnd = false, flipped = false, seen = true, lastY = scrollY;
+  let tx = 0, ty = 0, active = 0, now = 0, atEnd = false, flipped = false, seen = true, lastY = scrollY;
   const pins = scenesEl.slice(0, 5).map(s => $('.pin', s));
-  const end0 = y => y > (moreAt + endAt - VH) / 2; // behind the black section
   function read() {
     const y = scrollY, leap = Math.abs(y - lastY) > VH * 1.5;
     if (y < 80 || y < lastY - 4) put('away', false, v => root.classList.toggle('away', v));
     else if (y > lastY + 4) put('away', true, v => root.classList.toggle('away', v));
     lastY = y;
-    let next = 0; marks.forEach((m, i) => { if (m.top < y + (narrow ? step * .5 : VH * .78)) next = i; });
+    if (narrow) {
+      // the part under the top bar gives it its colour
+      const under = y + 30, part = under >= moreAt && under < endAt ? 'more' : under >= endAt ? 5 : Math.max(0, marks.findLastIndex(m => m.top <= under));
+      put('solid', y > 8, v => root.classList.toggle('solid', v));
+      put('dark', part === 'more' || part === 4, v => root.classList.toggle('dark', v));
+      put('bg', part, v => { document.body.style.backgroundColor = v === 'more' ? '#000' : scenesEl[v].dataset.bg; });
+      // and the picture you see most of is the one that moves
+      let best = -1, most = 0; frames.forEach((t, i) => { const part = (Math.min(t + ch, y + VH) - Math.max(t, y)) / Math.min(ch, VH); if (part > most && part > (i ? .45 : .12)) { most = part; best = i; } });
+      active = best; if (active >= 0) wake(); return;
+    }
+    let next = 0; marks.forEach((m, i) => { if (m.top < y + VH * .78) next = i; });
     // the text leaves as soon as it starts to move away, and is there before the next one lands
-    marks.forEach((m, i) => put('on' + i, narrow ? i === next : (m.top - y) < VH * .7 && (y + VH - m.end) < VH * .24, v => pins[i].classList.toggle('on', v)));
-    // under a finger the phone turns a little all the way, so that the page never feels stuck
-    if (narrow) { const t = end0(y) ? 0 : clamp(y / step - next, -.5, .5); if (t !== tx) { tx = t; wake(); } }
+    marks.forEach((m, i) => put('on' + i, (m.top - y) < VH * .7 && (y + VH - m.end) < VH * .24, v => pins[i].classList.toggle('on', v)));
     // behind the black section the phone changes places: it is never in both at once
-    const end = end0(y);
+    const end = y > (moreAt + endAt - VH) / 2;
     if (end !== atEnd) { atEnd = end; (end ? endEl : track).prepend(canvas); jump(4); flipped = false; if (end) { const e = place(5); for (const k in e) pose[k].x = e[k]; pose.ry.x -= 2.5; } }
     if (end && !flipped && endAt < y + VH * .6) { flipped = true; wake(); }
     seen = end ? endAt < y + VH && faqAt > y : moreAt > y;
@@ -399,9 +410,7 @@ async function start() {
   let held = 0, cleared = false; // the icons stay for a moment, then leave by themselves, for good
   const NEAR = 1.36; // how much closer the phone comes when the feed's time is up
   const place = i => {
-    const p = i === 0 && cleared ? calmer[narrow ? 'tall' : 'wide'] : (narrow ? tall : wide)[i];
-    // on a phone the text comes first: whatever its length, this one stands below it
-    return narrow && i < 5 ? { ...p, y: Math.min(p.y, 1 - (p.s * (i === 2 ? NEAR : 1) * H / 2) / halfH - below[i]) } : p;
+    return i === 0 && cleared ? calmer[narrow ? 'tall' : 'wide'] : (narrow ? tall : wide)[i];
   };
   const pose = Object.fromEntries(Object.entries(wide[0]).map(([k, v]) => [k, at(v)]));
   const turn = at(0), burst = at(0), tiltX = at(0), tiltY = at(0), LAST = [0, 0, 5, 4.6, 14.3]; // seconds; the pause really takes ten
@@ -416,11 +425,10 @@ async function start() {
 
   const leftEl = $('#left'), leftBar = $('#left-bar'), leftNote = $('#left-note'), days = [...$('#day').children];
   let last = 0, going = false, fresh = true, minute = new Date().getMinutes();
-  function wake() { if (!going && seen && ready) { going = fresh = true; requestAnimationFrame(frame); } }
-  let ready = false;
-
+  function wake() { if (!going && ready && (narrow ? active >= 0 : seen)) { going = fresh = true; requestAnimationFrame(frame); } }
   function frame(ms) {
     const gap = fresh ? 1 / 60 : (ms - last) / 1000, dt = Math.min(gap, .1); last = ms;
+    if (narrow) return onPhone(dt, gap);
     if (!seen) { going = false; dirty = true; return; }
     if (!fresh) pace(gap); fresh = false; dirty = false;
 
@@ -440,8 +448,12 @@ async function start() {
       const g = grounds[atEnd ? 5 : now]; ground.lerp(g, 1 - Math.exp(-dt * 11));
       if (Math.abs(ground.r - g.r) + Math.abs(ground.b - g.b) < .002) ground.copy(g); else busy = true;
     }
-    const T = turn.x;
+    draw(turn.x, played, fall, burst.x, pose, ground); tell();
+    if (busy || dirty) requestAnimationFrame(frame); else going = false; // nothing moves: nothing is drawn
+  }
 
+  /* one picture: which scene, how far each has played, and where the phone stands */
+  function draw(T, played, fall, burst, pose, ground) {
     const near = inOut(span(played[2], .6, .92)) * (1 - smooth(span(T, 2, 2.6)));
     rig.position.set(pose.x.x * halfW, pose.y.x * halfH, 0);
     rig.scale.setScalar(pose.s.x * fit * (1 + near * (NEAR - 1)));
@@ -449,29 +461,51 @@ async function start() {
     rig.updateMatrixWorld();
     phoneShadow.matrix.multiplyMatrices(onWall, phone.matrixWorld); phoneShadow.matrixWorldNeedsUpdate = true;
 
-    setTiles(fall, burst.x);
+    setTiles(fall, burst);
     setFeed(span(T, 1.05, 1.95), played[2]);
     setNotes(span(T, 2, 3), played[3], span(T, 3.05, 3.6));
     show.noise.value = 1 - smooth(span(fall, .2, .5)); show.words.value = span(fall, .35, 1);
     show.up.value = smooth(span(played[2], .3, .5)); show.quiet.value = smooth(span(T, 2.4, 2.8)); show.ask.value = smooth(span(T, 3.35, 3.75)); show.wait.value = span(played[4], 0, .7);
 
-    // the small readings beside the phone
+    renderer.setClearColor(ground, 1);
+    renderer.render(scene, camera);
+  }
+  function tell() { // the small readings beside the phone
     const secs = Math.round(600 * (1 - span(played[2], 0, .56)));
     put('left', secs, s => { leftEl.textContent = `${Math.floor(s / 60)}:${two(s % 60)}`; leftBar.style.transform = `scaleX(${s / 600})`; });
     put('note', secs === 0, v => { leftNote.textContent = v ? 'Time’s up. Only the feed closes.' : 'left of 10 minutes of Reels today'; });
     put('day', played[3] > .82 ? 3 : played[3] > .6 ? 2 : played[3] > .3 ? 1 : 0, v => days.forEach((d, i) => d.classList.toggle('on', i < v)));
-
-    renderer.setClearColor(ground, 1);
-    renderer.render(scene, camera);
-    if (busy || dirty) requestAnimationFrame(frame); else going = false; // nothing moves: nothing is drawn
   }
-  // the keyboard can reach a field whose text is not showing: go there
-  track.addEventListener('focusin', e => { const i = pins.findIndex(p => p.contains(e.target)); if (narrow && i >= 0 && i !== now) scrollTo(0, marks[i].top); });
+
+  /* ---------- phones: each picture keeps its own place in its own scene ---------- */
+  const poses = tall.map(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, at(v)])));
+  poses[5].ry.x -= 2.5; // the last one turns its back when you get there
+  function paint(i) {
+    const T = Math.min(i, 4), v = views[i];
+    draw(T, played.map((p, k) => i === 5 || k < T ? 1 : k === T ? p : 0), i ? 1 : fall, i ? 1 : burst.x, poses[i], grounds[i]);
+    v.getContext('2d', { alpha: false }).drawImage(renderer.domElement, 0, 0, v.width, v.height);
+  }
+  function onPhone(dt, gap) {
+    const i = active; if (i < 0) { going = false; return; }
+    if (!fresh) pace(gap); fresh = dirty = false;
+    let busy = false; const run = v => { if (v) busy = true; };
+    if (calm.matches) { cleared = true; fall = burst.x = 1; if (i > 1 && i < 5) played[i] = 1; const p = place(i); for (const k in p) poses[i][k].x = p[k]; }
+    else {
+      if (i === 0) {
+        if (!cleared) { held += dt; cleared = held > 1.6; busy = true; }
+        run(spring(burst, 1, 5, dt)); const f = toward(fall, +cleared, dt / 1.7); run(f !== fall); fall = f;
+      }
+      const p = place(i); for (const k in p) run(spring(poses[i][k], p[k], i === 5 ? 3 : 5, dt));
+      if (i > 1 && i < 5 && played[i] < 1) { played[i] = Math.min(1, played[i] + dt / LAST[i]); busy = true; }
+    }
+    paint(i); tell();
+    if (busy || dirty) requestAnimationFrame(frame); else going = false;
+  }
   addEventListener('scroll', read, { passive: true });
   addEventListener('resize', size); new ResizeObserver(size).observe(document.body);
   if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; wake(); }, { passive: true });
   addEventListener('visibilitychange', () => { const m = new Date().getMinutes(); if (m !== minute) { minute = m; noisy.redraw(); wordy.redraw(); } dirty = true; wake(); });
-  size(); if (now) jump(now);
+  size(); if (now && !narrow) jump(now);
 
   // three.js only follows a material's own reflection strength when the material names its surroundings
   scene.traverse(o => { const m = o.material; if (m && m.envMapIntensity !== undefined && m.envMapIntensity !== 1) m.envMap = scene.environment; });
@@ -483,5 +517,5 @@ async function start() {
   renderer.render(scene, camera);
   culled.forEach(o => { o.frustumCulled = true; });
   root.classList.replace('wait', 'live');
-  ready = true; wake();
+  ready = true; if (narrow) views.forEach((_, i) => paint(i)); wake();
 }
