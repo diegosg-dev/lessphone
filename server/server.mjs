@@ -51,8 +51,7 @@ const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-o
 async function answer(req, res, action) {
   const json = (req.headers.accept || '').includes('application/json');
   const say = (code, text) => {
-    // the copy on GitHub Pages sends its form here too, so any site may read this answer
-    res.writeHead(code, { ...SAFE, 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'content-type': json ? 'application/json' : TYPES.html });
+    res.writeHead(code, { ...SAFE, 'cache-control': 'no-store', 'content-type': json ? 'application/json' : TYPES.html });
     res.end(json ? JSON.stringify({ ok: code < 300, text }) : `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LessPhone</title><link rel="stylesheet" href="/styles.css"><body class="policy"><main><h1>${text}</h1><p><a href="/">Back to LessPhone</a></p></main></body></html>`);
   };
   const form = new URLSearchParams(await read(req)), email = (form.get('email') || '').trim().toLowerCase();
@@ -68,7 +67,7 @@ async function answer(req, res, action) {
 http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (req.method === 'POST' && (url === '/signup' || url === '/leave')) {
-    answer(req, res, url).catch(e => { console.error(url, e.code || e.message); if (!res.headersSent) { res.writeHead(500, { 'access-control-allow-origin': '*' }); res.end(); } });
+    answer(req, res, url).catch(e => { console.error(url, e.code || e.message); if (!res.headersSent) { res.writeHead(500); res.end(); } });
     return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { allow: 'GET, HEAD' }); return res.end(); }
