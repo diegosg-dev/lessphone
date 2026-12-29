@@ -120,6 +120,9 @@
 
     <string name="limits_note">The most time an app gets in a day, all visits together. Tap an app to set it.</string>
     <string name="limits_off">Limits aren’t working. Tap to fix</string>
+    <!-- On a button of one line on home: about 45 characters fit on a small phone. -->
+    <string name="home_shorts_off">Shorts and Reels aren’t limited. Tap to fix</string>
+    <string name="home_sites_off">Websites in tabs aren’t limited. Tap to fix</string>
     <string name="limits_off_hint">Accessibility access is needed</string>
     <string name="a_day">%1$s a day</string>
     <string name="time_a_day">Daily limit</string>

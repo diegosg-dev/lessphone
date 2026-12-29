@@ -22,12 +22,9 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | App shortcuts, "Add to home screen", phone settings in search, torch | built |
 | Folders on home, and the next alarm under the date | built |
 | Backup and restore to a file | built |
-| Android 8 and later, tablets, foldables, English and Spanish | built |
+| Android 8 and later, tablets, foldables | built |
+| English, Spanish, Portuguese, German and French | built, translations need a native reader |
 | Two weeks of daily use on real Samsung, Pixel and Xiaomi phones | open |
-
-## 1.1: what daily use asks for first
-
-- More languages: Portuguese, German, French
 
 ## Later, if people ask
 

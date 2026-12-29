@@ -163,9 +163,12 @@ class RulesTest {
         for (yes in listOf(
             "123456 is your verification code", "Your code: 4821", "G-482913 is your Google verification code", "Tu código es 482 913.",
             "Código de verificación: 99213", "OTP 5521 for your login", "Clave de acceso 771203",
+            "Dein Bestätigungscode lautet 482913", "Anmeldung bei der Bank: 5521", "482913 é a sua senha temporária", "Autenticação: 7712",
+            "Votre mot de passe unique : 482913", "Connexion à votre compte : 99213",
         )) assertTrue(yes, looksLikeCode(yes))
         for (no in listOf(
             "Ana: see you at 1830", "50% off with code SUMMER", "You have 3 new followers", "Order 1234567890123 shipped", "Lunch at 14:30?",
+            "Bis 1830 Uhr", "Rendez-vous à 1830", "Pedido 48291 enviado",
         )) assertFalse(no, looksLikeCode(no))
     }
 

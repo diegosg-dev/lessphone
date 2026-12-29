@@ -164,6 +164,14 @@ class ScreenshotTest {
     private fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
 
     @Test @Config(qualifiers = "es-rES-w360dp-h780dp-xxhdpi") fun spanish() { start(); settings(); shot("spanish-settings") }
+    private fun translated(name: String) {
+        host.sites = false
+        host.update { it.copy(timed = setOf("web:x.com")) }
+        start(); shot("$name-home"); settings(); shot("$name-settings")
+    }
+    @Test @Config(qualifiers = "de-rDE-w320dp-h568dp-xhdpi") fun german() = translated("german")
+    @Test @Config(qualifiers = "fr-rFR-w320dp-h568dp-xhdpi") fun french() = translated("french")
+    @Test @Config(qualifiers = "pt-rBR-w320dp-h568dp-xhdpi") fun portuguese() = translated("portuguese")
     @Test fun settingsPage() {
         browse()
         compose.onNodeWithContentDescription("Settings").performClick()

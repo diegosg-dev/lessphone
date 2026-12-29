@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import app.lessphone.core.AppDay
 import app.lessphone.core.Day
 import app.lessphone.core.review
@@ -224,6 +225,49 @@ class LauncherUiTest {
         back()
         compose.waitForIdle()
         compose.onNodeWithText("3:40").assertIsDisplayed()
+    }
+
+    private val noShorts = "Shorts and Reels aren’t limited. Tap to fix"
+    private val noSites = "Websites in tabs aren’t limited. Tap to fix"
+
+    @Test fun homeSaysWhenLimitsForShortVideosOrWebsitesCannotWork() {
+        host.withYouTube()
+        host.shorts = false; host.sites = false
+        host.update { it.copy(budgets = mapOf("com.google.android.youtube#short" to 10, "web:x.com" to 10)) }
+        start()
+        compose.onNodeWithText(noSites).assertDoesNotExist()
+        compose.onNodeWithText(noShorts).assertIsDisplayed().performClick()
+        compose.onNodeWithText("LessPhone can treat", substring = true).assertIsDisplayed()
+        host.shorts = true
+        resume()
+        compose.onNodeWithText(noShorts).assertDoesNotExist()
+        compose.onNodeWithText(noSites).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Websites in browser tabs").assertIsDisplayed()
+        host.sites = true
+        resume()
+        compose.onNodeWithText(noSites).assertDoesNotExist()
+    }
+
+    @Test fun homeIsQuietAboutAccessNoLimitNeeds() {
+        host.withYouTube()
+        host.shorts = false; host.sites = false
+        host.update { it.copy(timed = setOf("com.google.android.youtube")) }
+        start()
+        compose.onNodeWithText("Tap to fix", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun theMainAccessIsAskedForFirst() {
+        host.access = false; host.sites = false
+        host.update { it.copy(timed = setOf("web:x.com")) }
+        start()
+        compose.onNodeWithText("Limits aren’t working. Tap to fix").assertIsDisplayed()
+        compose.onNodeWithText(noSites).assertDoesNotExist()
+    }
+
+    private fun resume() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
     }
 
     @Test fun dockTracksTodayAndOpensBreakdown() {

@@ -379,7 +379,7 @@ fun LauncherRoot(
 
     val changeLimits: ChangeRules = { change -> changeLimitsWith(change = change) }
 
-    // Only settings need these two, so home does not work them out.
+    // Only settings need this, so home does not work it out.
     val slowable by remember(catalog) { lazy { catalog.packages.map { it.entry.place }.toSet() - host.exempt } }
     BackHandler(enabled = layers.isEmpty()) {
         when (val step = prefs.setupStep) {
@@ -389,10 +389,15 @@ fun LauncherRoot(
             else -> host.update { it.atSetup(SetupStep.entries[step.ordinal - 1]) }
         }
     }
+
+    /** Whether [rules] limit something that cannot be noticed, because the access for it is off. */
+    fun missesShorts(rules: Rules) = !shortsEnabled && catalog.feeds.any { it.entry.pkg in rules.limited }
+    fun missesSites(rules: Rules) = !sitesEnabled && catalog.sites(rules.limited).isNotEmpty()
+
     @Composable
     fun off() = listOfNotNull(
-        if (!shortsEnabled && catalog.feeds.any { it.entry.pkg in prefs.chosen.limited }) Notice(stringResource(R.string.shorts_off), ::needShorts) else null,
-        if (!sitesEnabled && catalog.sites(prefs.chosen.limited).isNotEmpty()) Notice(stringResource(R.string.sites_off), ::needSites) else null,
+        if (missesShorts(prefs.chosen)) Notice(stringResource(R.string.shorts_off), ::needShorts) else null,
+        if (missesSites(prefs.chosen)) Notice(stringResource(R.string.sites_off), ::needSites) else null,
     )
 
     /** Which apps they were is kept for the next time. */
@@ -486,6 +491,9 @@ fun LauncherRoot(
     val notice = when {
         !isDefaultHome -> Notice(stringResource(R.string.make_default), host::requestDefaultHome)
         limitsOff -> Notice(stringResource(R.string.limits_off), ::needAccess)
+        // One at a time: once the first is fixed, the next one shows.
+        missesShorts(prefs.rules) -> Notice(stringResource(R.string.home_shorts_off), ::needShorts)
+        missesSites(prefs.rules) -> Notice(stringResource(R.string.home_sites_off), ::needSites)
         else -> null
     }
 

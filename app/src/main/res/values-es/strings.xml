@@ -124,6 +124,8 @@
 
     <string name="limits_note">El tiempo máximo de una app al día, sumando todas las visitas. Toca una app para ponerlo.</string>
     <string name="limits_off">Los límites no funcionan. Toca para arreglarlo</string>
+    <string name="home_shorts_off">Shorts y Reels sin límite: toca aquí</string>
+    <string name="home_sites_off">Webs en pestañas sin límite: toca aquí</string>
     <string name="limits_off_hint">Hace falta el acceso de accesibilidad</string>
     <string name="a_day">%1$s al día</string>
     <string name="time_a_day">Límite diario</string>

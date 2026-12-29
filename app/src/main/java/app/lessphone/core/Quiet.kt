@@ -76,7 +76,8 @@ private const val DAY_MINUTES = 24 * 60
 
 private val digits = Regex("(?<![\\d.,:/+])(?<!\\d-)(?:\\d{4,8}|\\d{3}[ -]\\d{3})(?![\\d.,:/-]?\\d)")
 private val codeWords = Regex(
-    "\\b(codes?|codigos?|otp|tan|pin|passcode|password|contrasena|clave|verif\\w*|2fa|login|log in|sign.?in|acceso|einmal\\w*|sicherheitscode)\\b",
+    "\\b(\\w*codes?|codigos?|otp|tan|pin|password|contrasena|clave|verif\\w*|2fa|login|log in|sign.?in|acceso|" +
+        "einmal\\w*|passwort|kennwort|anmeld\\w*|senha|palavra.passe|autentic\\w*|mot de passe|connexion|authentif\\w*)\\b",
 )
 
 /** Errs towards letting things through: a missed code costs more than a stray interruption. */

@@ -24,7 +24,7 @@ gauge, a vertical list of favourite apps, and a say in when apps and notificatio
 - **Private by construction.** No internet permission, no accounts. Only two optional switches can look inside an app: one for short videos, in YouTube and Instagram alone, and one for websites, at the address bar of browsers alone. The build fails if a library adds a permission.
 - **Fast and small.** The app list is cached, so the first frame is complete. No polling anywhere. Kotlin and Compose foundation only.
 
-Runs on Android 8 and later, on phones, tablets and foldables, in English and Spanish.
+Runs on Android 8 and later, on phones, tablets and foldables, in English, Spanish, Portuguese, German and French.
 
 <p>
 <img src="app/src/test/screenshots/home.png" width="200" alt="Home screen: a stacked digital clock and a single column of app names">
@@ -65,7 +65,7 @@ See [ROADMAP.md](ROADMAP.md) for what comes next.
 - Check `lessphone.applicationId` in `gradle.properties`. The id is permanent after the first upload.
 - Back up the signing key named in `keystore.properties`. Neither is in git.
 - Google Play asks for an accessibility declaration and a short video of the disclosure screen (`AccessPage`).
-  Texts for the store, the declaration and the privacy policy are in [`docs/`](docs).
+  Texts for the store and the declaration are in [`docs/`](docs). The privacy policy is [on the website](website/privacy/index.html).
 
 ## License
 
