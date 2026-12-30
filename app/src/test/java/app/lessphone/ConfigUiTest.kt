@@ -406,6 +406,28 @@ class ConfigUiTest {
         assertTrue(host.prefs.value.blockedUntil.isEmpty())
     }
 
+    @Test fun aFolderOpensBelowItsNameAndClosesAgain() {
+        val folder = app.lessphone.core.Folder("fun", "Fun", FakeHost.ids("Reddit", "Instagram"))
+        host.update { it.withFolder(folder).reordered(listOf(folder.id) + FakeHost.eight.favourites) }
+        start()
+        // The closed list holds every app too; what is on home can be told apart by its place.
+        fun top(name: String) = compose.onAllNodesWithText(name)[0].fetchSemanticsNode().boundsInRoot.top
+        val inside = { compose.onAllNodes(hasText("Reddit") and hasClickAction()).fetchSemanticsNodes().size }
+        val calendar = top("Calendar")
+        val closed = inside()
+        tap("Fun")
+        assertEquals("its apps are there", closed + 1, inside())
+        assertTrue("what follows makes room", top("Calendar") > calendar)
+        tap("Fun")
+        assertEquals("tapping it again closes it", closed, inside())
+        assertEquals(calendar, top("Calendar"), 1f)
+        tap("Fun")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals("so does going back", closed, inside())
+        assertTrue(host.log.isEmpty())
+    }
+
     @Test fun aFolderIsMadeFilledOpenedAndRemoved() {
         start()
         settings()

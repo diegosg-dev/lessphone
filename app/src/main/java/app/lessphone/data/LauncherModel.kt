@@ -298,6 +298,9 @@ class LauncherModel(
     /** Minutes left today before a limit by the day is reached, rounded up. */
     fun leftToday(pkg: String): Int? = limits().left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }
 
+    /** How much of today's time is left before a limit by the day, from 1 down to 0. */
+    fun shareLeft(pkg: String): Float? = limits().shareLeft(pkg)
+
     /** Today's counts for [pkg], with the time in its short videos included. */
     fun useToday(pkg: String): AppDay = usage.of(pkg).copy(ms = usage.today.msOf(pkg))
 

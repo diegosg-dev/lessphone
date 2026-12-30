@@ -21,7 +21,7 @@ gauge, a vertical list of favourite apps, and a say in when apps and notificatio
 - **Websites.** A website can have a pause, a limit and a block like an app. One that a browser installed as an app works without any further access: LessPhone knows its site from the app itself. For normal tabs, an optional switch lets LessPhone see the address bar of Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera and DuckDuckGo.
 - **Short videos.** YouTube Shorts and Instagram Reels count as apps of their own, with their own limits, while the rest of YouTube and Instagram stays open.
 - **Grouped notifications.** They can wait and arrive together, a few times a day. Calls, alarms, navigation and sign-in codes always get through.
-- **Folders.** A few apps behind one word on home, from the first start on. They open as a small card.
+- **Folders.** A few apps behind one word on home, from the first start on. They open right below their name.
 - **Leaving is the easy part.** The bright button always closes; more time is small and dim.
 - **Private by construction.** No internet permission, no accounts. Only two optional switches can look inside an app: one for short videos, in YouTube and Instagram alone, and one for websites, at the address bar of browsers alone. The build fails if a library adds a permission.
 - **Fast and small.** The app list is cached, so the first frame is complete. No polling anywhere. Kotlin and Compose foundation only.

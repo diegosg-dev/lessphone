@@ -262,7 +262,6 @@
     <string name="new_folder">Nouveau dossier</string>
     <string name="choose_apps">Choisir des applis</string>
     <string name="remove_folder">Supprimer le dossier</string>
-    <string name="empty_folder">Rien ici pour l’instant.</string>
     <string name="done">Terminé</string>
     <string name="welcome_title">Commencez par les applis que vous utilisez vraiment.</string>
     <string name="welcome_body">Dix au maximum. Pour le reste, balayez vers le haut.</string>

@@ -254,7 +254,6 @@
     <string name="new_folder">New folder</string>
     <string name="choose_apps">Choose apps</string>
     <string name="remove_folder">Remove folder</string>
-    <string name="empty_folder">Nothing in here yet.</string>
     <string name="done">Done</string>
     <string name="welcome_title">Start with the apps you really use.</string>
     <string name="welcome_body">Up to ten. The rest is a swipe up away.</string>

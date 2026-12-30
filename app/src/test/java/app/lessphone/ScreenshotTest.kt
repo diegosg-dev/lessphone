@@ -65,6 +65,20 @@ class ScreenshotTest {
         host.usageDay.value = Day(java.time.LocalDate.now().toString(), mapOf("p.spotify" to AppDay(ms = 84 * 60_000L)))
         start(); shot("home")
     }
+    /** Daily limits: half left, most left and used up. */
+    @Test fun homeTimeLeft() {
+        limited("Spotify" to 15, "WhatsApp" to 8, "Slack" to 30)
+        start(); shot("home-time-left")
+    }
+    @Test fun folderTimeLeft() {
+        withFolder(); limited("Booking" to 12, "Uber" to 30)
+        start(); tap("Travel"); shot("folder-time-left")
+    }
+    private fun limited(vararg used: Pair<String, Int>) {
+        val places = used.associate { (name, minutes) -> host.entries.first { it.label == name }.place to minutes }
+        host.changeRules { rules -> places.keys.fold(rules) { r, place -> r.withBudget(place, 30) } }
+        host.usageDay.value = Day(host.today().toString(), places.mapValues { AppDay(ms = it.value * 60_000L) })
+    }
     private fun withFolder() = host.update { p ->
         val folder = Folder("travel", "Travel")
         val apps = FakeHost.ids("Uber", "Google Maps", "Booking", "Waze")
@@ -72,6 +86,16 @@ class ScreenshotTest {
     }
     @Test fun homeWithFolderAndAlarm() { withFolder(); start(christmas.copy(alarm = "7:00")); shot("home-folder") }
     @Test fun folder() { withFolder(); start(); tap("Travel"); shot("folder") }
+    /** Twelve apps in one of ten places is more than a screen holds. */
+    @Test fun fullFolder() {
+        withFolder()
+        host.update { p ->
+            val more = host.catalog.value.apps.map { it.id }.filter { it !in p.favourites && it !in p.folders.single().apps }
+            val home = (p.favourites + more).take(10)
+            more.drop(2).take(8).fold(p.copy(favourites = home)) { q, app -> q.toggledInFolder(p.folders.single().id, app) }
+        }
+        start(); tap("Travel"); shot("folder-full")
+    }
     @Test fun homeAppsWithFolder() { withFolder(); start(); settings(); tap("Apps on home"); shot("home-apps") }
     @Test fun firstStart() {
         host.withYouTube()

@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity(), LauncherHost {
     override fun promptBefore(pkg: String): Prompt? = model.promptBefore(pkg)
     override fun useToday(pkg: String) = model.useToday(pkg)
     override fun leftToday(pkg: String) = model.leftToday(pkg)
+    override fun shareLeft(pkg: String) = model.shareLeft(pkg)
     override fun today() = model.day()
     override fun spent(pkg: String) = model.spent(pkg)
     override fun sessionLeft(pkg: String) = model.sessions.remaining(pkg, SystemClock.elapsedRealtime())

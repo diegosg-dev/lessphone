@@ -251,7 +251,6 @@
     <string name="new_folder">Neuer Ordner</string>
     <string name="choose_apps">Apps wählen</string>
     <string name="remove_folder">Ordner entfernen</string>
-    <string name="empty_folder">Noch nichts hier.</string>
     <string name="done">Fertig</string>
     <string name="welcome_title">Beginne mit den Apps, die du wirklich nutzt.</string>
     <string name="welcome_body">Bis zu zehn. Den Rest findest du, wenn du nach oben wischst.</string>

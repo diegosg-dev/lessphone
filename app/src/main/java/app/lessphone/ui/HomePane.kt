@@ -36,15 +36,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +63,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -66,9 +73,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +96,7 @@ import app.lessphone.core.Prefs
 import app.lessphone.core.Trigger
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /** What the home screen can ask for. */
 class HomeActions(
@@ -97,7 +108,21 @@ class HomeActions(
     val settings: () -> Unit = {},
     val chooseApps: () -> Unit = {},
     val openList: () -> Unit = {},
+    val fillFolder: (AppItem) -> Unit = {},
+    val closeFolder: () -> Unit = {},
 )
+
+/** What is left of an app's time for today: a [share] from 1 down to 0 that lights its name, and the [minutes] to say aloud. */
+@Immutable
+data class TimeLeft(val share: Float, val minutes: Int)
+
+/** A half lit name says nothing to those who cannot see it. */
+@Composable
+fun Modifier.spoken(left: TimeLeft?): Modifier {
+    if (left == null) return this
+    val words = pluralStringResource(R.plurals.minutes_left, left.minutes, left.minutes)
+    return semantics { stateDescription = words }
+}
 
 /** One line at the bottom of home for something that needs the user, such as limits that are off. */
 class Notice(val text: String, val onClick: () -> Unit)
@@ -118,6 +143,12 @@ fun HomePane(
     /** Shown small beside an app, such as the minutes left of its session. */
     status: (AppItem) -> String? = { null },
     waiting: Set<String> = emptySet(),
+    /** Null for an app without a daily limit. */
+    timeLeft: (AppItem) -> TimeLeft? = { null },
+    /** The folder that shows what is in it. */
+    unfolded: String? = null,
+    /** Changes whenever home is come back to, which is always with every folder closed. */
+    visits: Int = 0,
 ) {
     val act by rememberUpdatedState(actions)
     val now by rememberUpdatedState(prefs)
@@ -133,6 +164,7 @@ fun HomePane(
             }
             .pointerInput(Unit) {
                 detectTapGestures(
+                    onTap = { act.closeFolder() },
                     onDoubleTap = { act.trigger(Trigger.DoubleTap) },
                     onLongPress = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -160,7 +192,7 @@ fun HomePane(
                     Box(Modifier.fillMaxSize(), Alignment.Center) { EmptyHome(Modifier) { act.chooseApps() } }
                 } else {
                     Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        Favourites(favourites, min(Grid.row, height / favourites.size), act, status, waiting)
+                        Favourites(favourites, height, act, status, waiting, timeLeft, unfolded, visits)
                     }
                 }
             }
@@ -434,14 +466,45 @@ private suspend fun PointerInputScope.homeSwipes(
 
 // ---- Favourites ----
 
-/** Tap to open, hold for options, hold and move to reorder. */
+/**
+ * Where every row stands. A folder that opens pushes the rows below it down, and all of them move a little closer
+ * together if there is no room otherwise. Read while placing rows, so that opening one does not build home again.
+ */
+private class Rows(val height: Float, row: Float, private val count: Int, private val least: (Float) -> Float) {
+    val closed = minOf(row, height / count)
+    private val open = mutableStateMapOf<String, Float>()
+    var folders by mutableStateOf(emptyMap<String, Int>())
+
+    fun unfold(id: String) = open[id] ?: 0f
+    fun unfold(id: String, share: Float) { if (share > 0f) open[id] = share else open.remove(id) }
+    private val extra get() = folders.entries.sumOf { (id, inside) -> (unfold(id) * inside).toDouble() }.toFloat()
+    val pitch get() = minOf(closed, maxOf(height / (count + extra), least(closed)))
+    val total get() = pitch * (count + extra)
+    val overflows get() = total > height + 1f
+
+    /** The top of what stands at [rank], which is between two whole numbers while it moves there. */
+    fun top(rank: Float, ranks: Map<String, Int>): Float =
+        pitch * (rank + folders.entries.sumOf { (id, inside) ->
+            (unfold(id) * inside * (rank - (ranks[id] ?: 0)).coerceIn(0f, 1f)).toDouble()
+        }.toFloat())
+}
+
+/** As tall as a row is right now. */
+private fun Modifier.tall(height: () -> Float) = layout { measurable, constraints ->
+    val h = height().roundToInt()
+    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+    layout(placeable.width, h) { placeable.place(0, 0) }
+}
+
+/** Tap to open, hold for options, hold and move to reorder. A folder opens right below its name. */
 @Composable
 private fun BoxScope.Favourites(
-    items: List<AppItem>, pitch: Dp, act: HomeActions, status: (AppItem) -> String?, waiting: Set<String>,
+    items: List<AppItem>, height: Dp, act: HomeActions, status: (AppItem) -> String?, waiting: Set<String>,
+    timeLeft: (AppItem) -> TimeLeft?, unfolded: String?, visits: Int,
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val pitchPx = with(density) { pitch.toPx() }
+    val pitch = min(Grid.row, height / items.size)
     var order by remember(items) { mutableStateOf(items.map { it.id }) }
     var held by remember { mutableStateOf<String?>(null) }
     var heldY by remember { mutableFloatStateOf(0f) }
@@ -450,6 +513,17 @@ private fun BoxScope.Favourites(
         val limit = (pitch * 0.7f).toSp()
         if (limit.value < Type.app.value) limit else Type.app
     }
+    val rows = remember(items.size, height, density, visits) {
+        with(density) {
+            val least = maxOf(TIGHT.toPx(), textSize.toPx() * 1.45f)
+            Rows(height.toPx(), Grid.row.toPx(), items.size) { minOf(it, least) }
+        }
+    }
+    // An empty folder still has a row, which offers to fill it.
+    val folders = items.mapNotNull { item -> item.inside?.let { item.id to it.size.coerceAtLeast(1) } }.toMap()
+    if (rows.folders != folders) rows.folders = folders
+    val ranks = order.withIndex().associate { (index, id) -> id to index }
+    val open by rememberUpdatedState(items.any { it.id == unfolded && it.inside != null })
 
     fun move(id: String, by: Int) {
         val from = order.indexOf(id)
@@ -461,26 +535,47 @@ private fun BoxScope.Favourites(
     val downLabel = stringResource(R.string.move_down)
     val optionsLabel = stringResource(R.string.options)
 
-    Box(Modifier.fillMaxWidth().height(pitch * items.size)) {
+    // Only a full folder on a full home is too much for one screen.
+    val overflows by remember(rows) { derivedStateOf { rows.overflows } }
+    val scroll = rememberScrollState()
+    LaunchedEffect(unfolded, rows) {
+        if (unfolded == null) return@LaunchedEffect
+        snapshotFlow { rows.unfold(unfolded) }.first { it == 1f }
+        if (rows.overflows) scroll.animateScrollTo(rows.top((ranks[unfolded] ?: 0).toFloat(), ranks).roundToInt())
+    }
+
+    Box((if (overflows) Modifier.verticalScroll(scroll) else Modifier).fillMaxWidth().tall { rows.total }) {
         // Composition order stays fixed while dragging, so the row under the finger is never recreated.
         items.forEach { item ->
             key(item.id) {
-                val slot = order.indexOf(item.id).coerceAtLeast(0) * pitchPx
-                val y = remember { Animatable(slot) }
+                val rank = (ranks[item.id] ?: 0).toFloat()
+                val place = remember { Animatable(rank) }
                 val isHeld = held == item.id
-                LaunchedEffect(slot, isHeld) {
-                    if (!isHeld) y.animateTo(slot, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+                LaunchedEffect(rank, isHeld) {
+                    if (!isHeld) place.animateTo(rank, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
                 }
                 val lift by animateFloatAsState(if (isHeld) 1f else 0f, spring(stiffness = Spring.StiffnessMedium), label = "lift")
                 val fade by animateFloatAsState(if (held == null || isHeld) 1f else 0.35f, tween(160), label = "fade")
                 val source = remember { MutableInteractionSource() }
                 val current by rememberUpdatedState(item)
-                val currentPitch by rememberUpdatedState(pitchPx)
+                val isOpen = item.inside != null && item.id == unfolded
+
+                if (item.inside != null) {
+                    val unfold = remember(rows) { Animatable(rows.unfold(item.id)) }
+                    LaunchedEffect(isOpen, unfold) {
+                        unfold.animateTo(if (isOpen) 1f else 0f, tween(if (isOpen) 260 else 200)) { rows.unfold(item.id, value) }
+                    }
+                    val shown by remember(rows, item.id) { derivedStateOf { rows.unfold(item.id) > 0f } }
+                    if (shown) Inside(
+                        item, act, if (textSize.value < INSIDE.value) textSize else INSIDE, status, waiting, timeLeft,
+                        { rows.pitch }, { rows.unfold(item.id) },
+                    ) { index -> rows.top(place.value, ranks) + (index + 1) * rows.pitch * rows.unfold(item.id) }
+                }
 
                 Box(
                     Modifier
                         .align(Alignment.TopStart)
-                        .offset { IntOffset(0, (if (isHeld) heldY else y.value).roundToInt()) }
+                        .offset { IntOffset(0, (if (isHeld) heldY else rows.top(place.value, ranks)).roundToInt()) }
                         .graphicsLayer {
                             alpha = fade
                             scaleX = 1f + 0.06f * lift
@@ -489,34 +584,40 @@ private fun BoxScope.Favourites(
                                 0f, 0.5f,
                             )
                         }
-                        .height(pitch)
+                        .tall { rows.pitch }
                         .widthIn(min = 132.dp)
                         .pressFade(source)
                         .clickable(source, indication = null, role = Role.Button) { act.launch(item) }
-                        .pointerInput(item.id) {
+                        .pointerInput(item.id, rows) {
                             var travelled = 0f
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     travelled = 0f
-                                    heldY = order.indexOf(current.id) * currentPitch
-                                    held = current.id
+                                    // Rows only change places while no folder is open between them.
+                                    if (!open) {
+                                        heldY = order.indexOf(current.id) * rows.pitch
+                                        held = current.id
+                                    }
                                 },
                                 onDrag = { change, amount ->
                                     change.consume()
                                     travelled += abs(amount.y)
-                                    heldY = (heldY + amount.y).coerceIn(0f, order.lastIndex * currentPitch)
-                                    val from = order.indexOf(current.id)
-                                    val to = (heldY / currentPitch).roundToInt().coerceIn(order.indices)
-                                    if (from >= 0 && from != to) {
-                                        order = order.toMutableList().apply { add(to, removeAt(from)) }
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    if (held == current.id) {
+                                        heldY = (heldY + amount.y).coerceIn(0f, order.lastIndex * rows.pitch)
+                                        val from = order.indexOf(current.id)
+                                        val to = (heldY / rows.pitch).roundToInt().coerceIn(order.indices)
+                                        if (from >= 0 && from != to) {
+                                            order = order.toMutableList().apply { add(to, removeAt(from)) }
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                        }
                                     }
                                 },
                                 onDragEnd = {
+                                    val moved = held != null
                                     held = null
                                     if (travelled < viewConfiguration.touchSlop) act.options(current)
-                                    else act.reorder(order)
+                                    else if (moved) act.reorder(order)
                                 },
                                 onDragCancel = {
                                     held = null
@@ -530,26 +631,76 @@ private fun BoxScope.Favourites(
                                 CustomAccessibilityAction(upLabel) { move(item.id, -1); true },
                                 CustomAccessibilityAction(downLabel) { move(item.id, 1); true },
                             )
+                            // This is how TalkBack knows to say that it is open or closed.
+                            if (isOpen) collapse { act.launch(item); true } else if (item.inside != null) expand { act.launch(item); true }
                         }
                         .padding(horizontal = Grid.edge),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Label(item.name, Modifier.weight(1f, fill = false), size = textSize)
-                        ProfileTag(item.entry, Modifier.padding(start = 10.dp))
-                        item.inside?.let { inside ->
-                            val count = pluralStringResource(R.plurals.apps, inside.size, inside.size)
-                            Chevron(Modifier.padding(start = 12.dp).semantics { contentDescription = count })
-                        }
-                        if (item.entry.pkg in waiting || item.inside?.any { it.entry.pkg in waiting } == true) {
-                            val ink = Ink.dim
-                            val label = stringResource(R.string.something_new)
-                            Canvas(Modifier.padding(start = 10.dp).size(6.dp).semantics { contentDescription = label }) { drawCircle(ink) }
-                        }
-                        status(item)?.let { Label(it, Modifier.padding(start = 10.dp), size = 13.sp, color = Ink.dim, tabular = true) }
-                    }
+                    Word(item, textSize, status, waiting, timeLeft) { rows.unfold(item.id) }
                 }
             }
         }
     }
 }
+
+/** The apps in a folder, coming out from under its name. */
+@Composable
+private fun BoxScope.Inside(
+    folder: AppItem, act: HomeActions, textSize: TextUnit, status: (AppItem) -> String?, waiting: Set<String>,
+    timeLeft: (AppItem) -> TimeLeft?, pitch: () -> Float, unfold: () -> Float, top: (Int) -> Float,
+) {
+    @Composable
+    fun Line(index: Int, onLong: (() -> Unit)?, onClick: () -> Unit, content: @Composable () -> Unit) {
+        val source = remember { MutableInteractionSource() }
+        Box(
+            Modifier.align(Alignment.TopStart)
+                .offset { IntOffset(0, top(index).roundToInt()) }
+                // They appear once there is room for them, not on top of each other.
+                .graphicsLayer { alpha = ((unfold() - 0.35f) / 0.65f).coerceIn(0f, 1f) }
+                .tall(pitch).widthIn(min = 132.dp).pressFade(source)
+                .combinedClickable(
+                    source, null, role = Role.Button, onLongClickLabel = onLong?.let { stringResource(R.string.options) },
+                    onLongClick = onLong, onClick = onClick,
+                )
+                .padding(start = Grid.edge + 20.dp, end = Grid.edge),
+            Alignment.CenterStart,
+        ) { content() }
+    }
+    val apps = folder.inside.orEmpty()
+    apps.forEachIndexed { index, app ->
+        key(app.id) { Line(index, { act.options(app) }, { act.launch(app) }) { Word(app, textSize, status, waiting, timeLeft) } }
+    }
+    if (apps.isEmpty()) Line(0, null, { act.fillFolder(folder) }) {
+        Label(stringResource(R.string.choose_apps), size = textSize, color = Ink.dim)
+    }
+}
+
+/** A name on home and the little that can stand beside it. */
+@Composable
+private fun Word(
+    item: AppItem, textSize: TextUnit, status: (AppItem) -> String?, waiting: Set<String>, timeLeft: (AppItem) -> TimeLeft?,
+    unfold: () -> Float = { 0f },
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val left = timeLeft(item)
+        Label(item.name, Modifier.weight(1f, fill = false).spoken(left), size = textSize, lit = left?.share)
+        ProfileTag(item.entry, Modifier.padding(start = 10.dp))
+        item.inside?.let { inside ->
+            val count = pluralStringResource(R.plurals.apps, inside.size, inside.size)
+            Chevron(Modifier.padding(start = 12.dp).graphicsLayer { rotationZ = 90f * unfold() }.semantics { contentDescription = count })
+        }
+        if (item.entry.pkg in waiting || item.inside?.any { it.entry.pkg in waiting } == true) {
+            val ink = Ink.dim
+            val label = stringResource(R.string.something_new)
+            Canvas(Modifier.padding(start = 10.dp).size(6.dp).semantics { contentDescription = label }) { drawCircle(ink) }
+        }
+        status(item)?.let { Label(it, Modifier.padding(start = 10.dp), size = 13.sp, color = Ink.dim, tabular = true) }
+    }
+}
+
+/** What is in a folder is a little smaller than the names around it. */
+private val INSIDE = 19.sp
+
+/** As close as rows get before home scrolls instead. */
+private val TIGHT = 40.dp

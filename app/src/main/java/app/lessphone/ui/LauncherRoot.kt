@@ -106,6 +106,8 @@ interface LauncherHost {
     fun useToday(pkg: String): AppDay
     /** Minutes left today before a limit by the day is reached. */
     fun leftToday(pkg: String): Int?
+    /** How much of today's time is left before such a limit, from 1 down to 0. */
+    fun shareLeft(pkg: String): Float?
     /** The day that counts, which can begin later than the calendar's. */
     fun today(): LocalDate
     fun spent(pkg: String): Spent?
@@ -195,7 +197,6 @@ private sealed interface Layer {
     class Ask(val app: AppItem, val prompt: Prompt, val use: AppDay) : Panel
     data class Menu(val app: AppItem, val shortcuts: List<AppEntry>) : Panel
     data class Rename(val app: AppItem) : Panel
-    data class OpenFolder(val id: String) : Panel
     data class FolderOptions(val id: String) : Panel
     /** Without an [id] this is a new folder. */
     data class FolderName(val id: String?) : Panel
@@ -264,14 +265,18 @@ fun LauncherRoot(
             afterQuiet = null
         }
     }
+    // The folder that is open on home, one at a time.
+    var unfolded by remember { mutableStateOf<String?>(null) }
     // Reset while out of sight, so coming back is always instantly home.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         panes.snapHome()
+        unfolded = null
         layers.removeAll { it is Layer.Panel }
     }
     LaunchedEffect(homePresses) {
         if (homePresses > 0) {
             layers.clear()
+            unfolded = null
             // Pressing home is as good as going back. What is still missing for it is said on home.
             if (slowOnceChosen) host.prefs.value.picked?.let { apps -> host.changeRules { it.copy(timed = apps) } }
             slowOnceChosen = false
@@ -285,7 +290,7 @@ fun LauncherRoot(
     }
 
     fun open(app: AppItem) {
-        if (app.inside != null) { layers.add(Layer.OpenFolder(app.id)); return }
+        if (app.inside != null) { unfolded = app.id.takeIf { it != unfolded }; return }
         val prompt = host.promptBefore(app.entry.place)
         if (prompt == null) host.launch(app.entry) else layers.add(Layer.Ask(app, prompt, host.useToday(app.entry.place)))
     }
@@ -387,7 +392,7 @@ fun LauncherRoot(
     val slowable by remember(catalog) { lazy { catalog.packages.map { it.entry.place }.toSet() - host.exempt } }
     BackHandler(enabled = layers.isEmpty()) {
         when (val step = prefs.setupStep) {
-            null, SetupStep.Welcome -> panes.animateTo(false)
+            null, SetupStep.Welcome -> if (panes.open) panes.animateTo(false) else unfolded = null
             // How strict to be was only asked if there were apps for it.
             SetupStep.Access -> host.update { it.atSetup(if (it.slowed(slowable).isEmpty()) SetupStep.Distracting else SetupStep.Level) }
             else -> host.update { it.atSetup(SetupStep.entries[step.ordinal - 1]) }
@@ -473,6 +478,8 @@ fun LauncherRoot(
         settings = { layers.add(Layer.Settings) },
         chooseApps = { layers.add(Layer.Sub(SettingsTarget.HomeApps)) },
         openList = { panes.openWith(keyboard = prefs.listKeyboard) },
+        fillFolder = { layers.add(Layer.FolderApps(it.id)) },
+        closeFolder = { unfolded = null },
     )
     fun setup(step: SetupStep?) = host.update { it.atSetup(step) }
     val setupActions = SetupActions(
@@ -510,12 +517,17 @@ fun LauncherRoot(
         Box(Modifier.fillMaxSize().background(Ink.back)) {
             // Minutes left only need to be right to the minute, so the clock's own tick is enough.
             val left = remember(info.time, visits, catalog.favourites) {
-                catalog.favourites.mapNotNull { app -> host.sessionLeft(app.entry.place)?.let { app.entry.place to it } }.toMap()
+                catalog.favourites.flatMap { it.inside ?: listOf(it) }.mapNotNull { app -> host.sessionLeft(app.entry.place)?.let { app.entry.place to it } }.toMap()
             }
             val leftText = left.mapValues { stringResource(R.string.left_short, ((it.value + 59_999) / 60_000).toInt()) }
             val today = if (accessEnabled) remember(usageDay, visits, info.time, info.date) {
                 if (usageDay.date == host.today().toString()) usageDay else Day()
             } else null
+            // A name on home is lit as far as there is time left for it today.
+            val shares = remember(today, prefs.rules, catalog.favourites) {
+                if (today == null) emptyMap() else catalog.favourites.flatMap { it.inside ?: listOf(it) }
+                    .mapNotNull { app -> host.timeLeft(app)?.let { app.entry.place to it } }.toMap()
+            }
             HomePane(
                 info, prefs, catalog.favourites, catalog::nameOf, notice,
                 panes, homeActions,
@@ -530,6 +542,9 @@ fun LauncherRoot(
                     ?.let { Notice(weekLine(it)) { go(SettingsTarget.Week) } },
                 status = { leftText[it.entry.place] },
                 waiting = if (prefs.dots) waiting else emptySet(),
+                timeLeft = { shares[it.entry.place] },
+                unfolded = unfolded,
+                visits = visits,
             )
             DrawerPane(
                 catalog,
@@ -755,9 +770,6 @@ fun LauncherRoot(
                         host.update { it.renamed(panel.app.id, name, panel.app.entry.label) }
                         layers.remove(panel)
                     }
-                    is Layer.OpenFolder -> catalog.find(panel.id)?.let { folder ->
-                        FolderCard(folder, ::open, ::options, onChoose = { layers.remove(panel); layers.add(Layer.FolderApps(panel.id)) })
-                    }
                     is Layer.FolderOptions -> catalog.find(panel.id)?.let { folder ->
                         val places = blockable(folder.inside.orEmpty())
                         FolderMenu(
@@ -953,3 +965,6 @@ private fun Modifier.sheetEdge(panes: PaneState, line: Color): Modifier = drawWi
         style = Stroke(1.5.dp.toPx()), alpha = (away * 12f).coerceAtMost(1f),
     )
 }
+
+private fun LauncherHost.timeLeft(app: AppItem): TimeLeft? =
+    shareLeft(app.entry.place)?.let { TimeLeft(it, (leftToday(app.entry.place) ?: 0).coerceAtLeast(0)) }

@@ -87,6 +87,7 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     override fun promptBefore(pkg: String): Prompt? =
         SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt).opening(pkg, 0, Limits(prefs.value.rules, exempt, at) { use.ms })
     override fun useToday(pkg: String) = use
+    override fun shareLeft(pkg: String) = Limits(prefs.value.rules, exempt, at) { usageDay.value.msOf(it) }.shareLeft(pkg)
     override fun leftToday(pkg: String) = Limits(prefs.value.rules, exempt, at) { use.ms }.left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }
     override fun today(): java.time.LocalDate = java.time.LocalDate.now()
     override fun spent(pkg: String) = time

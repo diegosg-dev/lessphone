@@ -75,6 +75,16 @@ class Limits(
     fun left(pkg: String): Long? =
         if (pkg in exempt) null else listOfNotNull(ownLeft(pkg), sharedLeft(pkg)).minOrNull()
 
+    /** How much of today's time is left, from 1 down to 0. Null without a daily limit. The stricter limit counts, as in [left]. */
+    fun shareLeft(pkg: String): Float? {
+        if (pkg in exempt) return null
+        fun share(left: Long?, minutes: Int?) = if (left == null || minutes == null) null
+        else if (minutes == 0) 0f else (left / (minutes * 60_000f)).coerceIn(0f, 1f)
+        val own = ownLeft(pkg)
+        val shared = sharedLeft(pkg)
+        return if (own != null && (shared == null || own <= shared)) share(own, rules.budget(pkg)) else share(shared, rules.together)
+    }
+
     private fun ownLeft(pkg: String): Long? = rules.budget(pkg)?.let { it * 60_000L - usedMs(pkg) }
 
     /** What is left for all slowed apps together. Short videos are in the time of their app, so they count once. */

@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -41,6 +42,8 @@ object Ink {
     val back = Color.Black
     val text = Color.White
     val dim = Color(0xFF8E8E93)
+    /** The part of a name that stands for time already used. */
+    val spent = Color(0xFF66666B)
     val line = Color(0xFF2A2A2C)
     /** Filled shapes that should stay behind the words. */
     val soft = Color(0xFF45454A)
@@ -98,6 +101,11 @@ fun textStyle(size: TextUnit, color: Color = Ink.text, weight: FontWeight = Font
     color = color, fontSize = size, fontWeight = weight, fontFamily = figtree, letterSpacing = if (size.value >= 20f) (-0.01).em else 0.em,
 )
 
+/** The edge is a little soft, so that it never looks like a letter cut in two. */
+private fun litTo(share: Float, color: Color): Brush = if (share <= 0f) SolidColor(Ink.spent) else Brush.horizontalGradient(
+    (share - 0.03f).coerceAtLeast(0f) to color, (share + 0.03f).coerceAtMost(1f) to Ink.spent,
+)
+
 @Composable
 fun Label(
     text: String,
@@ -110,10 +118,12 @@ fun Label(
     weight: FontWeight = FontWeight.Normal,
     /** Medium digits, so the clock never shifts sideways. */
     tabular: Boolean = false,
+    /** Fills the words only this far, from 0 to 1. The rest stays grey. */
+    lit: Float? = null,
 ) {
     BasicText(
         text, modifier,
-        style = textStyle(size, color, weight).copy(
+        style = textStyle(size, color, weight).let { if (lit == null || lit >= 1f) it else it.copy(brush = litTo(lit, color)) }.copy(
             textAlign = align, lineHeight = lineHeight, fontFeatureSettings = if (tabular) "tnum" else null,
         ),
         maxLines = maxLines,

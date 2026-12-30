@@ -382,6 +382,20 @@ class RulesTest {
         assertNull(SessionTracker().opening("maps", 0, limits(over)))
     }
 
+    @Test fun namesAreLitByTheTimeThatIsLeft() {
+        val used = mapOf("ig" to 20 * minute, "tt" to 25 * minute, "maps" to 90 * minute)
+        fun share(pkg: String, rules: Rules, exempt: Set<String> = emptySet()) = Limits(rules, exempt) { used[it] ?: 0 }.shareLeft(pkg)
+        assertNull("no limit", share("maps", Rules()))
+        assertEquals(0.5f, share("ig", Rules().withBudget("ig", 40))!!, 0.001f)
+        assertEquals("used up", 0f, share("maps", Rules().withBudget("maps", 60))!!, 0f)
+        assertEquals("never allowed", 0f, share("ig", Rules().withBudget("ig", 0))!!, 0f)
+        assertEquals("untouched", 1f, share("new", Rules().withBudget("new", 10))!!, 0f)
+        assertNull("always opens", share("ig", Rules().withBudget("ig", 40), setOf("ig")))
+        val together = Rules(timed = setOf("ig", "tt"), together = 60)
+        assertEquals(0.25f, share("ig", together)!!, 0.001f)
+        assertEquals("the stricter one counts", 0.2f, share("ig", together.withBudget("ig", 25))!!, 0.001f)
+    }
+
     @Test fun shortVideosCountOnceInTheSharedLimit() {
         val log = UsageLog()
         log.onFront(short, 0, "2026-12-25")
