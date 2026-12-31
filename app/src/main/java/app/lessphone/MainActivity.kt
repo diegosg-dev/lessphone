@@ -2,6 +2,7 @@ package app.lessphone
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.SearchManager
 import android.app.role.RoleManager
@@ -112,10 +113,7 @@ class MainActivity : ComponentActivity(), LauncherHost {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         lifecycleScope.launch {
-            prefs.map { it.statusBar }.distinctUntilChanged().collect { show ->
-                if (show) bars.show(WindowInsetsCompat.Type.statusBars())
-                else bars.hide(WindowInsetsCompat.Type.statusBars())
-            }
+            prefs.map { it.statusBar to it.keepHome }.distinctUntilChanged().collect { dress() }
         }
         lifecycleScope.launch {
             // Listening to the light wakes the camera service, so only for those who have it on a gesture.
@@ -128,6 +126,18 @@ class MainActivity : ComponentActivity(), LauncherHost {
         setContent { LauncherRoot(this, homePresses) }
     }
 
+    /** Beside another home screen this is an app like any other: with a status bar, and among the recent ones. */
+    private fun dress() {
+        val app = prefs.value.keepHome && !isDefaultHome()
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (app || prefs.value.statusBar) bars.show(WindowInsetsCompat.Type.statusBars())
+        else bars.hide(WindowInsetsCompat.Type.statusBars())
+        runCatching {
+            getSystemService(ActivityManager::class.java).appTasks
+                .filter { it.taskInfo?.baseIntent?.component == componentName }.forEach { it.setExcludeFromRecents(!app) }
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Folding and unfolding changes which rule applies.
@@ -136,6 +146,8 @@ class MainActivity : ComponentActivity(), LauncherHost {
 
     override fun onResume() {
         super.onResume()
+        // The home screen may have been changed in Android's settings.
+        dress()
         model.catchUp()
         QuietService.reconnect(this)
         // Shortcuts are only visible to the home app, so becoming it can add entries.

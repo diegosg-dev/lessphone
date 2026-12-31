@@ -84,6 +84,8 @@ data class Prefs(
     val haptics: Boolean = true,
     /** A small dot beside home apps with something new. */
     val dots: Boolean = false,
+    /** Preview: only the pauses and limits, beside a home screen of the user's own. */
+    val keepHome: Boolean = false,
 
     /** Only what differs from the defaults, by [Trigger] name. */
     val actions: Map<String, Action> = emptyMap(),
@@ -94,6 +96,16 @@ data class Prefs(
     /** The page of the first start to show, or null once it is over. */
     val setupStep: SetupStep? get() =
         if (setup == null) SetupStep.Welcome.takeIf { favourites.isEmpty() } else SetupStep.entries.getOrNull(setup)
+
+    /** What the first start asks. Whoever keeps their home screen has none to set up. */
+    val setupSteps: List<SetupStep> get() =
+        if (keepHome) SetupStep.entries - setOf(SetupStep.HomeApps, SetupStep.DefaultHome) else SetupStep.entries
+
+    /** How strict to be is only asked if there are apps for it, which is what [slows] says. */
+    fun setupBefore(step: SetupStep, slows: Boolean): SetupStep {
+        val asked = setupSteps.filter { slows || it != SetupStep.Level || it == step }
+        return asked[(asked.indexOf(step) - 1).coerceAtLeast(0)]
+    }
 
     /** Null ends it. */
     fun atSetup(step: SetupStep?): Prefs = copy(setup = step?.ordinal ?: SetupStep.entries.size)

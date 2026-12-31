@@ -476,6 +476,13 @@
     <string name="setup_more">En los ajustes, cuando quieras más</string>
     <string name="setup_more_slow">Cambia las apps, lo estricto que es o añade sitios web</string>
     <string name="setup_finish">Ir a la pantalla de inicio</string>
+    <string name="keep_home">Conservar mi pantalla de inicio (prueba)</string>
+    <string name="keep_home_note">Solo las pausas y los límites, con la pantalla de inicio que ya usas. Es nuevo y todavía está a prueba.</string>
+    <string name="keep_home_pick">LessPhone sigue siendo tu pantalla de inicio</string>
+    <string name="keep_home_pick_note">Elige la que quieras usar en la lista de Android.</string>
+    <string name="keep_home_access">Conservas tu propia pantalla de inicio, así que ninguna pausa ni límite funciona sin este acceso.</string>
+    <string name="keep_home_done_note">Tu pantalla de inicio se queda como está. Abre LessPhone como cualquier otra app para cambiar tus límites o ver tu tiempo de pantalla.</string>
+    <string name="keep_home_more">En LessPhone, cuando quieras más</string>
     <string name="recommended">Recomendadas</string>
     <string name="folders">Carpetas</string>
     <string name="on_home">Ahora en inicio</string>

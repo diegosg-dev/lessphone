@@ -477,6 +477,13 @@
     <string name="setup_more">Nas configurações, quando quiser mais</string>
     <string name="setup_more_slow">Mude os apps, o nível de rigidez ou adicione sites</string>
     <string name="setup_finish">Ir para a tela inicial</string>
+    <string name="keep_home">Manter minha tela inicial (prévia)</string>
+    <string name="keep_home_note">Só as pausas e os limites, com a tela inicial que você já usa. É novo e ainda está em teste.</string>
+    <string name="keep_home_pick">O LessPhone ainda é sua tela inicial</string>
+    <string name="keep_home_pick_note">Escolha a que você quer usar na lista do Android.</string>
+    <string name="keep_home_access">Você mantém sua própria tela inicial, então nenhuma pausa ou limite funciona sem este acesso.</string>
+    <string name="keep_home_done_note">Sua tela inicial fica como está. Abra o LessPhone como qualquer outro app para mudar seus limites ou ver seu tempo de tela.</string>
+    <string name="keep_home_more">No LessPhone, quando quiser mais</string>
     <string name="recommended">Recomendado</string>
     <string name="folders">Pastas</string>
     <string name="on_home">No início agora</string>

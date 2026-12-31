@@ -288,6 +288,64 @@ class ConfigUiTest {
         assertEquals("launch Booking", host.log.last())
     }
 
+    // ---- Beside another home screen ----
+
+    private val keep = "Keep my own home screen (preview)"
+    private fun scrollTo(text: String) = compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+
+    @Test fun whoeverKeepsTheirHomeScreenIsOnlyAskedAboutLimitsAndLandsOnThem() {
+        host.withYouTube(); host.access = false; host.default = false
+        host.update { Prefs() }
+        start()
+        scrollTo(keep); tap(keep)
+        compose.onNodeWithText("Step 1 of 4").assertIsDisplayed()
+        setup(SetupStep.Distracting)
+        back(); setup(SetupStep.Welcome)
+        scrollTo(keep); tap(keep)
+        tap("Continue"); tap("Continue")
+        compose.onNodeWithText("no pause or limit works", substring = true).assertExists()
+        tap("Not now")
+        compose.onNodeWithText("Step 4 of 4").assertIsDisplayed()
+        compose.onNodeWithText("On your home screen").assertDoesNotExist()
+        compose.onNodeWithText("LessPhone is still your home screen").assertDoesNotExist()
+        back(); setup(SetupStep.Access)
+        tap("Not now"); tap("Done")
+        assertNull(host.prefs.value.setupStep)
+        assertTrue("never asked to be the home screen", "role" !in host.log)
+        assertEquals(setOf("com.google.android.youtube"), host.prefs.value.timed)
+        // The limits are the first page: no clock underneath, no way back, nothing about home.
+        compose.onNodeWithText("Distracting apps").assertIsDisplayed()
+        compose.onNodeWithText("3:40", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.onNodeWithText("Apps on home").assertDoesNotExist()
+        tap("Daily limits"); back()
+        compose.onNodeWithText("Distracting apps").assertIsDisplayed()
+        assertFalse("back leaves the app", compose.activity.onBackPressedDispatcher.hasEnabledCallbacks())
+        more(); tap("Setup guide")
+        setup(SetupStep.Distracting)
+    }
+
+    @Test fun keepingTheHomeScreenCanBeSwitchedOnAndOffLater() {
+        start(); settings(); more()
+        flip(keep)
+        assertTrue(host.prefs.value.keepHome)
+        // Only Android can change the home screen. Until then LessPhone has to go on being one.
+        assertEquals("home settings", host.log.last())
+        compose.onNodeWithText("LessPhone is still your home screen").assertExists()
+        back(); back()
+        compose.onNodeWithText("3:40").assertIsDisplayed()
+        host.default = false
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithText("3:40", useUnmergedTree = true).assertDoesNotExist()
+        more(); flip(keep)
+        assertFalse(host.prefs.value.keepHome)
+        back()
+        compose.onNodeWithText("3:40").assertIsDisplayed()
+        compose.onNodeWithText("Make this your home screen").assertIsDisplayed()
+    }
+
     @Test fun theFirstStartCanBeSkippedAndTakenAgainWithoutLosingAnything() {
         host.withYouTube()
         host.update { Prefs() }

@@ -241,6 +241,8 @@ fun LauncherRoot(
     var shortsEnabled by remember { mutableStateOf(host.isShortsEnabled()) }
     var sitesEnabled by remember { mutableStateOf(host.isSitesEnabled()) }
     var quietAllowed by remember { mutableStateOf(host.isQuietAllowed()) }
+    /** Whether LessPhone stands beside another home screen. Once it is the home screen itself, it has to be one. */
+    val beside = prefs.keepHome && !isDefaultHome
     /** What the user wanted when they were sent to allow notification access. */
     var afterQuiet by remember { mutableStateOf<(() -> Unit)?>(null) }
     /** Slowing down was asked for before there was any app to slow. It starts once some were picked. */
@@ -390,14 +392,15 @@ fun LauncherRoot(
 
     // Only settings need this, so home does not work it out.
     val slowable by remember(catalog) { lazy { catalog.packages.map { it.entry.place }.toSet() - host.exempt } }
-    BackHandler(enabled = layers.isEmpty()) {
+    // Home has nothing to go back to, but an app beside another home screen is left that way.
+    BackHandler(enabled = layers.isEmpty() && !(beside && prefs.setupStep == null)) {
         when (val step = prefs.setupStep) {
             null, SetupStep.Welcome -> if (panes.open) panes.animateTo(false) else unfolded = null
-            // How strict to be was only asked if there were apps for it.
-            SetupStep.Access -> host.update { it.atSetup(if (it.slowed(slowable).isEmpty()) SetupStep.Distracting else SetupStep.Level) }
-            else -> host.update { it.atSetup(SetupStep.entries[step.ordinal - 1]) }
+            else -> host.update { it.atSetup(it.setupBefore(step, it.slowed(slowable).isNotEmpty())) }
         }
     }
+    // Settings are the first page now, not one on top of home.
+    LaunchedEffect(beside) { if (beside) layers.remove(Layer.Settings) }
 
     /** Whether [rules] limit something that cannot be noticed, because the access for it is off. */
     fun missesShorts(rules: Rules) = !shortsEnabled && catalog.feeds.any { it.entry.pkg in rules.limited }
@@ -484,6 +487,7 @@ fun LauncherRoot(
     fun setup(step: SetupStep?) = host.update { it.atSetup(step) }
     val setupActions = SetupActions(
         go = ::setup, finish = { setup(null) },
+        begin = { keep -> host.update { p -> p.copy(keepHome = keep).run { atSetup(setupSteps[1]) } } },
         toggleHome = { app -> host.update { if (app.id in it.favourites) it.withoutFavourite(app.id) else it.withFavourite(app.id) } },
         openFolder = { layers.add(Layer.FolderApps(it.id)) }, newFolder = { layers.add(Layer.FolderName(null)) },
         toggleSlow = { toggleSlow(it.entry.place) },
@@ -528,7 +532,7 @@ fun LauncherRoot(
                 if (today == null) emptyMap() else catalog.favourites.flatMap { it.inside ?: listOf(it) }
                     .mapNotNull { app -> host.timeLeft(app)?.let { app.entry.place to it } }.toMap()
             }
-            HomePane(
+            if (!beside) HomePane(
                 info, prefs, catalog.favourites, catalog::nameOf, notice,
                 panes, homeActions,
                 focus.pane({ panes.progress < 1f }) {
@@ -546,7 +550,7 @@ fun LauncherRoot(
                 unfolded = unfolded,
                 visits = visits,
             )
-            DrawerPane(
+            if (!beside) DrawerPane(
                 catalog,
                 panes, covered = layers.isNotEmpty() || prefs.setupStep != null,
                 onLaunch = ::open,
@@ -568,7 +572,7 @@ fun LauncherRoot(
                 }.background(Ink.back).sheetEdge(panes, Ink.line).then(if (panes.open) underneath else Modifier.clearAndSetSemantics { }),
             )
 
-            val page: Layer.Page = layers.lastOrNull { it is Layer.Page } as Layer.Page? ?: prefs.setupStep?.let(Layer::Setup) ?: Layer.Home
+            val page: Layer.Page = layers.lastOrNull { it is Layer.Page } as Layer.Page? ?: prefs.setupStep?.let(Layer::Setup) ?: if (beside) Layer.Settings else Layer.Home
             // Pages fade into each other. Without something solid behind them, home shines through halfway.
             val behind by animateFloatAsState(if (page == Layer.Home) 0f else 1f, tween(130), label = "behind")
             val back = Ink.back
@@ -588,7 +592,7 @@ fun LauncherRoot(
                     Layer.Home -> Spacer(Modifier.fillMaxSize())
                     Layer.Settings -> SettingsPage(
                         prefs, catalog, accessEnabled, quietAllowed, today?.ms,
-                        open = ::go, change = changeLimits, onKeep = keepStrict, onBack = ::back,
+                        open = ::go, change = changeLimits, onKeep = keepStrict, onBack = if (beside) null else ::back,
                     )
                     is Layer.Setup -> SetupPage(
                         shown.step, prefs, catalog, slowable, accessEnabled, isDefaultHome, remember { host.isProtected() }, setupActions,
@@ -623,7 +627,15 @@ fun LauncherRoot(
                             },
                             keepStrict, ::back,
                         )
-                        SettingsTarget.More -> MoreSettingsPage(prefs, accessEnabled, host::update, ::go, onSetup = { layers.clear(); setup(SetupStep.Welcome) }, ::back)
+                        SettingsTarget.More -> MoreSettingsPage(
+                            prefs, isDefaultHome, accessEnabled, host::update, ::go,
+                            // The welcome would ask again which of the two it should be.
+                            onSetup = { layers.clear(); setup(if (prefs.keepHome) SetupStep.Distracting else SetupStep.Welcome) },
+                            onKeepHome = { keep ->
+                                host.update { it.copy(keepHome = keep) }
+                                if (keep && isDefaultHome) host.openHomeSettings()
+                            }, ::back,
+                        )
                         SettingsTarget.Slow -> SlowPage(
                             prefs, catalog, slowable, off(), quietAllowed, onQuiet = { withQuiet { } },
                             onSwitch = { on -> if (on) slowTo(null) else stopSlowing() }, onLevel = ::slowTo,
@@ -653,7 +665,7 @@ fun LauncherRoot(
                         )
                         SettingsTarget.Week -> remember(visits) { host.review().week }?.let { WeekPage(it, catalog, ::back) }
                         SettingsTarget.Quiet -> QuietPage(
-                            prefs.quiet, prefs.dots, quietAllowed, remember(visits, info.time) { host.held().size }, catalog,
+                            prefs.quiet, prefs.dots, quietAllowed, remember(visits, info.time) { host.held().size }, catalog, home = !beside,
                             onSwitch = { on -> if (on) withQuiet { changeQuiet { it.copy(on = true) } } else changeQuiet { it.copy(on = false) } },
                             onDots = { on ->
                                 if (on) withQuiet { host.update { it.copy(dots = true) }; host.dotsChanged() }

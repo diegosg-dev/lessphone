@@ -462,6 +462,13 @@
     <string name="setup_more">In Settings, when you want more</string>
     <string name="setup_more_slow">Change the apps, how strict it is, or add websites</string>
     <string name="setup_finish">Go to home screen</string>
+    <string name="keep_home">Keep my own home screen (preview)</string>
+    <string name="keep_home_note">Only the pauses and limits, for the home screen you already use. This is new and still being tried out.</string>
+    <string name="keep_home_pick">LessPhone is still your home screen</string>
+    <string name="keep_home_pick_note">Choose the one you want to use in Android’s list.</string>
+    <string name="keep_home_access">You are keeping your own home screen, so no pause or limit works without this access.</string>
+    <string name="keep_home_done_note">Your home screen stays as it is. Open LessPhone like any other app to change your limits or see your screen time.</string>
+    <string name="keep_home_more">In LessPhone, when you want more</string>
     <string name="recommended">Recommended</string>
     <string name="folders">Folders</string>
     <string name="on_home">On home now</string>

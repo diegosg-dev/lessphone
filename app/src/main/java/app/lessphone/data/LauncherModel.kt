@@ -43,6 +43,7 @@ import app.lessphone.core.namedApps
 import app.lessphone.core.ownerOf
 import app.lessphone.core.review
 import app.lessphone.core.weekBack
+import app.lessphone.service.homePackage
 import app.lessphone.service.inCall
 import java.io.File
 import java.time.LocalDate
@@ -191,7 +192,7 @@ class LauncherModel(
         scope.launch { if (listedFor != withContext(Dispatchers.Default) { appSource() }) refresh() }
     }
 
-    private fun appSource(): Any = runCatching { launcherApps.hasShortcutHostPermission() to launcherApps.profiles }.getOrDefault(Unit)
+    private fun appSource(): Any = runCatching { Triple(launcherApps.hasShortcutHostPermission(), launcherApps.profiles, context.homePackage()) }.getOrDefault(Unit)
 
     fun rebuildForLocale() {
         rename()
@@ -381,6 +382,8 @@ class LauncherModel(
         fun handler(intent: Intent) = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
             ?.activityInfo?.packageName?.let(::add)
         handler(Intent(Settings.ACTION_SETTINGS))
+        // Leaving an app leads there, also when it is not LessPhone.
+        context.homePackage()?.let(::add)
         handler(Intent(Intent.ACTION_DIAL))
         runCatching { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(::add) }
     }

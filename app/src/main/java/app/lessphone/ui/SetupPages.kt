@@ -51,6 +51,8 @@ import app.lessphone.core.search
 /** What the guide needs from outside. Which step is shown is kept in [Prefs], so a trip to Android's settings never loses the place. */
 class SetupActions(
     val go: (SetupStep) -> Unit,
+    /** Sets up the home screen or, with true, only the pauses and limits beside the one there is. */
+    val begin: (keepHome: Boolean) -> Unit,
     val finish: () -> Unit,
     val toggleHome: (AppItem) -> Unit,
     val openFolder: (AppItem) -> Unit,
@@ -70,37 +72,40 @@ class SetupActions(
 @Composable
 fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<String>, access: Boolean, isHome: Boolean, protected: Boolean, act: SetupActions) {
     val slowed = prefs.slowed(slowable)
+    val at = Progress(prefs.setupSteps.indexOf(step), prefs.setupSteps.size - 1)
+    val before = { act.go(prefs.setupBefore(step, slowed.isNotEmpty())) }
     when (step) {
         SetupStep.Welcome -> Frame(
-            step, stringResource(R.string.setup_welcome), stringResource(R.string.setup_welcome_note), null,
-            stringResource(R.string.setup_begin), { act.go(SetupStep.HomeApps) }, stringResource(R.string.setup_skip) to act.finish,
+            at, stringResource(R.string.setup_welcome), stringResource(R.string.setup_welcome_note), null,
+            stringResource(R.string.setup_begin), { act.begin(false) }, stringResource(R.string.setup_skip) to act.finish,
         ) {
             item { Point(stringResource(R.string.setup_point_home), stringResource(R.string.setup_point_home_note)) }
             item { Point(stringResource(R.string.setup_point_pause), stringResource(R.string.setup_point_pause_note)) }
             item { Point(stringResource(R.string.setup_point_limits), stringResource(R.string.setup_point_limits_note)) }
             item { Point(stringResource(R.string.setup_point_private), stringResource(R.string.setup_point_private_note)) }
+            item { NavRow(stringResource(R.string.keep_home), note = stringResource(R.string.keep_home_note)) { act.begin(true) } }
         }
 
         SetupStep.HomeApps -> {
             val choices = rememberHomeChoices(prefs, catalog)
             val field = rememberTextFieldState()
             Frame(
-                step, stringResource(R.string.setup_home), stringResource(R.string.setup_home_note, Prefs.MAX_FAVOURITES), { act.go(SetupStep.Welcome) },
+                at, stringResource(R.string.setup_home), stringResource(R.string.setup_home_note, Prefs.MAX_FAVOURITES), before,
                 if (choices.chosen.isEmpty()) stringResource(R.string.setup_without) else stringResource(R.string.setup_next), { act.go(SetupStep.Distracting) },
                 search = field, count = stringResource(R.string.count_of, choices.chosen.size, Prefs.MAX_FAVOURITES),
             ) { homeChoices(choices, prefs, field.wanted, act.toggleHome, act.openFolder, act.newFolder) }
         }
 
         SetupStep.Distracting -> {
-            val before = remember { slowed }
+            val first = remember { slowed }
             val apps = remember(catalog) {
-                (catalog.sites(before) + catalog.packages.filter { it.entry.place in slowable })
-                    .distinctBy { it.id }.sortedBy { if (it.entry.place in before) 0 else if (it.entry.place in distracting) 1 else 2 }
+                (catalog.sites(first) + catalog.packages.filter { it.entry.place in slowable })
+                    .distinctBy { it.id }.sortedBy { if (it.entry.place in first) 0 else if (it.entry.place in distracting) 1 else 2 }
             }
             val field = rememberTextFieldState()
             val found = remember(apps, field.wanted) { search(apps, field.wanted) }
             Frame(
-                step, stringResource(R.string.setup_slow), stringResource(R.string.setup_slow_note), { act.go(SetupStep.HomeApps) },
+                at, stringResource(R.string.setup_slow), stringResource(R.string.setup_slow_note), before,
                 if (slowed.isEmpty()) stringResource(R.string.setup_without) else stringResource(R.string.setup_next),
                 // Without an app there is nothing to be strict with.
                 { act.go(if (slowed.isEmpty()) SetupStep.Access else SetupStep.Level) }, search = field,
@@ -122,8 +127,8 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
             // Its numbers open below it, so they are brought into view.
             LaunchedEffect(picked, choice) { if (picked && choice == Strictness.Custom) list.animateScrollToItem(HEADER + choice.ordinal) }
             Frame(
-                step, stringResource(R.string.setup_level), stringResource(R.string.setup_level_note, slowedNames(catalog, slowed)),
-                { act.go(SetupStep.Distracting) }, stringResource(R.string.setup_next),
+                at, stringResource(R.string.setup_level), stringResource(R.string.setup_level_note, slowedNames(catalog, slowed)),
+                before, stringResource(R.string.setup_next),
                 {
                     val level = choice.level
                     act.strict(
@@ -161,23 +166,27 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
             }
         }
 
-        SetupStep.Access -> Frame(
-            step, stringResource(R.string.setup_access), if (access) stringResource(R.string.setup_access_on) else null,
-            { act.go(if (slowed.isEmpty()) SetupStep.Distracting else SetupStep.Level) },
-            stringResource(if (access) R.string.setup_next else R.string.access_open), if (access) ({ act.go(SetupStep.DefaultHome) }) else act.openAccess,
-            if (access) null else stringResource(R.string.not_now) to { act.go(SetupStep.DefaultHome) },
-        ) {
-            if (!access) {
-                item { Spacer(Modifier.height(8.dp)) }
-                item { Body(stringResource(R.string.access_body)) }
-                if (protected) item { Body(stringResource(R.string.protected_note)) }
-                item { AccessSteps(stringResource(R.string.app_name), act.appInfo) }
+        SetupStep.Access -> {
+            val next = { act.go(if (prefs.keepHome) SetupStep.Finish else SetupStep.DefaultHome) }
+            Frame(
+                at, stringResource(R.string.setup_access), if (access) stringResource(R.string.setup_access_on) else null,
+                before,
+                stringResource(if (access) R.string.setup_next else R.string.access_open), if (access) next else act.openAccess,
+                if (access) null else stringResource(R.string.not_now) to next,
+            ) {
+                if (!access) {
+                    item { Spacer(Modifier.height(8.dp)) }
+                    item { Body(stringResource(R.string.access_body)) }
+                    if (prefs.keepHome) item { Body(stringResource(R.string.keep_home_access)) }
+                    if (protected) item { Body(stringResource(R.string.protected_note)) }
+                    item { AccessSteps(stringResource(R.string.app_name), act.appInfo) }
+                }
             }
         }
 
         SetupStep.DefaultHome -> Frame(
-            step, stringResource(R.string.setup_default), stringResource(if (isHome) R.string.setup_default_on else R.string.setup_default_note),
-            { act.go(SetupStep.Access) },
+            at, stringResource(R.string.setup_default), stringResource(if (isHome) R.string.setup_default_on else R.string.setup_default_note),
+            before,
             stringResource(if (isHome) R.string.setup_next else R.string.setup_default_choose), if (isHome) ({ act.go(SetupStep.Finish) }) else act.makeHome,
             if (isHome) null else stringResource(R.string.not_now) to { act.go(SetupStep.Finish) },
         ) {
@@ -189,20 +198,24 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
         }
 
         SetupStep.Finish -> Frame(
-            step, stringResource(R.string.setup_done), stringResource(R.string.setup_done_note), { act.go(SetupStep.DefaultHome) },
-            stringResource(R.string.setup_finish), act.finish,
+            at, stringResource(R.string.setup_done), stringResource(if (prefs.keepHome) R.string.keep_home_done_note else R.string.setup_done_note), before,
+            stringResource(if (prefs.keepHome) R.string.done else R.string.setup_finish), act.finish,
         ) {
             if (prefs.rules.limited.isNotEmpty() && !access) item {
                 NavRow(stringResource(R.string.limits_off), note = stringResource(R.string.limits_off_hint)) { act.go(SetupStep.Access) }
             }
-            item { Section(stringResource(R.string.setup_around)) }
-            items(listOf(Trigger.SwipeUp, Trigger.SwipeLeft, Trigger.SwipeDown, Trigger.DoubleTap).filter {
-                val does = prefs.action(it).act
-                does != Act.None && (does != Act.Lock || access)
-            }) { Fact(triggerName(it), actionName(prefs.action(it), catalog::nameOf)) }
-            item { Point(stringResource(R.string.setup_hold_app), stringResource(R.string.setup_hold_app_note)) }
-            item { Point(stringResource(R.string.setup_hold_empty), stringResource(R.string.setup_hold_empty_note)) }
-            item { Section(stringResource(R.string.setup_more)) }
+            if (prefs.keepHome) {
+                if (isHome) item { StillHomeRow(act.homeSettings) }
+            } else {
+                item { Section(stringResource(R.string.setup_around)) }
+                items(listOf(Trigger.SwipeUp, Trigger.SwipeLeft, Trigger.SwipeDown, Trigger.DoubleTap).filter {
+                    val does = prefs.action(it).act
+                    does != Act.None && (does != Act.Lock || access)
+                }) { Fact(triggerName(it), actionName(prefs.action(it), catalog::nameOf)) }
+                item { Point(stringResource(R.string.setup_hold_app), stringResource(R.string.setup_hold_app_note)) }
+                item { Point(stringResource(R.string.setup_hold_empty), stringResource(R.string.setup_hold_empty_note)) }
+            }
+            item { Section(stringResource(if (prefs.keepHome) R.string.keep_home_more else R.string.setup_more)) }
             item { Point(stringResource(R.string.slow_down), stringResource(R.string.setup_more_slow)) }
             item { Point(stringResource(R.string.daily_limits), stringResource(R.string.daily_limits_row)) }
             item { Point(stringResource(R.string.closed_hours), stringResource(R.string.closed_hours_row)) }
@@ -256,9 +269,12 @@ private fun Point(title: String, text: String) = Column(Modifier.fillMaxWidth().
     Label(text, Modifier.padding(top = 4.dp), size = Type.note, color = Ink.dim, maxLines = 8, lineHeight = 22.sp)
 }
 
+/** How far along the guide is. The welcome is 0 and not a step yet. */
+private class Progress(val step: Int, val last: Int)
+
 @Composable
 private fun Frame(
-    step: SetupStep, title: String, note: String?, onBack: (() -> Unit)?, button: String, onButton: () -> Unit,
+    at: Progress, title: String, note: String?, onBack: (() -> Unit)?, button: String, onButton: () -> Unit,
     second: Pair<String, () -> Unit>? = null, search: TextFieldState? = null, count: String? = null,
     list: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit,
 ) = Column(
@@ -268,13 +284,12 @@ private fun Frame(
     Column(Modifier.fillMaxWidth().padding(top = 36.dp)) {
         Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 10.dp)) {
             if (onBack != null) Box(Modifier.align(Alignment.CenterStart)) { BackArrow(onBack) }
-            // The welcome is not a step yet.
-            if (step != SetupStep.Welcome) Label(
-                stringResource(R.string.setup_step, step.ordinal, SetupStep.entries.size - 1), Modifier.align(Alignment.Center), size = 14.sp, color = Ink.dim,
+            if (at.step > 0) Label(
+                stringResource(R.string.setup_step, at.step, at.last), Modifier.align(Alignment.Center), size = 14.sp, color = Ink.dim,
             )
         }
-        if (step != SetupStep.Welcome) Box(Modifier.padding(horizontal = Grid.edge).fillMaxWidth().height(2.dp).background(Ink.line)) {
-            Box(Modifier.fillMaxWidth(step.ordinal / (SetupStep.entries.size - 1f)).fillMaxHeight().background(Ink.text))
+        if (at.step > 0) Box(Modifier.padding(horizontal = Grid.edge).fillMaxWidth().height(2.dp).background(Ink.line)) {
+            Box(Modifier.fillMaxWidth(at.step / at.last.toFloat()).fillMaxHeight().background(Ink.text))
         }
     }
     // Below the title and its note.

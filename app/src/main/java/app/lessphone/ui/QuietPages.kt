@@ -23,6 +23,8 @@ import app.lessphone.service.Held
 @Composable
 fun QuietPage(
     quiet: Quiet, dots: Boolean, allowed: Boolean, held: Int, catalog: Catalog,
+    /** Dots are for names on LessPhone's own home screen. */
+    home: Boolean,
     onSwitch: (Boolean) -> Unit, onDots: (Boolean) -> Unit, onTime: (Int) -> Unit, onAddTime: () -> Unit,
     onOthers: (Arrival) -> Unit, onApps: () -> Unit, onInbox: () -> Unit, onForget: (String) -> Unit, onAccess: () -> Unit, onBack: () -> Unit,
 ) = ScrollPage(stringResource(R.string.quiet), onBack) {
@@ -57,8 +59,10 @@ fun QuietPage(
             ActionRow(title, note = stringResource(R.string.tap_to_remove, catalog.forPackage(pkg)?.name ?: pkg)) { onForget(who) }
         }
     }
-    Section(stringResource(R.string.section_home))
-    SwitchRow(stringResource(R.string.dots), dots && allowed, onChange = onDots)
+    if (home) {
+        Section(stringResource(R.string.section_home))
+        SwitchRow(stringResource(R.string.dots), dots && allowed, onChange = onDots)
+    }
     if (!allowed) NavRow(stringResource(R.string.notification_access), stringResource(R.string.off), onClick = onAccess)
 }
 

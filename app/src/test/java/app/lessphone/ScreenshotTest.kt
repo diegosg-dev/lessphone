@@ -122,6 +122,12 @@ class ScreenshotTest {
         host.withYouTube(); host.access = false; host.update { Prefs(setup = SetupStep.Level.ordinal) }
         start(fontScale = 1.3f); shot("setup-small")
     }
+    @Test fun besideAnotherHome() {
+        host.withYouTube(); host.default = false
+        host.update { Prefs(keepHome = true, timed = setOf("com.google.android.youtube")).atSetup(null) }
+        host.usageDay.value = Day(host.today().toString(), mapOf("p.spotify" to AppDay(ms = 84 * 60_000L)))
+        start(); shot("beside-home"); tap("More settings"); shot("beside-home-more")
+    }
     private fun browse() {
         start()
         compose.onRoot().performTouchInput { swipe(Offset(width * .85f, height * .5f), Offset(width * .15f, height * .5f), 120) }

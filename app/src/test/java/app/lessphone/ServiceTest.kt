@@ -104,6 +104,25 @@ class ServiceTest {
         assertPrompt(timeUp = true)
     }
 
+    /** Every way out of a question leads home: one in front of the home screen could never be left. */
+    @Test fun anotherHomeScreenIsNeverPausedOrCounted() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val launcher = shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName("com.launcher", "com.launcher.Main"))
+        @Suppress("DEPRECATION")
+        shadowOf(app.packageManager).setResolveInfosForIntent(home, listOf(android.content.pm.ResolveInfo().apply { activityInfo = launcher }))
+        app.model.update { it.copy(keepHome = true) }
+        // Limited from before it was the home screen.
+        app.model.changeRules { it.toggledTimed("com.launcher") }
+        window("com.launcher")
+        assertNull(shown())
+        pass(3)
+        assertEquals(0L, app.model.useToday("com.launcher").ms)
+        window(insta)
+        assertPrompt(timeUp = false)
+        window("com.launcher")
+        assertNull(shown())
+    }
+
     @Test fun backgroundDeadlineOnlyPausesTheExpiredPlayer() {
         val listener = Robolectric.buildService(QuietService::class.java).create()
         val video = MediaSession(app, "video")

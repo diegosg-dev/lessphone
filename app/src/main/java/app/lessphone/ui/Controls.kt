@@ -131,12 +131,12 @@ fun CloseIcon(label: String, ink: Color = Ink.text) {
 @Composable
 fun Hairline(modifier: Modifier = Modifier, color: Color = Ink.line) = Box(modifier.fillMaxWidth().height(1.dp).background(color))
 
-/** Every page starts the same way: back, its name, a line. */
+/** Every page starts the same way: back, its name, a line. The first page of all has nowhere to go back to. */
 @Composable
-fun PageTop(title: String, onBack: () -> Unit) {
+fun PageTop(title: String, onBack: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().padding(top = 36.dp)) {
         Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 10.dp)) {
-            Box(Modifier.align(Alignment.CenterStart)) { BackArrow(onBack) }
+            if (onBack != null) Box(Modifier.align(Alignment.CenterStart)) { BackArrow(onBack) }
             Label(
                 title, Modifier.align(Alignment.Center).padding(horizontal = 50.dp).semantics { heading() },
                 size = Type.title, align = androidx.compose.ui.text.style.TextAlign.Center,
@@ -147,7 +147,7 @@ fun PageTop(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun ScrollPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun ScrollPage(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Ink.back).sidePadding().readable()) {
         PageTop(title, onBack)
         Column(

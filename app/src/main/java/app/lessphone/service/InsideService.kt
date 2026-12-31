@@ -1,7 +1,9 @@
 package app.lessphone.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -78,6 +80,11 @@ fun leaveInside(key: String, home: Boolean = true): Boolean = when {
     Site.of(key) != null -> SiteService.leave(key, home)
     else -> false
 }
+
+/** The home screen in use, LessPhone or another. */
+fun Context.homePackage(): String? = packageManager.resolveActivity(
+    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
+)?.activityInfo?.packageName
 
 /**
  * Leads home without it counting as the user leaving. That is what makes Android shrink a video into a

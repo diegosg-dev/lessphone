@@ -477,6 +477,13 @@
     <string name="setup_more">Dans les réglages, quand vous en voulez plus</string>
     <string name="setup_more_slow">Changer les applis, le niveau de rigueur, ou ajouter des sites</string>
     <string name="setup_finish">Aller à l’écran d’accueil</string>
+    <string name="keep_home">Garder mon écran d’accueil (aperçu)</string>
+    <string name="keep_home_note">Seulement les pauses et les limites, avec l’écran d’accueil que vous utilisez déjà. C’est nouveau et encore à l’essai.</string>
+    <string name="keep_home_pick">LessPhone est encore votre écran d’accueil</string>
+    <string name="keep_home_pick_note">Choisissez celui que vous voulez utiliser dans la liste d’Android.</string>
+    <string name="keep_home_access">Vous gardez votre propre écran d’accueil : sans cet accès, aucune pause ni limite ne fonctionne.</string>
+    <string name="keep_home_done_note">Votre écran d’accueil reste tel quel. Ouvrez LessPhone comme n’importe quelle appli pour changer vos limites ou voir votre temps d’écran.</string>
+    <string name="keep_home_more">Dans LessPhone, si vous en voulez plus</string>
     <string name="recommended">Recommandé</string>
     <string name="folders">Dossiers</string>
     <string name="on_home">Sur l’accueil en ce moment</string>

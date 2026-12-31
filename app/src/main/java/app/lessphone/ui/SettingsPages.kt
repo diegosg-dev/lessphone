@@ -52,8 +52,9 @@ fun SettingsPage(
     open: (SettingsTarget) -> Unit,
     change: ChangeRules,
     onKeep: () -> Unit,
-    onBack: () -> Unit,
-) = ScrollPage(stringResource(R.string.settings), onBack) {
+    /** Null where this is the first page, beside a home screen of the user's own. */
+    onBack: (() -> Unit)?,
+) = ScrollPage(stringResource(if (onBack == null) R.string.app_name else R.string.settings), onBack) {
     val rules = prefs.chosen
     if (rules.limited.isNotEmpty() && !accessEnabled) NavRow(stringResource(R.string.limits_off), note = stringResource(R.string.limits_off_hint)) { open(SettingsTarget.Access) }
 
@@ -84,12 +85,14 @@ fun SettingsPage(
     SwitchRow(stringResource(R.string.slow_to_loosen), rules.slowToLoosen, note = stringResource(R.string.slow_note)) { slow -> change { it.copy(slowToLoosen = slow) } }
     WaitingNote(prefs, onKeep)
 
-    Section(stringResource(R.string.section_home))
-    NavRow(
-        stringResource(R.string.home_apps), stringResource(R.string.count_of, prefs.favourites.count { catalog.find(it) != null }, Prefs.MAX_FAVOURITES),
-    ) { open(SettingsTarget.HomeApps) }
-    NavRow(stringResource(R.string.gestures)) { open(SettingsTarget.Gestures) }
-    NavRow(stringResource(R.string.hidden_apps), countOrNone(catalog.hidden.size)) { open(SettingsTarget.Hidden) }
+    if (onBack != null) {
+        Section(stringResource(R.string.section_home))
+        NavRow(
+            stringResource(R.string.home_apps), stringResource(R.string.count_of, prefs.favourites.count { catalog.find(it) != null }, Prefs.MAX_FAVOURITES),
+        ) { open(SettingsTarget.HomeApps) }
+        NavRow(stringResource(R.string.gestures)) { open(SettingsTarget.Gestures) }
+        NavRow(stringResource(R.string.hidden_apps), countOrNone(catalog.hidden.size)) { open(SettingsTarget.Hidden) }
+    }
 
     Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp))
     NavRow(stringResource(R.string.more_settings)) { open(SettingsTarget.More) }
@@ -98,14 +101,19 @@ fun SettingsPage(
 @Composable
 fun MoreSettingsPage(
     prefs: Prefs,
+    isDefaultHome: Boolean,
     accessEnabled: Boolean,
     update: Update,
     open: (SettingsTarget) -> Unit,
     onSetup: () -> Unit,
+    onKeepHome: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) = ScrollPage(stringResource(R.string.more_settings), onBack) {
     NavRow(stringResource(R.string.setup_again), note = stringResource(R.string.setup_again_note), onClick = onSetup)
-    SwitchRow(stringResource(R.string.status_bar), prefs.statusBar) { on -> update { it.copy(statusBar = on) } }
+    SwitchRow(stringResource(R.string.keep_home), prefs.keepHome, note = stringResource(R.string.keep_home_note), onChange = onKeepHome)
+    if (prefs.keepHome && isDefaultHome) StillHomeRow { open(SettingsTarget.DefaultHome) }
+    // An app has one in any case.
+    if (!prefs.keepHome || isDefaultHome) SwitchRow(stringResource(R.string.status_bar), prefs.statusBar) { on -> update { it.copy(statusBar = on) } }
     SwitchRow(stringResource(R.string.vibration), prefs.haptics) { on -> update { it.copy(haptics = on) } }
 
     Section(stringResource(R.string.section_phone))
@@ -117,6 +125,10 @@ fun MoreSettingsPage(
     NavRow(stringResource(R.string.report)) { open(SettingsTarget.Report) }
     NavRow(stringResource(R.string.about), BuildConfig.VERSION_NAME) { open(SettingsTarget.About) }
 }
+
+/** The user wants another home screen, but only they can tell Android which. */
+@Composable
+fun StillHomeRow(onClick: () -> Unit) = NavRow(stringResource(R.string.keep_home_pick), note = stringResource(R.string.keep_home_pick_note), onClick = onClick)
 
 enum class SettingsTarget { Gestures, HomeApps, Slow, SlowApps, Tune, MoreLimits, Limits, Hours, More, Today, Week, Quiet, QuietApps, Inbox, Hidden, DefaultHome, Access, Permissions, Phone, Backup, Report, About }
 

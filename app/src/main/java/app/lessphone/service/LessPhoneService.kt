@@ -45,6 +45,8 @@ class LessPhoneService : AccessibilityService() {
     private var front: String? = null
     /** The package that really has the screen: a website that was installed as an app is drawn by its browser. */
     private var browser: String? = null
+    /** Whether that is the home screen. Another one than LessPhone is not an app to limit or count either. */
+    private var atHome = false
     /** What each app was last showing, by package: a video that goes on in a small window belongs to that. */
     private val showed = HashMap<String, String>()
 
@@ -80,8 +82,9 @@ class LessPhoneService : AccessibilityService() {
         front = if (isWebApp(pkg, cls)) model.webAppInFront() ?: pkg else pkg
         callScreen = isCallScreen(cls)
         val back = pkg != browser
+        val fromApp = back && browser != null && !atHome
         // Asks Android, so only when another app has come to the front.
-        val fromApp = back && browser != null && !isHome(browser)
+        if (back) atHome = pkg == packageName || pkg == homePackage()
         browser = pkg
         model.cameToFront(pkg)
         // The website that was left open in a tab is not what is on the screen now, or perhaps not any more.
@@ -91,10 +94,6 @@ class LessPhoneService : AccessibilityService() {
         } else if (back) SiteService.cameBack(pkg, fromApp)
         lookAgain()
     }
-
-    private fun isHome(pkg: String?) = pkg == packageName || pkg == packageManager.resolveActivity(
-        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
-    )?.activityInfo?.packageName
 
     private fun lookAgain() {
         val pkg = front ?: return
@@ -171,7 +170,8 @@ class LessPhoneService : AccessibilityService() {
             inFront()
             return false
         }
-        val prompt = model.promptInFront(now)
+        // Every way out of a question leads home, so there must never be one in front of it.
+        val prompt = if (atHome) null else model.promptInFront(now)
         if (prompt != null) {
             covered()
             if (prompt !is Prompt.Ask) {
@@ -194,7 +194,7 @@ class LessPhoneService : AccessibilityService() {
         return true
     }
 
-    private fun inFront() = model.onFront(model.sessions.foreground, owner = model.sessions.within ?: model.sessions.foreground)
+    private fun inFront() = model.onFront(model.sessions.foreground.takeUnless { atHome }, owner = model.sessions.within ?: model.sessions.foreground)
 
     private fun covered(): Boolean {
         model.onFront(null, paused = true)

@@ -459,6 +459,13 @@
     <string name="setup_more">In den Einstellungen, wenn du mehr willst</string>
     <string name="setup_more_slow">Apps und Strenge ändern oder Websites hinzufügen</string>
     <string name="setup_finish">Zum Startbildschirm</string>
+    <string name="keep_home">Meinen Startbildschirm behalten (Vorschau)</string>
+    <string name="keep_home_note">Nur die Pausen und Limits, mit dem Startbildschirm, den du schon nutzt. Das ist neu und wird noch erprobt.</string>
+    <string name="keep_home_pick">LessPhone ist noch dein Startbildschirm</string>
+    <string name="keep_home_pick_note">Wähle in Androids Liste den, den du nutzen willst.</string>
+    <string name="keep_home_access">Du behältst deinen eigenen Startbildschirm, darum funktioniert ohne diesen Zugriff keine Pause und kein Limit.</string>
+    <string name="keep_home_done_note">Dein Startbildschirm bleibt, wie er ist. Öffne LessPhone wie jede andere App, um deine Limits zu ändern oder deine Bildschirmzeit zu sehen.</string>
+    <string name="keep_home_more">In LessPhone, wenn du mehr willst</string>
     <string name="recommended">Empfohlen</string>
     <string name="folders">Ordner</string>
     <string name="on_home">Jetzt auf dem Start</string>

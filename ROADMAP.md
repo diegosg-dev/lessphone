@@ -27,6 +27,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Backup and restore to a file | built |
 | Android 8 and later, tablets, foldables | built |
 | English, Spanish, Portuguese, German and French | built, translations need a native reader |
+| Pauses and limits beside another home screen | preview, needs device testing with other launchers |
 | Two weeks of daily use on real Samsung, Pixel and Xiaomi phones | open |
 
 ## Later, if people ask
