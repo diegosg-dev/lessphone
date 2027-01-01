@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LessPhone · Design test</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="favicon.svg">
+<meta name="claude:search" content="An interactive copy of the LessPhone Android home screen, running in a simulated phone on the page. Click, hold and drag it like a touch screen, follow a guided tour, or jump to any feature. Time, notifications, calls and languages can be simulated. A black phone on a light grey page. Also: app demo, emulator, prototype.">
+<style>
+@font-face{font-family:Figtree;font-weight:300 900;src:url('figtree.ttf') format('truetype')}
+:root{--bg:#e6e7ea;--ink:#101114;--soft:#565962;--line:#c3c5cc;--card:#f3f3f6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;color-scheme:light}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:9px 18px;min-height:44px;font-weight:500}
+button:hover{border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+button.main{background:var(--ink);color:#fff;border-color:var(--ink)}
+:focus-visible{outline:3px solid #5b7cfa;outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:clamp(24px,5vw,80px);max-width:1180px;margin:auto;padding:0 28px}
+#device{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#body{background:#050506;padding:11px;border-radius:50px;box-shadow:0 0 0 2px #3a3c43,0 34px 70px -24px #10111499}
+#screen{position:relative;width:calc(var(--h)*.4615);height:var(--h);--h:min(780px,100vh - 116px);border-radius:40px;overflow:hidden;background:#000;touch-action:none;user-select:none}
+#body{position:relative}
+#broken{position:absolute;inset:11px;z-index:2;border-radius:40px;background:#000;color:#fff;display:grid;place-content:center;justify-items:center;text-align:center;padding:30px}#broken .main{background:#fff;color:#000}
+#wait{height:100%;display:grid;place-content:center;color:#8e8e93;text-align:center;padding:30px}
+#keys{display:flex;gap:8px}
+#keys button{padding:6px 16px}
+#panel{padding:48px 0 60px}
+h1{display:flex;align-items:center;gap:14px;font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0 0 12px}
+h1 svg{width:44px;flex:none}
+h2{font-size:28px;line-height:1.12;letter-spacing:-.015em;font-weight:600;margin:6px 0 10px}
+h3{font-size:19px;font-weight:600;margin:30px 0 4px}
+p{margin:0 0 14px;max-width:62ch}
+.soft{color:var(--soft)}
+[role=tablist]{display:flex;gap:22px;border-bottom:1px solid var(--line);margin:26px 0 24px}
+[role=tab]{border:0;background:none;border-radius:0;padding:8px 0;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+[role=tab][aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+#try{background:var(--card);border-radius:20px;padding:16px 20px;margin:18px 0;font-weight:500}
+#try.done{background:var(--ink);color:#fff}
+#bar{height:4px;background:var(--line);border-radius:2px;margin-bottom:22px}#bar i{display:block;height:100%;background:var(--ink);border-radius:2px;transition:width .3s}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.f b{font-weight:600}.f p{margin:0;color:var(--soft);font-size:15px}
+#said{min-height:48px;border-top:1px solid var(--line);margin-top:28px;padding-top:14px;color:var(--soft)}
+#said b{color:var(--ink);font-weight:600}
+select{height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+input[type=range]{accent-color:var(--ink);width:200px;height:44px}
+[hidden]{display:none!important}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:0 16px}#device{position:static;height:auto;padding-top:20px}#screen{--h:min(680px,150vw)}#panel{padding-top:24px}}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+:root{--bg:#000;--ink:#131415;--card:#fff;--line:#d5d6d7}
+body{overflow:hidden;overscroll-behavior:none}
+main{width:min(100%,520px);height:100vh;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;gap:0}
+#device{position:static;padding:0;gap:0;flex:1;min-height:0;width:100%;height:auto}
+#body{background:black;box-shadow:none;padding:0;width:100%;min-height:0;flex:1;display:grid;place-items:center;container-type:size}
+#screen{height:100%;width:min(100%,55cqh);border-radius:0;-webkit-touch-callout:none;-webkit-user-select:none}
+#body img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;background:#000}
+#keys,#dock{width:100%;display:flex;gap:0;color:white;border-top:1px solid #292929}
+#keys button,#dock button{flex:1;background:none;border:0;border-radius:0;padding:0 6px;min-height:44px;font-size:15px}
+#keys button{color:#bbb}
+#dock button{font-weight:600;min-height:49px;font-size:16px}
+#dock button+button{border-left:1px solid #292929;flex:0 0 30%}
+#dock button:first-child{text-align:left;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tasks:after{content:'⌃';float:right;margin:4px 10px 0 0}
+#sheet{background:#f5f5f6;color:var(--ink);width:min(100%,520px);max-width:100%;max-height:88dvh;margin:auto auto 0;border:none;border-radius:26px 26px 0 0;padding:0 22px calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#sheet::backdrop{background:#0007}
+header{display:flex;align-items:center;gap:10px;background:#f5f5f6;position:sticky;top:0;padding:9px 0;z-index:1}
+header span,#progress,#saved{color:#616268;font-size:14px}
+#close{margin-left:auto;background:none;border:none;padding:0;width:44px}
+#panel{padding:0}#panel>h1,#panel>h1+p{display:none}
+[role=tablist]{margin:0 0 18px;justify-content:space-between;gap:4px}
+#intro button,#review>button,#notes>button{width:100%;margin-top:8px}
+#sheet .main{background:#111;color:#fff}
+#review .row button,#notes .row button{flex:1}
+#progress{margin:0}
+#sheet h2{font-size:27px}
+.field-label{display:block;font-size:13px;color:#616268;margin:8px 0 4px}
+#tester{display:block;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;margin:0 0 12px}
+textarea{display:block;width:100%;padding:12px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;margin:8px 0 6px}
+summary{padding:14px 0;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+button{transition:opacity .15s,transform .15s;touch-action:manipulation}
+button:active{transform:scale(.97);opacity:.7}
+@media(hover:hover){button:hover{opacity:.75}}
+@media(max-height:460px) and (orientation:landscape){main{flex-direction:row}#dock{width:45%;flex-direction:column;justify-content:center}#dock button{flex:none!important}}
+#sheet #close:focus-visible{outline-offset:-5px}
+#dock button:focus-visible{outline-offset:-4px}
+#guide{margin:0 0 12px}
+#resume{width:100%}
+header:focus{outline:none}
+</style>
+</head>
+<body>
+<main>
+<section id="device" aria-label="Simulated phone">
+  <div id="body"><div id="broken" hidden><p>The simulated phone stopped. This is a fault of the browser version.</p><button class="main" onclick="location.reload()">Start it again</button></div><div id="screen"><div id="wait">Starting the app…</div></div></div>
+  <div id="keys"><button data-do="back">Back</button><button data-do="home">Home</button><button data-do="recents">Recent</button><button data-do="power">Lock</button></div>
+</section>
+<nav id="dock" aria-label="Design test">
+  <button id="tasks">Test guide</button>
+  <button id="note">Notes</button>
+</nav>
+<dialog id="sheet" aria-label="LessPhone design test">
+<header tabindex="-1"><strong>LessPhone</strong><span>Design test</span><button id="close" aria-label="Close">✕</button></header>
+<div id="intro">
+<h2>Try a quieter home screen.</h2>
+<p>Explore this simulated Android phone. Tap, hold and swipe as usual. Nothing changes on your iPhone.</p>
+<p>Try seven short tasks. Your notes are saved automatically as you go.</p>
+<button class="main" id="start" disabled>Loading LessPhone…</button>
+<button id="pictures">Review screenshots instead</button>
+</div>
+<div id="review" hidden>
+<p id="progress"></p><h2 id="subject"></h2>
+<p id="mission"></p>
+<button id="openTask" class="main">Try this task</button>
+<div class="row"><button id="previousTask">Previous</button><button id="nextTask">Next task</button></div>
+<button id="features">All features &amp; guided tour</button>
+<button id="feedback">Write a note</button>
+</div>
+<div id="notes" hidden>
+<h2 id="topic"></h2>
+<label class="field-label" for="tester">Your name (optional)</label>
+<input id="tester" type="text" autocomplete="name" placeholder="e.g. Alex">
+<label id="question" for="comment"></label>
+<textarea id="comment" rows="4" placeholder="I expected…"></textarea>
+<p class="soft" id="saved" role="status"></p>
+<button class="main" id="submit">Save &amp; submit feedback</button>
+<div class="row"><button id="share">Share copy</button><button id="copy">Copy all</button></div>
+<details><summary>Review all notes</summary><pre id="report"></pre></details>
+</div>
+<section id="panel">
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101114"/><path d="M21.98 8.49L9.22 16L21.98 23.51" fill="none" stroke="#e6e7ea" stroke-width="5.04" stroke-linecap="round" stroke-linejoin="round"/></svg>LessPhone</h1>
+  <p>This is the app’s own code, running in a simulated phone. Use the mouse like a finger: click, hold, and drag to swipe. You can type on your keyboard, and Esc goes back.</p>
+  <div role="tablist"><button role="tab" id="t-tour" aria-controls="tour" aria-selected="true">Guided tour</button><button role="tab" id="t-all" aria-controls="all" aria-selected="false">All features</button><button role="tab" id="t-sim" aria-controls="sim" aria-selected="false">Simulate</button></div>
+  <div id="tour" role="tabpanel" aria-labelledby="t-tour">
+    <div class="soft" id="count"></div>
+    <h2 id="title"></h2>
+    <div id="bar"><i></i></div>
+    <p id="text"></p>
+    <div id="try" aria-live="polite"></div>
+    <div class="row"><button id="prev">Back a step</button><button id="show">Show me</button><button id="next" class="main">Next</button></div>
+  </div>
+  <div id="all" role="tabpanel" aria-labelledby="t-all" hidden></div>
+  <div id="sim" role="tabpanel" aria-labelledby="t-sim" hidden>
+    <h3>Time</h3><p class="soft">It is <span id="clock"></span> on the phone. Moving ahead triggers whatever would have happened on the way.</p>
+    <div class="row"><button data-do="skip 1">+1 min</button><button data-do="skip 10">+10 min</button><button data-do="skip 60">+1 hour</button><button data-do="days 1">+1 day</button><button data-do="sunday">Next Sunday</button><button data-do="runout" id="runout">End the running time</button></div>
+    <h3>Notifications and calls</h3>
+    <div class="row"><button data-do="notify com.whatsapp|Ana|Are you coming on Friday?">WhatsApp message</button><button data-do="notify com.instagram.android|New likes|37 people liked your photo">Instagram likes</button><button data-do="notify com.google.android.gm|Sign in|Your verification code is 482913">Sign-in code</button><button data-do="call">Incoming call</button></div>
+    <h3>Phone</h3>
+    <div class="row"><label for="language">Language</label><select id="language"><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="fr">Français</option></select></div>
+    <div class="row"><label for="battery">Battery</label><input type="range" id="battery" min="1" max="100" value="58"><span id="level">58%</span></div>
+    <h3>Start over</h3><p class="soft">Changes are forgotten when you do this or reload the page.</p>
+    <div class="row"><button data-do="begin ready">Phone in daily use</button><button data-do="begin fresh">First start</button><button data-do="begin beside">Beside another home screen</button></div>
+  </div>
+  <div id="said" aria-live="polite"></div>
+  <p class="soft" style="font-size:14px">The other apps, Android’s settings and the usage numbers are made up. Android itself is imitated: sound, vibration, floating video and real app links are missing here.</p>
+</section></dialog>
+</main>
+<script src="font.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id)
+const IG = 'com.instagram.android', YT = 'com.google.android.youtube', WA = 'com.whatsapp'
+let now = null, kind = 'ready'
+
+// ---- Orders to the phone, such as "skip 10" ----
+const send = order => {
+  const i = order.indexOf(' '), what = i < 0 ? order : order.slice(0, i), arg = i < 0 ? '' : order.slice(i + 1)
+  if (what === 'begin') kind = arg
+  globalThis.lessphoneSend?.(what, arg)
+}
+/** Most things are shown on the phone in daily use, whatever was open before. */
+const run = orders => {
+  if (kind !== 'ready' && !orders[0].startsWith('begin')) send('begin ready')
+  orders.forEach(send)
+}
+
+const asked = s => s.prompt === 'Ask' || s.page === 'Ask'
+const steps = [
+  { t: 'Home is a list of words', x: 'No icons, badges or feeds. There is a clock, the battery and up to ten apps, plus your screen time today at the bottom.', y: 'Tap Gmail to open it.', go: ['clear'], show: ['launch com.google.android.gm'], ok: s => s.front === 'App' },
+  { t: 'Every way out leads home', x: 'The line at the bottom of the phone is Android’s home gesture. The Home button under the phone does the same.', y: 'Go back home.', show: ['home'], ok: s => s.front === 'Less' },
+  { t: 'Folders open below their name', x: 'A few apps behind one word. A folder takes one place on home, holds up to twelve apps, and only one is open at a time.', y: 'Tap Travel.', go: ['clear'], ok: s => !!s.folder },
+  { t: 'Swipe up to search', x: 'The keyboard is ready at once. Two letters are often enough, and Enter opens the best match. It also finds Android’s settings pages and searches the web.', y: 'Drag up on home, then type “ma” and press Enter.', go: ['clear'], show: ['list search'], ok: s => s.front === 'App' },
+  { t: 'Swipe left for every app', x: 'One alphabetical list of all apps. Drag it down or to the right to put it away.', y: 'Drag left on home.', go: ['clear'], show: ['list all'], ok: s => s.page === 'List' },
+  { t: 'Hold for more', x: 'Hold an app to rename, hide, limit or block it, or to take it off home. Hold and then drag to reorder. Holding an empty spot opens settings.', y: 'Hold WhatsApp for a moment.', go: ['clear'], show: ['menu WhatsApp'], ok: s => s.page.startsWith('Menu') },
+  { t: 'Names show the time left', x: 'Instagram and YouTube are only partly white. The lit part is what is left of today’s limit, and the name goes grey once it is used up.', y: 'Look at Instagram and YouTube on home.', go: ['clear'] },
+  { t: 'A pause before distracting apps', x: 'Apps you marked as distracting do not open at once. A bar runs out first, long enough to change your mind. “Not now” is always the bright button.', y: 'Tap Instagram.', go: ['unslow ' + IG, 'slow ' + IG, 'clear'], ok: asked },
+  { t: 'Then you say how long', x: 'After the pause you choose the time for this visit. After a long session, the next offer is about half as long.', y: 'Wait for the bar, then pick a time.', show: ['launch ' + IG], go: s => asked(s) ? [] : ['launch ' + IG], ok: s => s.running },
+  { t: 'A thin line shows the time left', x: 'It sits at the very top of the app and closes in on its middle. A minute before the end, a short message says so.', y: 'Let the time run out.', b: 'End the time now', show: ['runout'], ok: s => ['TimeUp', 'LimitUp', 'Blocked'].includes(s.prompt) },
+  { t: 'Time’s up', x: 'Closing is one tap on the bright button. More time is small and dim, and gets slower to reach each time you ask for it.', y: 'Close Instagram.', show: ['back'], ok: s => s.front === 'Less' && !s.prompt },
+  { t: 'No way around through a notification', x: 'The same question appears when the app is opened from somewhere else, such as a notification or a link.', y: 'Tap the Instagram notification at the top of the phone.', b: 'Send it again', go: ['clear', 'skip 2', 'quiet off', `notify ${IG}|New likes|37 people liked your photo`], show: [`notify ${IG}|New likes|37 people liked your photo`], ok: s => !!s.prompt },
+  { t: 'Light, Medium, Strict or Custom', x: 'One tap sets all distracting apps up. Light only pauses. Medium adds limits per visit and per day. Strict also blocks the app for 30 minutes after a visit that used up its time.', y: 'Tap Strict.', go: ['clear', 'page Slow'], ok: s => s.level === 'Strict' },
+  { t: 'Block an app right now', x: 'For an hour, four hours, a day, a week or your own time. Taking it back means a 30 second wait first.', y: 'Choose “Block for…”, then a length.', go: ['unslow ' + IG, 'slow ' + IG, 'clear', 'menu Instagram'], ok: s => s.blocked > 0 },
+  { t: 'Calls always get through', x: 'WhatsApp is blocked for an hour now. While it rings or you talk, LessPhone still never stands in front of it.', y: 'Answer the call.', b: 'Ring again', go: ['clear', 'block ' + WA, 'call'], show: ['call'], ok: s => s.call === 'Talking' },
+  { t: 'Limits by the day', x: 'Any app can have its own minutes a day, its own number of visits, and other limits at the weekend.', y: 'Pick an app and give it a limit.', go: ['unslow ' + WA, 'clear', 'page Limits'] },
+  { t: 'Blocked hours', x: 'Chosen apps stay shut at certain times, such as in the evening or at work. There are three suggestions to start from.', y: 'Try one of the suggestions.', go: ['clear', 'page Hours'] },
+  { t: 'Websites count too', x: 'x.com is on the list now, so the browser asks before it opens. LessPhone only looks at the address bar, and only if you allow it.', y: 'Tap x.com in Chrome.', go: ['slow web:x.com', 'clear', 'launch com.android.chrome'], ok: s => !!s.prompt },
+  { t: 'Shorts and Reels on their own', x: 'YouTube is free here, but YouTube Shorts are not. Short videos count as an app of their own.', y: 'Tap Shorts at the bottom of YouTube.', go: ['unslow ' + YT, `slow ${YT}#short`, 'clear', 'launch ' + YT], ok: s => !!s.prompt },
+  { t: 'Notifications arrive together', x: 'They wait and come a few times a day, at 8:00, 13:00 and 19:00 unless you change it. A WhatsApp message was just sent and held back. Sign-in codes and calls are never held.', y: 'Open “Waiting now”.', b: 'Send another', go: ['clear', 'quiet on', 'page Quiet', `notify ${WA}|Ana|Are you coming on Friday?`], show: [`notify ${WA}|Ana|Are you coming on Friday?`], ok: s => s.page.includes('Inbox') },
+  { t: 'Where the time went', x: 'Today and the last seven days, by app. Everything stays on the phone: the app has no internet permission.', y: 'Scroll through the page.', go: ['quiet off', 'clear', 'page Today'] },
+  { t: 'A look back on Sundays', x: 'One line under the clock says how the week compares with the one before. More is no failure and less is no prize.', y: 'It is Sunday on the phone now. Tap the line under the clock.', b: 'To the next Sunday', go: ['clear', 'sunday'], show: ['sunday'], ok: s => s.page.includes('Week') },
+  { t: 'Gestures do what you like', x: 'Swipes, taps on the clock and the shortcuts at the bottom can open the list, an app, the torch, the lock screen and more.', y: 'Give “Swipe right” something to do, then try it on home.', go: ['clear', 'page Gestures'] },
+  { t: 'The first start', x: 'This is a new phone. Six short steps choose your apps, how strict to be, and what LessPhone may see. The access switches lead to an imitation of Android’s settings.', y: 'Go through the setup.', b: 'Start again', go: ['begin fresh'], show: ['begin fresh'], ok: s => s.setup === '' && kind === 'fresh' },
+  { t: 'Or keep your own home screen', x: 'Everything except the home screen also works beside another one. This is still a preview in the app.', y: 'Open LessPhone or Instagram from this home screen.', b: 'Start again', go: ['begin beside'], show: ['begin beside'], ok: s => s.front === 'Less' || !!s.prompt },
+]
+
+// ---- Guided tour ----
+let at = 0, done = false, armed = false, soon = 0
+const draw = () => {
+  const s = steps[at]
+  $('count').textContent = `Step ${at + 1} of ${steps.length}`
+  $('title').textContent = s.t; $('text').textContent = s.x
+  $('bar').firstElementChild.style.width = (at + 1) / steps.length * 100 + '%'
+  $('try').textContent = done ? 'Done. ' + (at === steps.length - 1 ? 'That was the tour.' : 'Go on when you are ready.') : s.y
+  $('try').className = done ? 'done' : ''
+  $('show').hidden = !s.show; $('show').textContent = s.b || 'Show me'
+  $('prev').disabled = !at
+  $('next').textContent = at === steps.length - 1 ? 'Start again' : done || !s.ok ? 'Next' : 'Skip'
+}
+const step = n => {
+  at = n; done = false; armed = false
+  // Only the step you stop at reaches the phone, so quick clicks on Next do not pile up.
+  clearTimeout(soon)
+  soon = setTimeout(() => {
+    const go = steps[at].go
+    if (now && go) run(typeof go === 'function' ? go(now) : go)
+    else if (now && kind !== 'ready') run(['clear'])
+    // What was true before this step does not count for it.
+    soon = setTimeout(() => { armed = true }, 450)
+  }, 180)
+  draw()
+}
+$('next').onclick = () => step((at + 1) % steps.length)
+$('prev').onclick = () => step(at - 1)
+$('show').onclick = () => steps[at].show.forEach(send)
+
+// ---- All features ----
+const all = [
+  ['Home screen', [
+    ['Home', 'Clock, battery, up to ten apps', ['clear']],
+    ['Search', 'Apps, settings pages and the web', ['clear', 'list search']],
+    ['App list', 'Every app from A to Z', ['clear', 'list all']],
+    ['App menu', 'Rename, hide, limit, block', ['clear', 'menu WhatsApp']],
+    ['Folder', 'Its apps, name and limits', ['clear', 'menu Travel']],
+    ['Apps on home', 'Choose them and make folders', ['clear', 'page HomeApps']],
+    ['Gestures and bottom bar', 'What swipes, taps and corners do', ['clear', 'page Gestures']],
+    ['Hidden apps', 'Those you took out of the list', ['clear', 'page More,Hidden']],
+    ['Dots', 'A small mark beside apps with something new', ['quiet off', 'dots on', 'clear', `notify ${WA}|Ana|Are you coming on Friday?`]],
+  ]],
+  ['Focus', [
+    ['Pause and “How long?”', 'Before a distracting app opens', ['unslow ' + IG, 'slow ' + IG, 'clear', 'launch ' + IG]],
+    ['Levels', 'Light, Medium, Strict, Custom', ['clear', 'page Slow']],
+    ['Custom numbers', 'Pause, visit, day, block, time line, closing by itself', ['clear', 'page Slow,Tune']],
+    ['More limits', 'Together, visits, weekend, growing pause', ['clear', 'page Slow,MoreLimits']],
+    ['Daily limits', 'Minutes a day for any app', ['clear', 'page Limits']],
+    ['Blocked app', 'Spotify is blocked for an hour here', ['block com.spotify.music', 'clear', 'launch com.spotify.music']],
+    ['Blocked hours', 'Evening, morning, work or your own', ['clear', 'page Hours']],
+    ['Websites', 'The pause for x.com in a browser tab', ['slow web:x.com', 'clear', 'launch com.android.chrome|x.com']],
+    ['Short videos', 'Shorts limited, YouTube free', ['unslow ' + YT, `slow ${YT}#short`, 'clear', `launch ${YT}|short`]],
+    ['Grouped notifications', 'Times, apps and people', ['clear', 'page Quiet']],
+    ['Waiting notifications', 'What is held back now', ['quiet on', `notify ${WA}|Ana|Are you coming on Friday?`, 'clear', 'page Quiet,Inbox']],
+    ['Screen time', 'Today and the last seven days', ['clear', 'page Today']],
+    ['The week', 'Compared with the week before', ['clear', 'page Today,Week']],
+  ]],
+  ['Everything else', [
+    ['Settings', 'The first page', ['clear', 'page ']],
+    ['More settings', 'Status bar, vibration, slow to loosen and more', ['clear', 'page More']],
+    ['Permissions', 'What LessPhone may see, and why', ['clear', 'page More,Permissions']],
+    ['Phone settings', 'Shortcuts to Android’s own pages', ['clear', 'page More,Phone']],
+    ['Backup', 'Save and restore. Here it lasts until you reload', ['clear', 'page More,Backup']],
+    ['Problem report', 'Made on the phone, sent by you', ['clear', 'page More,Report']],
+    ['About', 'Version and licences', ['clear', 'page More,About']],
+    ['Setup guide', 'The first start', ['begin fresh']],
+    ['Beside another home screen', 'Limits without the home screen', ['begin beside']],
+  ]],
+]
+$('all').innerHTML = all.map(([name, list], i) => `<h3>${name}</h3>` + list.map(([t, x], j) => `<div class="f"><div><b>${t}</b><p>${x}</p></div><button data-f="${i},${j}" aria-label="Show ${t}">Show</button></div>`).join('')).join('')
+$('all').onclick = e => { const f = e.target.dataset.f; if (f) { const [i, j] = f.split(','); run(all[i][1][j][2]) } }
+
+const tabs = [...document.querySelectorAll('[role=tab]')]
+const tab = t => tabs.forEach(o => { const on = o === t; o.setAttribute('aria-selected', on); o.tabIndex = on ? 0 : -1; $(o.getAttribute('aria-controls')).hidden = !on })
+tabs.forEach((t, i) => { t.onclick = () => tab(t); t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; tab(n); n.focus() } } })
+tab(tabs[0])
+
+document.addEventListener('click', e => { const o = e.target.closest?.('[data-do]')?.dataset.do; if (o) send(o) })
+$('language').onchange = e => send('language ' + e.target.value)
+$('battery').oninput = e => { $('level').textContent = e.target.value + '%'; send('battery ' + e.target.value) }
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('sheet').open) { e.preventDefault(); e.stopImmediatePropagation(); send('back') } }, true)
+
+// ---- What the phone says about itself ----
+let said = ''
+globalThis.lessphoneState = text => {
+  const first = !now
+  now = JSON.parse(text)
+  $('clock').textContent = now.clock
+  $('runout').disabled = !now.running
+  if (now.said !== said) { said = now.said; $('said').innerHTML = said ? '<b>Just now</b><br>' : ''; $('said').append(said) }
+  if (first) { step(0); ready() }
+  else if (armed && !done && steps[at].ok?.(now)) { done = true; draw() }
+}
+draw()
+
+const tasks = [
+  ['Home','home','Find Gmail, open it and get back home. Then try opening Travel.','What did you notice first? Was anything hard to find?', ['clear']],
+  ['Opening Instagram','ask-limit','Try opening Instagram for five minutes. Watch what happens before it opens.','How did the pause feel? Was the choice clear?', ['unslow '+IG,'slow '+IG,'clear','launch '+IG]],
+  ['Time’s up','time-up','Your session just ended. Try to close the app, then consider how you would ask for more time.','Which action stood out? What would you change?', ['runout']],
+  ['Blocked apps','blocked','Try opening Spotify while it’s blocked. Figure out when you can use it again.','Could you tell why the app was blocked?', ['block com.spotify.music','clear','launch com.spotify.music']],
+  ['Websites','website','Try visiting x.com. Decide whether to stay or leave.','Does the website pause make sense here?', ['slow web:x.com','clear','launch com.android.chrome|x.com']],
+  ['Notifications','quiet','Find the WhatsApp message waiting for you. Check when messages will arrive.','Would you trust this with important messages? Why?', ['quiet on','notify com.whatsapp|Ana|Are you coming on Friday?','clear','page Quiet']],
+  ['Weekly report','week','Find what changed since last week. Decide what you would do differently.','What did the report tell you? What would make it more useful?', ['clear','page Today,Week']]
+]
+const sheet = $('sheet'), views = ['intro','review','notes','panel']
+let index=0, active=0, topic='', still=false, custom='', entries={}, persistent=true
+const key='lessphone-design-v1', idKey='lessphone-design-id-v1', nameKey='lessphone-design-name-v1'
+let sessionId='', testerName='', saveTimer=0, saveStatus=''
+try {
+  entries=JSON.parse(localStorage.getItem(key)||'{}')
+  sessionId=localStorage.getItem(idKey)||''
+  if(!sessionId){
+    sessionId=(globalThis.crypto?.randomUUID?.()||('t-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)))
+    localStorage.setItem(idKey,sessionId)
+  }
+  testerName=localStorage.getItem(nameKey)||''
+} catch {
+  persistent=false
+  sessionId='t-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)
+}
+const display = id => {
+  for (const view of views) $(view).hidden=view!==id
+  if(!sheet.open) sheet.showModal()
+  sheet.scrollTop=0
+}
+function ready(){
+  if(still)return
+  $('start').disabled=false
+  $('start').textContent='Start testing'
+}
+const photo=document.createElement('img')
+photo.hidden=true
+$('body').append(photo)
+function fallback(){
+  if(now || still) return
+  $('start').textContent='Live preview unavailable'
+  $('intro').querySelector('p').textContent='This browser couldn’t start the simulation. You can still review seven screens and save your notes.'
+}
+setTimeout(fallback,25000)
+function review(n){
+  index=n
+  const [name,,task,question]=tasks[index]
+  $('progress').textContent=(still?'Screen ':'Task ')+(index+1)+' of '+tasks.length
+  $('subject').textContent=name
+  $('mission').textContent=still?question:index===2 && !now.running && now.prompt!=='TimeUp'?'Choose a duration for Instagram, then tap the guide below the phone to end the session. Try closing Instagram.':task
+  $('previousTask').disabled=!index
+  $('nextTask').textContent=index===tasks.length-1?'Finish':'Next task'
+  $('openTask').textContent=still?'View screenshot':'Try this task'
+  $('features').hidden=still
+  display('review')
+}
+function launchTask(){
+  active=index
+  custom=''
+  const [name,image,,,orders]=tasks[index]
+  $('tasks').textContent=(index+1)+' / 7  ·  '+name
+  if(still){
+    photo.src='screens/'+image+'.webp'
+    photo.alt=name+' screenshot'
+    photo.hidden=false
+  }else if(index===2 && !now.running && now.prompt!=='TimeUp'){
+    // A real session is needed for runout. Let the tester choose a duration first.
+    run(tasks[1][4])
+    $('tasks').textContent='Pick a time, then tap here'
+    custom='End session'
+  }else if(index!==2 || now.running) run(orders)
+  sheet.close()
+}
+$('pictures').onclick=()=>{
+  still=true
+  $('broken').hidden=true
+  $('keys').hidden=true
+  $('screen').style.visibility='hidden'
+  review(0)
+}
+$('start').onclick=()=>review(0)
+$('previousTask').onclick=()=>review(index-1)
+$('nextTask').onclick=()=>index===tasks.length-1?notes('Overall'):review(index+1)
+$('openTask').onclick=launchTask
+$('tasks').onclick=()=>{
+  if(custom==='End session' && now.running){index=active;launchTask();return}
+  if(custom && custom!=='End session') display('panel')
+  else if(now||still) review(active)
+  else display('intro')
+}
+$('features').onclick=()=>display('panel')
+$('close').onclick=()=>sheet.close()
+sheet.addEventListener('click',e=>{if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top)sheet.close()})
+function extra(name){
+  custom=name
+  $('tasks').textContent='Explore · '+name
+  sheet.close()
+}
+$('all').addEventListener('click',e=>{
+  if(e.target.dataset.f){
+    const [i,j]=e.target.dataset.f.split(',')
+    extra(all[i][1][j][0])
+  }
+})
+$('sim').addEventListener('click',e=>{if(e.target.closest('[data-do]'))extra('Simulate')})
+for(const id of ['next','prev','show']) $(id).addEventListener('click',()=>extra(steps[at].t))
+for(const [id,title,action] of [['guide','Design tasks',()=>review(index)],['resume','Try on phone',()=>extra(steps[at].t)]]){
+  const button=document.createElement('button')
+  button.textContent=title
+  button.onclick=action
+  if(id==='guide') $('panel').prepend(button)
+  else $('tour').append(button)
+}
+const report=()=>{
+  const head=testerName?'LessPhone · Design test ('+testerName+')':'LessPhone · Design test'
+  return [head,...Object.entries(entries).map(([name,value])=>name+'\n'+value)].join('\n\n')
+}
+async function syncFeedback(submitted=false){
+  if(!Object.keys(entries).length && !submitted) return
+  saveStatus='Saving…'
+  refresh()
+  try{
+    const res=await fetch('/api/feedback',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        id:sessionId,
+        tester:testerName,
+        entries,
+        submitted,
+        engine:still?'screenshots':(globalThis.lessphoneEngine||'unknown'),
+        screen:window.innerWidth+'x'+window.innerHeight
+      })
+    })
+    if(!res.ok) throw new Error('HTTP '+res.status)
+    saveStatus=submitted?'Feedback saved! Thanks for testing.':'Saved automatically.'
+  }catch{
+    saveStatus=persistent?'Saved on this device (offline).':'Could not save right now. Try Copy all.'
+  }
+  refresh()
+}
+function scheduleSave(){
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(()=>syncFeedback(false),650)
+}
+function refresh(){
+  const count=Object.keys(entries).length
+  $('saved').textContent=saveStatus||(count?'Notes save automatically as you type.':'Write a note and it will be saved automatically.')
+  $('report').textContent=report()
+  $('submit').disabled=$('share').disabled=$('copy').disabled=!count
+  $('note').textContent='Notes'+(count?' ('+count+')':'')
+}
+function notes(name){
+  topic=name
+  $('topic').textContent=name
+  $('tester').value=testerName
+  $('question').textContent=tasks.find(t=>t[0]===name)?.[3] || 'What worked well? What would you change first?'
+  $('comment').value=entries[topic]||''
+  refresh()
+  display('notes')
+}
+$('feedback').onclick=()=>notes(tasks[index][0])
+$('note').onclick=()=>notes(custom && custom!=='End session'?custom:tasks[active][0])
+$('tester').oninput=e=>{
+  testerName=e.target.value.trim()
+  try{localStorage.setItem(nameKey,testerName)}catch{}
+  if(Object.keys(entries).length) scheduleSave()
+  refresh()
+}
+$('comment').oninput=e=>{
+  const value=e.target.value.trim()
+  if(value) entries[topic]=value
+  else delete entries[topic]
+  try{localStorage.setItem(key,JSON.stringify(entries))}catch{persistent=false}
+  saveStatus='Saving…'
+  refresh()
+  scheduleSave()
+}
+$('submit').onclick=()=>syncFeedback(true)
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(report());$('saved').textContent='Copied. Paste your notes into a message.'}
+  catch{$('report').parentElement.open=true;$('saved').textContent='Select and copy the notes below.'}
+}
+$('share').onclick=async()=>{
+  if(!navigator.share)return $('copy').click()
+  try{await navigator.share({text:report()})}
+  catch(e){if(e.name!=='AbortError')$('saved').textContent='Sharing unavailable. Try Copy all.'}
+}
+refresh()
+display('intro')
+
+// ---- The mouse is a finger: Compose only scrolls and flings for touch ----
+let finger = null
+const canvas = () => $('screen').firstElementChild?.querySelector('*')?.shadowRoot?.querySelector('canvas') ?? [...$('screen').querySelectorAll('*')].map(e => e.shadowRoot?.querySelector('canvas')).find(Boolean)
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) document.addEventListener(type, e => {
+  if (!e.isTrusted || e.pointerType !== 'mouse') return
+  const over = $('screen').contains(e.target)
+  if (!over && finger === null) return
+  if (over || finger !== null) e.stopImmediatePropagation()
+  const c = canvas()
+  if (!c) return
+  if (type === 'pointerdown') { if (e.button) return; finger = e.pointerId }
+  if (finger === null) return
+  c.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerId: e.pointerId, pointerType: 'touch', isPrimary: true, clientX: e.clientX, clientY: e.clientY, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, pressure: type === 'pointerup' ? 0 : .5 }))
+  if (type === 'pointerup' || type === 'pointercancel') finger = null
+}, true)
+
+// ---- Load the right build: Kotlin/JS for Safari & iOS, WasmJS (with JS fallback) elsewhere ----
+const broken = e => { if (now && /layout state|out of range|RuntimeError|Exception/.test(String(e.message ?? e.reason))) $('broken').hidden = false }
+addEventListener('error', broken); addEventListener('unhandledrejection', broken)
+const fail = why => { fallback(); console.error(why); const w = $('wait'); if (w) w.textContent = 'The app could not start here. You can still review the screenshots.' }
+
+const isWebKit = (() => {
+  const ua = navigator.userAgent || ''
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/.test(ua)
+  return ios || safari
+})()
+
+const hasWasmGC = (() => {
+  try {
+    if (typeof WebAssembly !== 'object' || typeof WebAssembly.validate !== 'function') return false
+    // Minimal valid WasmGC module (struct type)
+    return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0]))
+  } catch { return false }
+})()
+
+const loadBundle = (file, engine) => new Promise((resolve, reject) => {
+  globalThis.lessphoneEngine = engine
+  const s = document.createElement('script')
+  s.src = file
+  s.onload = resolve
+  s.onerror = () => reject(new Error('Failed to load ' + file))
+  document.body.append(s)
+})
+
+let triedFallback = false
+const startJs = () => loadBundle('lessphone-js.js', 'js').catch(fail)
+
+addEventListener('unhandledrejection', e => {
+  if (!now) {
+    if (!triedFallback && globalThis.lessphoneEngine === 'wasm') {
+      triedFallback = true
+      console.warn('WasmJS failed, falling back to Kotlin/JS:', e.reason)
+      startJs()
+    } else {
+      fail(e.reason)
+    }
+  }
+})
+
+if (isWebKit || !hasWasmGC) {
+  startJs()
+} else {
+  loadBundle('lessphone.js', 'wasm').catch(() => {
+    if (!triedFallback) { triedFallback = true; startJs() }
+  })
+}
+}
+</script>
+</body>
+</html>
