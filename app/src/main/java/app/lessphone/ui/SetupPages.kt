@@ -68,7 +68,7 @@ class SetupActions(
 
 /** The first start, one question a page. Can be taken again from settings. */
 @Composable
-fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<String>, access: Boolean, isHome: Boolean, protected: Boolean, act: SetupActions) {
+fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<String>, access: Boolean, isHome: Boolean, protected: Boolean, free: Boolean, act: SetupActions) {
     val slowed = prefs.slowed(slowable)
     when (step) {
         SetupStep.Welcome -> Frame(
@@ -79,6 +79,7 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
             item { Point(stringResource(R.string.setup_point_pause), stringResource(R.string.setup_point_pause_note)) }
             item { Point(stringResource(R.string.setup_point_limits), stringResource(R.string.setup_point_limits_note)) }
             item { Point(stringResource(R.string.setup_point_private), stringResource(R.string.setup_point_private_note)) }
+            if (free) item { Point(stringResource(R.string.setup_point_free), stringResource(R.string.setup_point_free_note)) }
         }
 
         SetupStep.HomeApps -> {

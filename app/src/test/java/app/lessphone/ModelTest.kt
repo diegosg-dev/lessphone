@@ -106,8 +106,11 @@ class ModelTest {
     private fun day(ago: Long, ms: Long) = Day(LocalDate.now().minusDays(ago).toString(), mapOf("ig" to AppDay(1, ms)))
 
     /** A model of its own whose file work only happens when [disk] is run. */
-    private fun fresh(disk: ArrayDeque<Runnable> = ArrayDeque()) =
-        LauncherModel(context, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), java.util.concurrent.Executor { disk.add(it) }.asCoroutineDispatcher())
+    private fun fresh(disk: ArrayDeque<Runnable> = ArrayDeque()): LauncherModel {
+        // The app's own model reads the same file on the side, and a read during a write can undo it.
+        model.usage.past
+        return LauncherModel(context, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), java.util.concurrent.Executor { disk.add(it) }.asCoroutineDispatcher())
+    }
 
     private fun ArrayDeque<Runnable>.run() { while (isNotEmpty()) removeFirst().run() }
 

@@ -517,4 +517,46 @@
         <item quantity="many">Chaque visite du jour ajoute %1$d secondes à la pause avant la suivante, jusqu’à une minute.</item>
         <item quantity="other">Chaque visite du jour ajoute %1$d secondes à la pause avant la suivante, jusqu’à une minute.</item>
     </plurals>
+
+    <string name="plan">Formule</string>
+    <string name="plan_monthly">Mensuelle</string>
+    <string name="plan_yearly">Annuelle</string>
+    <string name="plan_lifetime">À vie</string>
+    <plurals name="free_days_short">
+        <item quantity="one">%1$d jour gratuit</item>
+        <item quantity="many">%1$d jours gratuits</item>
+        <item quantity="other">%1$d jours gratuits</item>
+    </plurals>
+    <plurals name="free_days">
+        <item quantity="one">Encore %1$d jour gratuit</item>
+        <item quantity="many">Encore %1$d jours gratuits</item>
+        <item quantity="other">Encore %1$d jours gratuits</item>
+    </plurals>
+    <string name="free_note">Tout est activé. Rien n’est débité à la fin des jours gratuits. Vous choisissez vous-même une formule, ou vous gardez l’écran d’accueil gratuitement.</string>
+    <string name="free_over">Vos 7 jours gratuits sont terminés</string>
+    <string name="free_over_note">L’écran d’accueil, la liste des applis et les notifications groupées fonctionnent toujours. Les pauses, les limites et les blocages sont désactivés jusqu’à ce que vous choisissiez une formule. Vos choix sont conservés.</string>
+    <string name="home_free_over">Jours gratuits terminés. Sans limites</string>
+    <string name="plan_has_monthly">Vous avez la formule mensuelle</string>
+    <string name="plan_has_yearly">Vous avez la formule annuelle</string>
+    <string name="plan_has_lifetime">Vous avez LessPhone à vie</string>
+    <string name="plan_all_on">Tout est activé.</string>
+    <string name="plan_still_renews">Tout est activé. Votre abonnement se renouvelle encore : annulez-le dans Google Play. Vous n’en avez plus besoin.</string>
+    <string name="plan_choose">Choisir une formule</string>
+    <string name="plan_instead">Ou payer une seule fois</string>
+    <string name="plan_monthly_note">Se renouvelle chaque mois jusqu’à l’annulation dans Google Play.</string>
+    <string name="plan_yearly_note">Se renouvelle chaque année jusqu’à l’annulation dans Google Play.</string>
+    <string name="plan_lifetime_note">Un seul paiement. Rien ne se renouvelle.</string>
+    <string name="plan_switch_note">Un seul paiement. Votre abonnement ne s’arrête pas tout seul : annulez-le ensuite.</string>
+    <string name="plan_asking">Demande des prix à Google Play…</string>
+    <string name="plan_unreachable">Google Play ne peut pas afficher les formules pour le moment. Vérifiez la connexion et que vous êtes connecté à Google Play.</string>
+    <string name="try_again">Réessayer</string>
+    <string name="plan_pending">Google Play attend encore votre paiement. La formule commence dès qu’il arrive.</string>
+    <string name="plan_failed">Le paiement n’a pas abouti. Vous pouvez réessayer.</string>
+    <string name="plan_manage">Modifier ou annuler</string>
+    <string name="plan_manage_note">Ouvre vos abonnements dans Google Play.</string>
+    <string name="plan_restore">Restaurer un achat</string>
+    <string name="plan_restore_note">Pour une formule achetée auparavant ou sur un autre téléphone avec le même compte Google.</string>
+    <string name="plan_private">Google Play s’occupe du paiement. LessPhone demande seulement à l’appli Google Play de ce téléphone quelle formule vous avez. Il n’a toujours pas accès à Internet.</string>
+    <string name="setup_point_free">Gratuit pendant 7 jours</string>
+    <string name="setup_point_free_note">Ensuite, vous choisissez une formule ou gardez l’écran d’accueil gratuitement. Rien n’est débité automatiquement.</string>
 </resources>

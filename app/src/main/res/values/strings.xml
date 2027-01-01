@@ -499,4 +499,45 @@
         <item quantity="one">Every visit today adds %1$d second to the pause before the next one, up to a minute.</item>
         <item quantity="other">Every visit today adds %1$d seconds to the pause before the next one, up to a minute.</item>
     </plurals>
+
+    <string name="plan">Plan</string>
+    <string name="plan_monthly">Monthly</string>
+    <string name="plan_yearly">Yearly</string>
+    <string name="plan_lifetime">Lifetime</string>
+    <plurals name="free_days_short">
+        <item quantity="one">%1$d day free</item>
+        <item quantity="other">%1$d days free</item>
+    </plurals>
+    <plurals name="free_days">
+        <item quantity="one">Free for %1$d more day</item>
+        <item quantity="other">Free for %1$d more days</item>
+    </plurals>
+    <string name="free_note">Everything is on. You are not charged when the free days end. You choose a plan yourself, or keep the home screen for free.</string>
+    <string name="free_over">Your 7 free days are over</string>
+    <string name="free_over_note">Your home screen, app list and grouped notifications keep working. Pauses, limits and blocks are off until you choose a plan. Your choices are saved.</string>
+    <!-- On a button of one line on home: about 45 characters fit on a small phone. -->
+    <string name="home_free_over">Free days are over. Limits are off</string>
+    <string name="plan_has_monthly">You have the monthly plan</string>
+    <string name="plan_has_yearly">You have the yearly plan</string>
+    <string name="plan_has_lifetime">You have LessPhone for good</string>
+    <string name="plan_all_on">Everything is on.</string>
+    <string name="plan_still_renews">Everything is on. Your subscription still renews, so cancel it in Google Play. You don’t need it any more.</string>
+    <string name="plan_choose">Choose a plan</string>
+    <string name="plan_instead">Or pay once</string>
+    <string name="plan_monthly_note">Renews every month until you cancel in Google Play.</string>
+    <string name="plan_yearly_note">Renews every year until you cancel in Google Play.</string>
+    <string name="plan_lifetime_note">Paid once. Nothing renews.</string>
+    <string name="plan_switch_note">Paid once. Your subscription doesn’t stop by itself, so cancel it afterwards.</string>
+    <string name="plan_asking">Asking Google Play for the prices…</string>
+    <string name="plan_unreachable">Google Play can’t show the plans right now. Check your connection and that you are signed in to Google Play.</string>
+    <string name="try_again">Try again</string>
+    <string name="plan_pending">Google Play is still waiting for your payment. The plan starts once it arrives.</string>
+    <string name="plan_failed">The payment didn’t go through. You can try again.</string>
+    <string name="plan_manage">Change or cancel</string>
+    <string name="plan_manage_note">Opens your subscriptions in Google Play.</string>
+    <string name="plan_restore">Restore a purchase</string>
+    <string name="plan_restore_note">For a plan you bought before or on another phone with the same Google account.</string>
+    <string name="plan_private">Google Play handles the payment. LessPhone only asks the Google Play app on this phone which plan you have. It still has no internet access.</string>
+    <string name="setup_point_free">Free for 7 days</string>
+    <string name="setup_point_free_note">Then you choose a plan, or keep the home screen for free. Nothing is charged by itself.</string>
 </resources>

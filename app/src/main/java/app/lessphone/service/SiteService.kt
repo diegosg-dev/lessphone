@@ -22,7 +22,7 @@ class SiteService : InsideService() {
 
     override fun watches(pkg: String?) = Browser.of(pkg) != null && limited().isNotEmpty()
 
-    private fun limited() = model.prefs.value.rules.limited.filterTo(HashSet()) { Site.of(it) != null }
+    private fun limited() = model.rulesInForce.limited.filterTo(HashSet()) { Site.of(it) != null }
 
     override fun lookInto(root: AccessibilityNodeInfo, pkg: String) {
         val browser = Browser.of(pkg) ?: return

@@ -36,6 +36,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.lessphone.core.Act
 import app.lessphone.core.AppEntry
+import app.lessphone.core.Offers
+import app.lessphone.core.Plan
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Rules
@@ -54,6 +56,8 @@ import java.io.InputStream
 import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -69,6 +73,20 @@ class MainActivity : ComponentActivity(), LauncherHost {
     override val usageDay get() = model.usageDay
     override val waiting get() = model.waiting
     override val exempt get() = model.exempt
+
+    override val pass get() = model.pass
+    override val offers: StateFlow<Offers> get() = model.shop?.offers ?: noOffers
+    private val noOffers = MutableStateFlow(Offers())
+    override fun openShop() { model.shop?.openPage() }
+    override fun closeShop() { model.shop?.closePage() }
+    override fun checkShop() { model.shop?.check() }
+    override fun buy(plan: Plan) { model.shop?.buy(this, plan) }
+    override fun managePlan() {
+        val plan = model.pass.value?.owned?.firstOrNull { it.renews }
+        val page = Uri.parse("https://play.google.com/store/account/subscriptions").buildUpon()
+        if (plan != null) page.appendQueryParameter("sku", plan.id).appendQueryParameter("package", packageName)
+        model.open(Intent(Intent.ACTION_VIEW, page.build()))
+    }
 
     private var backupDone: ((Boolean) -> Unit)? = null
     private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -140,6 +158,7 @@ class MainActivity : ComponentActivity(), LauncherHost {
         QuietService.reconnect(this)
         // Shortcuts are only visible to the home app, so becoming it can add entries.
         model.refreshIfStale()
+        model.shop?.checkIfStale()
     }
 
     override fun onNewIntent(intent: Intent) {

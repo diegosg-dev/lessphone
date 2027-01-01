@@ -26,6 +26,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Folders on home, and the next alarm under the date | built |
 | Backup and restore to a file | built |
 | Android 8 and later, tablets, foldables | built |
+| Seven days free, then a plan through Google Play; home stays free | built, needs a test purchase in Google Play |
 | English, Spanish, Portuguese, German and French | built, translations need a native reader |
 | Two weeks of daily use on real Samsung, Pixel and Xiaomi phones | open |
 

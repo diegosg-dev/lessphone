@@ -85,6 +85,9 @@ dependencies {
     implementation(libs.profileinstaller)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
+    implementation(libs.billing)
+    // LessPhone has no fragments. Google's library asks for a version from 2018 that does not get along with activity results.
+    constraints { implementation(libs.fragment) }
 
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))
@@ -103,6 +106,8 @@ val allowedPermissions = setOf(
     "android.permission.VIBRATE",
     "android.permission.QUERY_ADVANCED_PROTECTION_MODE",
     "com.android.alarm.permission.SET_ALARM",
+    // Only for asking the Google Play app about plans. What its library would add for the internet is taken out in the manifest.
+    "com.android.vending.BILLING",
 )
 
 abstract class CheckPrivacy : DefaultTask() {

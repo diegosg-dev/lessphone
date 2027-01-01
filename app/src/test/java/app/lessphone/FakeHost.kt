@@ -5,6 +5,9 @@ import app.lessphone.core.AppEntry
 import app.lessphone.core.Catalog
 import app.lessphone.core.Day
 import app.lessphone.core.Limits
+import app.lessphone.core.Offers
+import app.lessphone.core.Pass
+import app.lessphone.core.Plan
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Review
@@ -34,7 +37,14 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     override val usageDay = MutableStateFlow(Day())
     override val waiting = MutableStateFlow<Set<String>>(emptySet())
     override val exempt = setOf(entry("Contacts").pkg)
+    override val pass = MutableStateFlow<Pass?>(null)
+    override val offers = MutableStateFlow(Offers())
     val log = mutableListOf<String>()
+    override fun openShop() { log += "shop" }
+    override fun closeShop() { log += "shop closed" }
+    override fun checkShop() { log += "check shop" }
+    override fun buy(plan: Plan) { log += "buy $plan" }
+    override fun managePlan() { log += "manage" }
     var use = AppDay()
     var quiet = true
     var heldItems = emptyList<Held>()

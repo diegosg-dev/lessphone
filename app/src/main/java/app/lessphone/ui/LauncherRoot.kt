@@ -61,6 +61,9 @@ import app.lessphone.core.Feed
 import app.lessphone.core.Folder
 import app.lessphone.core.Hours
 import app.lessphone.core.Level
+import app.lessphone.core.Offers
+import app.lessphone.core.Pass
+import app.lessphone.core.Plan
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Quiet
@@ -90,6 +93,17 @@ interface LauncherHost {
     val waiting: StateFlow<Set<String>>
     /** Packages that no limit may touch. */
     val exempt: Set<String>
+
+    /** The free days or a plan. Null where nothing is sold. */
+    val pass: StateFlow<Pass?>
+    val offers: StateFlow<Offers>
+    /** Google Play is only connected while the plan page is open. */
+    fun openShop()
+    fun closeShop()
+    fun checkShop()
+    fun buy(plan: Plan)
+    /** Google Play's own page for changing or cancelling a subscription. */
+    fun managePlan()
 
     /** Wall-clock time. */
     fun now(): Long
@@ -177,7 +191,7 @@ private sealed interface Layer {
     data class Setup(val step: SetupStep) : Page { override val depth = step.ordinal - SetupStep.entries.size }
     data class Sub(val target: SettingsTarget) : Page {
         override val depth = when (target) {
-            SettingsTarget.Gestures, SettingsTarget.HomeApps, SettingsTarget.More -> 2
+            SettingsTarget.Gestures, SettingsTarget.HomeApps, SettingsTarget.Plan, SettingsTarget.More -> 2
             SettingsTarget.SlowApps, SettingsTarget.Tune, SettingsTarget.MoreLimits, SettingsTarget.QuietApps, SettingsTarget.Inbox, SettingsTarget.Week -> 4
             else -> 3
         }
@@ -232,6 +246,8 @@ fun LauncherRoot(
     val catalog by host.catalog.collectAsStateWithLifecycle()
     val usageDay by host.usageDay.collectAsStateWithLifecycle()
     val waiting by host.waiting.collectAsStateWithLifecycle()
+    val pass by host.pass.collectAsStateWithLifecycle()
+    val offers by host.offers.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val panes = remember { PaneState(scope) }
     val layers = remember { mutableStateListOf<Layer>() }
@@ -360,6 +376,9 @@ fun LauncherRoot(
         }
     }
 
+    /** The free days are over and there is no plan, so nothing is limited. */
+    fun lapsed() = host.pass.value?.holds(host.now()) == false
+
     /** The launcher can ask by itself, but only the service can tell when time is up. */
     fun applyLimits(change: (Rules) -> Rules, after: () -> Unit = {}) {
         val before = host.prefs.value.chosen.limited
@@ -367,6 +386,11 @@ fun LauncherRoot(
         val added = host.prefs.value.chosen.limited - before
         // The first start has a page of its own for that.
         if (host.prefs.value.setupStep != null) return after()
+        // Saved, but it only starts with a plan.
+        if (added.isNotEmpty() && lapsed()) {
+            go(SettingsTarget.Plan)
+            return after()
+        }
         // The first access goes on top, so it is asked for first and the second only after it.
         if (added.any { Feed.of(it) != null }) needShorts()
         // One that is installed as an app is noticed without looking into the browser.
@@ -399,7 +423,7 @@ fun LauncherRoot(
     fun missesSites(rules: Rules) = !sitesEnabled && catalog.sites(rules.limited).isNotEmpty()
 
     @Composable
-    fun off() = listOfNotNull(
+    fun off() = if (lapsed()) listOf(Notice(stringResource(R.string.home_free_over)) { go(SettingsTarget.Plan) }) else listOfNotNull(
         if (missesShorts(prefs.chosen)) Notice(stringResource(R.string.shorts_off), ::needShorts) else null,
         if (missesSites(prefs.chosen)) Notice(stringResource(R.string.sites_off), ::needSites) else null,
     )
@@ -494,6 +518,7 @@ fun LauncherRoot(
     val limitsOff = !accessEnabled && prefs.rules.limited.isNotEmpty()
     val notice = when {
         !isDefaultHome -> Notice(stringResource(R.string.make_default), host::requestDefaultHome)
+        remember(info.time, visits, pass) { lapsed() } -> if (prefs.rules.limited.isEmpty()) null else Notice(stringResource(R.string.home_free_over)) { go(SettingsTarget.Plan) }
         limitsOff -> Notice(stringResource(R.string.limits_off), ::needAccess)
         // One at a time: once the first is fixed, the next one shows.
         missesShorts(prefs.rules) -> Notice(stringResource(R.string.home_shorts_off), ::needShorts)
@@ -572,11 +597,11 @@ fun LauncherRoot(
                     // As big as any page. An empty home would have pages grow out of its corner.
                     Layer.Home -> Spacer(Modifier.fillMaxSize())
                     Layer.Settings -> SettingsPage(
-                        prefs, catalog, accessEnabled, quietAllowed, today?.ms,
+                        prefs, catalog, accessEnabled, quietAllowed, today?.ms, pass, host.now(),
                         open = ::go, change = changeLimits, onKeep = keepStrict, onBack = ::back,
                     )
                     is Layer.Setup -> SetupPage(
-                        shown.step, prefs, catalog, slowable, accessEnabled, isDefaultHome, remember { host.isProtected() }, setupActions,
+                        shown.step, prefs, catalog, slowable, accessEnabled, isDefaultHome, remember { host.isProtected() }, free = pass?.plan == null && pass != null, setupActions,
                     )
                     is Layer.Sub -> when (shown.target) {
                         SettingsTarget.Gestures -> GesturesPage(prefs, catalog, host::update, { layers.add(Layer.ActionFor(it)) }, ::back)
@@ -608,6 +633,9 @@ fun LauncherRoot(
                             },
                             keepStrict, ::back,
                         )
+                        SettingsTarget.Plan -> pass?.let {
+                            PlanPage(it, offers, host.now(), host::openShop, host::closeShop, host::buy, host::checkShop, host::managePlan, ::back)
+                        }
                         SettingsTarget.More -> MoreSettingsPage(prefs, accessEnabled, host::update, ::go, onSetup = { layers.clear(); setup(SetupStep.Welcome) }, ::back)
                         SettingsTarget.Slow -> SlowPage(
                             prefs, catalog, slowable, off(), quietAllowed, onQuiet = { withQuiet { } },
@@ -793,7 +821,10 @@ fun LauncherRoot(
                     }
                     is Layer.Block -> BlockForm(
                         panel.name, panel.places, prefs, remember { host.now() }, ::custom,
-                        onBlock = { ms -> layers.remove(panel); applyLimits({ it.withBlock(panel.places, host.now() + ms) }) },
+                        onBlock = { ms ->
+                            layers.remove(panel)
+                            if (lapsed()) go(SettingsTarget.Plan) else applyLimits({ it.withBlock(panel.places, host.now() + ms) })
+                        },
                         // BlockForm already waited UNBLOCK_WAIT seconds before offering Unblock.
                         onUnblock = { layers.remove(panel); applyLimits({ it.withoutBlock(panel.places) }) },
                         onClose = ::back,

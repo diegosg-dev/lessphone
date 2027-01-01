@@ -25,6 +25,9 @@ Let notifications wait and arrive together, a few times a day. Calls, alarms, na
 YOURS
 One calm look, with gestures you can set yourself. No ads, no account, and no internet permission: nothing can leave your phone.
 
+FREE FOR 7 DAYS
+Everything is on for a week, without choosing a plan first. After that, pay monthly, yearly or once for good. Without a plan the home screen stays free, and pauses, limits and blocks stop.
+
 LessPhone uses the AccessibilityService API to notice which app is open, so it can ask how long, enforce the limits you set, count time per app, and lock the screen with a double tap. That service cannot read what is on your screen. A second, separate service can be switched on to notice YouTube Shorts and Instagram Reels: it checks whether their player is open, in those two apps only, and reads no text. A third can be switched on for websites: it looks at the address bar of browsers, only while you limit a website, and keeps no addresses. Every access is optional.
 
 ## Ficha (español)
@@ -41,6 +44,20 @@ LessPhone uses the AccessibilityService API to notice which app is open, so it c
 - **What they do not do:** the main service declares `canRetrieveWindowContent="false"`. None performs taps or typing, or gets in the way of uninstalling or switching it off.
 - **Video to record:** Settings > More settings > Permissions > Accessibility access; the full text on the consent page; "Not now"; then "Open accessibility settings", switching it on, and the prompt appearing over an app.
 
+## Products
+
+The ids are fixed in `core/Pass.kt` and can never be changed or used again in the Play Console.
+
+| Id | Kind | Set up as |
+|---|---|---|
+| `lessphone_monthly` | Subscription | one base plan, renews every month |
+| `lessphone_yearly` | Subscription | one base plan, renews every year |
+| `lessphone_lifetime` | One-time product | bought once |
+
+No free trial or other offer in the Play Console: the seven free days are in the app, for everyone, before anything is chosen. A trial there would add a second week. Prices are only set in the Play Console; the app shows what Google Play says.
+
+To test: upload to internal testing, add the testers under **Licence testing**, and install from the Play Store link. A file installed by hand cannot buy anything. Try each plan, cancelling one, a payment that is declined, and restoring on a second phone. To see the end of the free week, move the phone's date forward.
+
 ## Data safety form
 
-No data collected. No data shared. The app has no internet permission.
+No data collected. No data shared. The app has no internet permission. Still to check when filling it in: what the form asks about purchases, which are made in the Google Play app.

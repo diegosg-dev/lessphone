@@ -33,6 +33,7 @@ import app.lessphone.core.Act
 import app.lessphone.core.Action
 import app.lessphone.core.AppItem
 import app.lessphone.core.Catalog
+import app.lessphone.core.Pass
 import app.lessphone.core.Prefs
 import app.lessphone.core.Trigger
 import app.lessphone.core.recommended
@@ -49,13 +50,17 @@ fun SettingsPage(
     quietAllowed: Boolean,
     /** Milliseconds today, or null while nothing is counted. */
     screenTime: Long?,
+    /** Null where nothing is sold. */
+    pass: Pass?,
+    now: Long,
     open: (SettingsTarget) -> Unit,
     change: ChangeRules,
     onKeep: () -> Unit,
     onBack: () -> Unit,
 ) = ScrollPage(stringResource(R.string.settings), onBack) {
     val rules = prefs.chosen
-    if (rules.limited.isNotEmpty() && !accessEnabled) NavRow(stringResource(R.string.limits_off), note = stringResource(R.string.limits_off_hint)) { open(SettingsTarget.Access) }
+    if (pass?.holds(now) == false) NavRow(stringResource(R.string.free_over), note = stringResource(R.string.free_over_note)) { open(SettingsTarget.Plan) }
+    else if (rules.limited.isNotEmpty() && !accessEnabled) NavRow(stringResource(R.string.limits_off), note = stringResource(R.string.limits_off_hint)) { open(SettingsTarget.Access) }
 
     Section(stringResource(R.string.section_time))
     NavRow(stringResource(R.string.screen_time), screenTime?.let { stringResource(R.string.time_today, duration(it)) }, stringResource(R.string.screen_time_note)) { open(SettingsTarget.Today) }
@@ -92,6 +97,7 @@ fun SettingsPage(
     NavRow(stringResource(R.string.hidden_apps), countOrNone(catalog.hidden.size)) { open(SettingsTarget.Hidden) }
 
     Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp))
+    if (pass != null) NavRow(stringResource(R.string.plan), passValue(pass, now)) { open(SettingsTarget.Plan) }
     NavRow(stringResource(R.string.more_settings)) { open(SettingsTarget.More) }
 }
 
@@ -118,7 +124,7 @@ fun MoreSettingsPage(
     NavRow(stringResource(R.string.about), BuildConfig.VERSION_NAME) { open(SettingsTarget.About) }
 }
 
-enum class SettingsTarget { Gestures, HomeApps, Slow, SlowApps, Tune, MoreLimits, Limits, Hours, More, Today, Week, Quiet, QuietApps, Inbox, Hidden, DefaultHome, Access, Permissions, Phone, Backup, Report, About }
+enum class SettingsTarget { Gestures, HomeApps, Slow, SlowApps, Tune, MoreLimits, Limits, Hours, Plan, More, Today, Week, Quiet, QuietApps, Inbox, Hidden, DefaultHome, Access, Permissions, Phone, Backup, Report, About }
 
 @Composable
 private fun countOrNone(n: Int) =

@@ -516,4 +516,46 @@
         <item quantity="many">Cada visita de hoy suma %1$d segundos a la pausa antes de la siguiente, hasta un minuto.</item>
         <item quantity="other">Cada visita de hoy suma %1$d segundos a la pausa antes de la siguiente, hasta un minuto.</item>
     </plurals>
+
+    <string name="plan">Plan</string>
+    <string name="plan_monthly">Mensual</string>
+    <string name="plan_yearly">Anual</string>
+    <string name="plan_lifetime">Para siempre</string>
+    <plurals name="free_days_short">
+        <item quantity="one">%1$d día gratis</item>
+        <item quantity="many">%1$d días gratis</item>
+        <item quantity="other">%1$d días gratis</item>
+    </plurals>
+    <plurals name="free_days">
+        <item quantity="one">Gratis %1$d día más</item>
+        <item quantity="many">Gratis %1$d días más</item>
+        <item quantity="other">Gratis %1$d días más</item>
+    </plurals>
+    <string name="free_note">Todo está activado. No se te cobra nada cuando acaban los días gratis. Eliges tú un plan, o te quedas gratis con la pantalla de inicio.</string>
+    <string name="free_over">Tus 7 días gratis han terminado</string>
+    <string name="free_over_note">La pantalla de inicio, la lista de apps y las notificaciones agrupadas siguen funcionando. Las pausas, los límites y los bloqueos están desactivados hasta que elijas un plan. Tus ajustes se guardan.</string>
+    <string name="home_free_over">Fin de los días gratis. Sin límites</string>
+    <string name="plan_has_monthly">Tienes el plan mensual</string>
+    <string name="plan_has_yearly">Tienes el plan anual</string>
+    <string name="plan_has_lifetime">Tienes LessPhone para siempre</string>
+    <string name="plan_all_on">Todo está activado.</string>
+    <string name="plan_still_renews">Todo está activado. Tu suscripción se sigue renovando, así que cancélala en Google Play. Ya no la necesitas.</string>
+    <string name="plan_choose">Elige un plan</string>
+    <string name="plan_instead">O paga una sola vez</string>
+    <string name="plan_monthly_note">Se renueva cada mes hasta que lo canceles en Google Play.</string>
+    <string name="plan_yearly_note">Se renueva cada año hasta que lo canceles en Google Play.</string>
+    <string name="plan_lifetime_note">Un solo pago. No se renueva.</string>
+    <string name="plan_switch_note">Un solo pago. Tu suscripción no termina sola, así que cancélala después.</string>
+    <string name="plan_asking">Consultando los precios en Google Play…</string>
+    <string name="plan_unreachable">Google Play no puede mostrar los planes ahora. Comprueba la conexión y que has iniciado sesión en Google Play.</string>
+    <string name="try_again">Intentar de nuevo</string>
+    <string name="plan_pending">Google Play sigue esperando tu pago. El plan empieza cuando llegue.</string>
+    <string name="plan_failed">El pago no se ha completado. Puedes intentarlo de nuevo.</string>
+    <string name="plan_manage">Cambiar o cancelar</string>
+    <string name="plan_manage_note">Abre tus suscripciones en Google Play.</string>
+    <string name="plan_restore">Recuperar una compra</string>
+    <string name="plan_restore_note">Para un plan que compraste antes o en otro móvil con la misma cuenta de Google.</string>
+    <string name="plan_private">Google Play se encarga del pago. LessPhone solo pregunta a la app de Google Play de este móvil qué plan tienes. Sigue sin tener acceso a internet.</string>
+    <string name="setup_point_free">Gratis durante 7 días</string>
+    <string name="setup_point_free_note">Después eliges un plan, o te quedas gratis con la pantalla de inicio. No se cobra nada automáticamente.</string>
 </resources>

@@ -24,7 +24,8 @@ gauge, a vertical list of favourite apps, and a say in when apps and notificatio
 - **Folders.** A few apps behind one word on home, from the first start on. They open as a small card.
 - **Leaving is the easy part.** The bright button always closes; more time is small and dim.
 - **Private by construction.** No internet permission, no accounts. Only two optional switches can look inside an app: one for short videos, in YouTube and Instagram alone, and one for websites, at the address bar of browsers alone. The build fails if a library adds a permission.
-- **Fast and small.** The app list is cached, so the first frame is complete. No polling anywhere. Kotlin and Compose foundation only.
+- **Seven days free, then a plan.** Monthly, yearly or once for good, paid in Google Play. Without a plan the home screen keeps working and only the limits stop. LessPhone asks the Google Play app on the phone, so it still needs no internet permission.
+- **Fast and small.** The app list is cached, so the first frame is complete. No polling anywhere. Kotlin and Compose foundation only, plus Google’s library for asking about plans.
 
 Runs on Android 8 and later, on phones, tablets and foldables, in English, Spanish, Portuguese, German and French.
 
@@ -42,6 +43,7 @@ Early version: tested automatically, not yet on many real phones.
 |---|---|
 | `core/` | Every decision, free of Android types: limits, which notifications wait, time spent, search |
 | `data/` | The app list, preferences, crash-safe JSON files |
+| `core/Pass.kt`, `data/Shop.kt` | The free week and the plan; asking the Google Play app about it |
 | `ui/` | All screens |
 | `service/LessPhoneService.kt` | Accessibility service: which app is in front, and lock screen |
 | `service/ShortsService.kt` | A second, optional accessibility service: whether the short video player is open |
@@ -65,6 +67,7 @@ See [ROADMAP.md](ROADMAP.md) for what comes next.
 ## Before a store release
 
 - Check `lessphone.applicationId` in `gradle.properties`. The id is permanent after the first upload.
+- Create the three products that [`docs/store.md`](docs/store.md) lists, and try a purchase from the internal testing track. Only the build with the id `app.lessphone` asks for a plan; previews and debug builds never run out.
 - Back up the signing key named in `keystore.properties`. Neither is in git.
 - Google Play asks for an accessibility declaration and a short video of the disclosure screen (`AccessPage`).
   Texts for the store and the declaration are in [`docs/`](docs). The privacy policy is [on the website](website/privacy/index.html).

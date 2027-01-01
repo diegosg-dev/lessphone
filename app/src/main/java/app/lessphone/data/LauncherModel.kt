@@ -26,6 +26,8 @@ import app.lessphone.core.Catalog
 import app.lessphone.core.Day
 import app.lessphone.core.Hours
 import app.lessphone.core.Limits
+import app.lessphone.core.Pass
+import app.lessphone.core.Plan
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Review
@@ -73,6 +75,8 @@ class LauncherModel(
     private val context: Context,
     private val scope: CoroutineScope,
     io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
+    /** Whether this build asks for a plan after the free days. */
+    sold: Boolean = context.packageName == Shop.SOLD_AS,
 ) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
@@ -82,6 +86,19 @@ class LauncherModel(
         JsonFile(File(context.noBackupFilesDir, "apps.json"), ListSerializer(AppEntry.serializer()), scope, io)
     private val sessionsFile =
         JsonFile(File(context.noBackupFilesDir, "sessions.json"), SavedSessions.serializer(), scope, io)
+
+    private val passFile = JsonFile(File(context.filesDir, "pass.json"), Pass.serializer(), scope, io)
+    private val _pass = MutableStateFlow(if (sold) passFile.read() ?: Pass(since = wallNow()).also(passFile::save) else null)
+    /** Null where nothing is sold: then every limit holds. */
+    val pass: StateFlow<Pass?> = _pass.asStateFlow()
+    val shop: Shop? = if (sold) Shop(context, scope, ::owns) else null
+
+    fun owns(plans: Set<Plan>) {
+        val old = _pass.value ?: return
+        if (old.owned == plans) return
+        _pass.value = old.copy(owned = plans).also(passFile::save)
+        onLimitsChanged()
+    }
 
     private val todayFile = JsonFile(File(context.noBackupFilesDir, "today.json"), Day.serializer(), scope, io)
     private val pastFile =
@@ -289,11 +306,16 @@ class LauncherModel(
 
     fun limits(): Limits = limits(_prefs.value.rules)
 
-    private fun limits(rules: Rules) = Limits(
+    /** What limits right now. Without a plan nothing does, and the user's choices wait for one. */
+    val rulesInForce: Rules get() = inForce(_prefs.value.rules)
+
+    private fun inForce(rules: Rules): Rules = if (_pass.value?.holds(wallNow()) != false) rules else Rules(dayStart = rules.dayStart)
+
+    private fun limits(chosen: Rules): Limits = inForce(chosen).let { rules -> Limits(
         rules.on(day()), exempt, LocalDateTime.now(), { usage.of(it).opens }, usage::visiting,
         // Nobody else would look again when a day without a limit is over.
         dayEndsIn = if (rules.weekend == Weekend()) null else Hours.DAY * 60_000L - sinceDayStart(),
-    ) { usage.today.msOf(it) }
+    ) { usage.today.msOf(it) } }
 
     /** Minutes left today before a limit by the day is reached, rounded up. */
     fun leftToday(pkg: String): Int? = limits().left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }

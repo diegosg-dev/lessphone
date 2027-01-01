@@ -496,4 +496,44 @@
         <item quantity="one">Jeder Besuch heute verlängert die Pause vor dem nächsten um %1$d Sekunde, bis zu einer Minute.</item>
         <item quantity="other">Jeder Besuch heute verlängert die Pause vor dem nächsten um %1$d Sekunden, bis zu einer Minute.</item>
     </plurals>
+
+    <string name="plan">Tarif</string>
+    <string name="plan_monthly">Monatlich</string>
+    <string name="plan_yearly">Jährlich</string>
+    <string name="plan_lifetime">Dauerhaft</string>
+    <plurals name="free_days_short">
+        <item quantity="one">%1$d Tag gratis</item>
+        <item quantity="other">%1$d Tage gratis</item>
+    </plurals>
+    <plurals name="free_days">
+        <item quantity="one">Noch %1$d Tag gratis</item>
+        <item quantity="other">Noch %1$d Tage gratis</item>
+    </plurals>
+    <string name="free_note">Alles ist an. Nach den Gratistagen wird nichts abgebucht. Du wählst selbst einen Tarif oder behältst den Startbildschirm kostenlos.</string>
+    <string name="free_over">Deine 7 Gratistage sind vorbei</string>
+    <string name="free_over_note">Startbildschirm, App-Liste und gebündelte Benachrichtigungen funktionieren weiter. Pausen, Limits und Sperren sind aus, bis du einen Tarif wählst. Deine Auswahl bleibt gespeichert.</string>
+    <string name="home_free_over">Gratistage vorbei. Limits sind aus</string>
+    <string name="plan_has_monthly">Du hast den Monatstarif</string>
+    <string name="plan_has_yearly">Du hast den Jahrestarif</string>
+    <string name="plan_has_lifetime">LessPhone gehört dir dauerhaft</string>
+    <string name="plan_all_on">Alles ist an.</string>
+    <string name="plan_still_renews">Alles ist an. Dein Abo verlängert sich noch, kündige es also bei Google Play. Du brauchst es nicht mehr.</string>
+    <string name="plan_choose">Tarif wählen</string>
+    <string name="plan_instead">Oder einmal zahlen</string>
+    <string name="plan_monthly_note">Verlängert sich jeden Monat, bis du bei Google Play kündigst.</string>
+    <string name="plan_yearly_note">Verlängert sich jedes Jahr, bis du bei Google Play kündigst.</string>
+    <string name="plan_lifetime_note">Einmal zahlen. Nichts verlängert sich.</string>
+    <string name="plan_switch_note">Einmal zahlen. Dein Abo endet nicht von selbst, kündige es also danach.</string>
+    <string name="plan_asking">Preise werden bei Google Play abgefragt…</string>
+    <string name="plan_unreachable">Google Play kann die Tarife gerade nicht zeigen. Prüfe die Verbindung und ob du bei Google Play angemeldet bist.</string>
+    <string name="try_again">Erneut versuchen</string>
+    <string name="plan_pending">Google Play wartet noch auf deine Zahlung. Der Tarif beginnt, sobald sie da ist.</string>
+    <string name="plan_failed">Die Zahlung hat nicht geklappt. Du kannst es noch einmal versuchen.</string>
+    <string name="plan_manage">Ändern oder kündigen</string>
+    <string name="plan_manage_note">Öffnet deine Abos bei Google Play.</string>
+    <string name="plan_restore">Kauf wiederherstellen</string>
+    <string name="plan_restore_note">Für einen Tarif, den du früher oder auf einem anderen Handy mit demselben Google-Konto gekauft hast.</string>
+    <string name="plan_private">Google Play kümmert sich um die Zahlung. LessPhone fragt nur die Google-Play-App auf diesem Handy, welchen Tarif du hast. Es hat weiterhin keinen Internetzugriff.</string>
+    <string name="setup_point_free">7 Tage gratis</string>
+    <string name="setup_point_free_note">Danach wählst du einen Tarif oder behältst den Startbildschirm kostenlos. Nichts wird automatisch abgebucht.</string>
 </resources>

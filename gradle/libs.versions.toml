@@ -8,6 +8,8 @@ core = "1.20.0"
 profileinstaller = "1.4.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
+billing = "9.2.1"
+fragment = "1.9.2"
 robolectric = "4.18.1"
 roborazzi = "1.83.0"
 
@@ -23,6 +25,8 @@ core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
 profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+billing = { module = "com.android.billingclient:billing", version.ref = "billing" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
