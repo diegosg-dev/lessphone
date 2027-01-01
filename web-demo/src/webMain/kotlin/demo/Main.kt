@@ -36,13 +36,13 @@ import shim.Bars
 import shim.Context
 import shim.Keyboard
 import shim.Words
+import shim.jsFailed
+import shim.jsListen
+import shim.jsTell
+import shim.startViewport
 
 /** As wide as the phone in the app's own pictures: 360 × 780 dp. */
 private const val WIDTH = 360f
-
-private fun listen(f: (String, String) -> Unit): Unit = js("{ globalThis.lessphoneSend = f; }")
-private fun tell(state: String): Unit = js("globalThis.lessphoneState(state)")
-private fun failed(text: String): Unit = js("console.error(text)")
 
 private val orders = Channel<Pair<String, String>>(Channel.UNLIMITED)
 
@@ -168,11 +168,10 @@ private fun Device() {
 
 private var lastSize = IntSize(360, 780)
 
-@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     begin("ready")
-    listen { what, arg -> orders.trySend(what to arg) }
-    ComposeViewport(document.getElementById("screen")!!, configure = { fontFallbackUrl = null }) {
+    jsListen { what, arg -> orders.trySend(what to arg) }
+    startViewport {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // The browser can report a width of 0 or 1 for a moment while it lays the page out. Text has no
             // height at that scale and Compose stops for good, so the last real size stays until the next one.
@@ -190,7 +189,7 @@ fun main() {
             ) { Box(with(density) { Modifier.requiredSize(lastSize.width.toDp(), lastSize.height.toDp()) }) { key(phones) { Device() } } }
             LaunchedEffect(Unit) {
                 for ((what, arg) in orders) {
-                    try { obey(what, arg) } catch (e: Throwable) { failed("$what $arg: ${e.stackTraceToString()}") }
+                    try { obey(what, arg) } catch (e: Throwable) { jsFailed("$what $arg: ${e.stackTraceToString()}") }
                     // The screens have to be there before the next order can open something on them.
                     repeat(if (what == "begin") 6 else 2) { withFrameNanos { } }
                 }
@@ -200,7 +199,7 @@ fun main() {
                 while (true) {
                     phone.tick()
                     val now = state()
-                    if (now != last) { last = now; tell(now) }
+                    if (now != last) { last = now; jsTell(now) }
                     delay(120)
                 }
             }

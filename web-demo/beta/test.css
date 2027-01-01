@@ -1,0 +1,40 @@
+:root{--bg:#000;--ink:#131415;--card:#fff;--line:#d5d6d7}
+body{overflow:hidden;overscroll-behavior:none}
+main{width:min(100%,520px);height:100vh;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;gap:0}
+#device{position:static;padding:0;gap:0;flex:1;min-height:0;width:100%;height:auto}
+#body{background:black;box-shadow:none;padding:0;width:100%;min-height:0;flex:1;display:grid;place-items:center;container-type:size}
+#screen{height:100%;width:min(100%,55cqh);border-radius:0;-webkit-touch-callout:none;-webkit-user-select:none}
+#body img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;background:#000}
+#keys,#dock{width:100%;display:flex;gap:0;color:white;border-top:1px solid #292929}
+#keys button,#dock button{flex:1;background:none;border:0;border-radius:0;padding:0 6px;min-height:44px;font-size:15px}
+#keys button{color:#bbb}
+#dock button{font-weight:600;min-height:49px;font-size:16px}
+#dock button+button{border-left:1px solid #292929;flex:0 0 30%}
+#dock button:first-child{text-align:left;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tasks:after{content:'⌃';float:right;margin:4px 10px 0 0}
+#sheet{background:#f5f5f6;color:var(--ink);width:min(100%,520px);max-width:100%;max-height:88dvh;margin:auto auto 0;border:none;border-radius:26px 26px 0 0;padding:0 22px calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#sheet::backdrop{background:#0007}
+header{display:flex;align-items:center;gap:10px;background:#f5f5f6;position:sticky;top:0;padding:9px 0;z-index:1}
+header span,#progress,#saved{color:#616268;font-size:14px}
+#close{margin-left:auto;background:none;border:none;padding:0;width:44px}
+#panel{padding:0}#panel>h1,#panel>h1+p{display:none}
+[role=tablist]{margin:0 0 18px;justify-content:space-between;gap:4px}
+#intro button,#review>button,#notes>button{width:100%;margin-top:8px}
+#sheet .main{background:#111;color:#fff}
+#review .row button,#notes .row button{flex:1}
+#progress{margin:0}
+#sheet h2{font-size:27px}
+.field-label{display:block;font-size:13px;color:#616268;margin:8px 0 4px}
+#tester{display:block;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;margin:0 0 12px}
+textarea{display:block;width:100%;padding:12px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;margin:8px 0 6px}
+summary{padding:14px 0;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+button{transition:opacity .15s,transform .15s;touch-action:manipulation}
+button:active{transform:scale(.97);opacity:.7}
+@media(hover:hover){button:hover{opacity:.75}}
+@media(max-height:460px) and (orientation:landscape){main{flex-direction:row}#dock{width:45%;flex-direction:column;justify-content:center}#dock button{flex:none!important}}
+#sheet #close:focus-visible{outline-offset:-5px}
+#dock button:focus-visible{outline-offset:-4px}
+#guide{margin:0 0 12px}
+#resume{width:100%}
+header:focus{outline:none}

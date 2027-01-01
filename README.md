@@ -71,6 +71,7 @@ See [ROADMAP.md](ROADMAP.md) for what comes next.
 - Back up the signing key named in `keystore.properties`. Neither is in git.
 - Google Play asks for an accessibility declaration and a short video of the disclosure screen (`AccessPage`).
   Texts for the store and the declaration are in [`docs/`](docs). The privacy policy is [on the website](website/privacy/index.html).
+- Rebuild and redeploy the live interactive beta site (`lessphone-beta.vps.sgdev.es`) so it matches the release (see [`web-demo/README.md`](web-demo/README.md)).
 
 ## License
 

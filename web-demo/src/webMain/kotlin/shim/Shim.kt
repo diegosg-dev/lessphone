@@ -31,18 +31,20 @@ import kotlin.io.encoding.Base64
 
 // ---- What JavaScript does better: dates in words, time zones and sorting ----
 
-private fun jsNow(): Double = js("Date.now()")
-private fun jsIso(ms: Double): String = js("new Date(ms).toISOString().slice(0, 10)")
-private fun jsParse(text: String): Double = js("Date.parse(text + 'T00:00:00Z')")
-private fun jsWall(ms: Double): Double = js("ms - new Date(ms).getTimezoneOffset() * 60000")
-private fun jsFromWall(ms: Double): Double =
-    js("{ const d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()).getTime(); }")
-private fun jsFormat(ms: Double, tag: String, options: String, utc: Boolean): String =
-    js("{ const o = Object.fromEntries(options.split(',').map(x => x.split(':'))); if (utc) o.timeZone = 'UTC'; return new Intl.DateTimeFormat(tag, o).format(new Date(ms)); }")
-private fun jsNfd(text: String): String = js("text.normalize('NFD')")
-private fun jsCompare(a: String, b: String): Int = js("Math.sign(a.localeCompare(b, undefined, { sensitivity: 'base' }))")
-private fun jsPlural(tag: String, n: Int): String = js("new Intl.PluralRules(tag).select(n)")
-private fun jsFont(): String = js("globalThis.lessphoneFont")
+internal expect fun jsNow(): Double
+internal expect fun jsIso(ms: Double): String
+internal expect fun jsParse(text: String): Double
+internal expect fun jsWall(ms: Double): Double
+internal expect fun jsFromWall(ms: Double): Double
+internal expect fun jsFormat(ms: Double, tag: String, options: String, utc: Boolean): String
+internal expect fun jsNfd(text: String): String
+internal expect fun jsCompare(a: String, b: String): Int
+internal expect fun jsPlural(tag: String, n: Int): String
+internal expect fun jsFont(): String
+expect fun jsListen(f: (String, String) -> Unit)
+expect fun jsTell(state: String)
+expect fun jsFailed(text: String)
+expect fun startViewport(content: @Composable () -> Unit)
 
 object Js {
     fun isoDate(ms: Double) = jsIso(ms)

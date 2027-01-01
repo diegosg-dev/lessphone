@@ -9,13 +9,20 @@ plugins {
 }
 
 kotlin {
+    applyDefaultHierarchyTemplate()
     wasmJs {
         outputModuleName = "lessphone"
         browser { commonWebpackConfig { outputFileName = "lessphone.js" } }
         binaries.executable()
+        compilerOptions { optIn.add("kotlin.js.ExperimentalWasmJsInterop") }
+    }
+    js {
+        outputModuleName = "lessphone-js"
+        browser { commonWebpackConfig { outputFileName = "lessphone-js.js" } }
+        binaries.executable()
     }
     sourceSets {
-        wasmJsMain {
+        webMain {
             kotlin.srcDir("gen")
             dependencies {
                 implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
@@ -27,5 +34,5 @@ kotlin {
             }
         }
     }
-    compilerOptions { optIn.add("kotlin.js.ExperimentalWasmJsInterop"); optIn.add("kotlin.js.ExperimentalJsExport") }
+    compilerOptions { optIn.add("kotlin.js.ExperimentalJsExport") }
 }

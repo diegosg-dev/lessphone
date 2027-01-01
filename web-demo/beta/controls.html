@@ -1,0 +1,32 @@
+<nav id="dock" aria-label="Design test">
+  <button id="tasks">Test guide</button>
+  <button id="note">Notes</button>
+</nav>
+<dialog id="sheet" aria-label="LessPhone design test">
+<header tabindex="-1"><strong>LessPhone</strong><span>Design test</span><button id="close" aria-label="Close">✕</button></header>
+<div id="intro">
+<h2>Try a quieter home screen.</h2>
+<p>Explore this simulated Android phone. Tap, hold and swipe as usual. Nothing changes on your iPhone.</p>
+<p>Try seven short tasks. Your notes are saved automatically as you go.</p>
+<button class="main" id="start" disabled>Loading LessPhone…</button>
+<button id="pictures">Review screenshots instead</button>
+</div>
+<div id="review" hidden>
+<p id="progress"></p><h2 id="subject"></h2>
+<p id="mission"></p>
+<button id="openTask" class="main">Try this task</button>
+<div class="row"><button id="previousTask">Previous</button><button id="nextTask">Next task</button></div>
+<button id="features">All features &amp; guided tour</button>
+<button id="feedback">Write a note</button>
+</div>
+<div id="notes" hidden>
+<h2 id="topic"></h2>
+<label class="field-label" for="tester">Your name (optional)</label>
+<input id="tester" type="text" autocomplete="name" placeholder="e.g. Alex">
+<label id="question" for="comment"></label>
+<textarea id="comment" rows="4" placeholder="I expected…"></textarea>
+<p class="soft" id="saved" role="status"></p>
+<button class="main" id="submit">Save &amp; submit feedback</button>
+<div class="row"><button id="share">Share copy</button><button id="copy">Copy all</button></div>
+<details><summary>Review all notes</summary><pre id="report"></pre></details>
+</div>
