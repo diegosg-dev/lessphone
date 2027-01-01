@@ -149,6 +149,8 @@ fun HomePane(
     unfolded: String? = null,
     /** Changes whenever home is come back to, which is always with every folder closed. */
     visits: Int = 0,
+    /** Something to know, shown when nothing needs the user. Tapping it puts it away. */
+    hint: Notice? = null,
 ) {
     val act by rememberUpdatedState(actions)
     val now by rememberUpdatedState(prefs)
@@ -208,6 +210,17 @@ fun HomePane(
             if (notice != null) OutlineButton(
                 notice.text, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Grid.edge, vertical = 8.dp), onClick = notice.onClick,
             )
+            if (notice == null && hint != null) {
+                val dismiss = stringResource(R.string.dismiss)
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).quietClick(onClick = hint.onClick)
+                        .padding(horizontal = Grid.edge, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Label(hint.text, Modifier.weight(1f, fill = false), size = 14.sp, color = Ink.dim, maxLines = 3)
+                    Box(Modifier.padding(start = 12.dp)) { CloseIcon(dismiss, Ink.dim) }
+                }
+            }
             if (!prefs.canReachList) {
                 val allApps = stringResource(R.string.act_apps)
                 Label(
@@ -397,7 +410,7 @@ private const val FLICK_MS = 250L
  * One gesture, one of four directions, fixed once the finger has clearly moved. A direction that
  * opens the app list follows the finger from the first pixel; the others fire once, part way.
  */
-private suspend fun PointerInputScope.homeSwipes(
+internal suspend fun PointerInputScope.homeSwipes(
     panes: PaneState,
     actFor: (Trigger) -> Act,
     listKeyboard: () -> Boolean,

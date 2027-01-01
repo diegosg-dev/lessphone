@@ -468,8 +468,9 @@
     <string name="setup_default_settings_note">Abra a lista de telas iniciais do Android e escolha o LessPhone lá.</string>
     <string name="setup_default_undo">Para voltar à sua tela inicial antiga, abra Mais configurações → Permissões → Tela inicial padrão nas configurações do LessPhone.</string>
     <string name="setup_done">Tudo pronto</string>
-    <string name="setup_done_note">O LessPhone tem poucos botões, então é bom saber isto.</string>
+    <string name="setup_done_note">Toque em algo para mudar. Você também pode fazer isso depois nas configurações.</string>
     <string name="setup_around">Na sua tela inicial</string>
+    <string name="setup_hold">Toque e segure</string>
     <string name="setup_hold_app">Segure um app</string>
     <string name="setup_hold_app_note">Limite, bloqueie por um tempo, renomeie ou oculte.</string>
     <string name="setup_hold_empty">Segure um espaço vazio</string>
@@ -477,6 +478,14 @@
     <string name="setup_more">Nas configurações, quando quiser mais</string>
     <string name="setup_more_slow">Mude os apps, o nível de rigidez ou adicione sites</string>
     <string name="setup_finish">Ir para a tela inicial</string>
+    <string name="practice_title">Experimente</string>
+    <string name="practice_note">Deslize em qualquer parte desta tela.</string>
+    <string name="practice_done">Pronto. Os gestos funcionam igual na sua tela inicial.</string>
+    <string name="practice_again">Experimentar os gestos</string>
+    <string name="skip">Pular</string>
+    <string name="hint_hold_app">Toque e segure um app para limitar, renomear ou ocultar</string>
+    <string name="hint_hold_empty">Toque e segure um espaço vazio para abrir as configurações</string>
+    <string name="dismiss">Dispensar</string>
     <string name="keep_home">Manter minha tela inicial (prévia)</string>
     <string name="keep_home_note">Só as pausas e os limites, com a tela inicial que você já usa. É novo e ainda está em teste.</string>
     <string name="keep_home_pick">O LessPhone ainda é sua tela inicial</string>

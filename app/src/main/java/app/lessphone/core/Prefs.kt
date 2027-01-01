@@ -43,6 +43,9 @@ data class Folder(val key: String, val name: String, val apps: List<String> = em
 /** The pages of the first start, in order. Stored by place, so new ones may only be added with care. */
 enum class SetupStep { Welcome, HomeApps, Distracting, Level, Access, DefaultHome, Finish }
 
+/** Something about home that is told once, until it was done or dismissed. */
+enum class Hint { HoldApp, HoldEmpty }
+
 @Immutable
 @Serializable
 data class Prefs(
@@ -94,6 +97,8 @@ data class Prefs(
 
     /** How far the first start has come, as the place of a [SetupStep]. Null in files from before there was one. */
     val setup: Int? = null,
+    /** The hints still to show. Null until the first start is over, and for those who had it before there were hints. */
+    val hints: Set<Hint>? = null,
 ) {
     /** The page of the first start to show, or null once it is over. */
     val setupStep: SetupStep? get() =
@@ -111,6 +116,11 @@ data class Prefs(
 
     /** Null ends it. */
     fun atSetup(step: SetupStep?): Prefs = copy(setup = step?.ordinal ?: SetupStep.entries.size)
+
+    /** Ends the first start. Taking it again brings no hint back. */
+    fun finishSetup(): Prefs = atSetup(null).copy(hints = hints ?: Hint.entries.toSet())
+
+    fun learned(hint: Hint): Prefs = if (hints?.contains(hint) == true) copy(hints = hints - hint) else this
 
     fun action(trigger: Trigger): Action = actions[trigger.name] ?: Action(trigger.default)
 

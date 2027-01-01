@@ -453,8 +453,9 @@
     <string name="setup_default_settings_note">Open Android’s own list of home screens and choose LessPhone there.</string>
     <string name="setup_default_undo">To go back to your old home screen, open More settings → Permissions → Default home screen in LessPhone’s settings.</string>
     <string name="setup_done">You’re all set</string>
-    <string name="setup_done_note">LessPhone has few buttons, so these are good to know.</string>
+    <string name="setup_done_note">Tap anything to change it. You can do this later in Settings too.</string>
     <string name="setup_around">On your home screen</string>
+    <string name="setup_hold">Hold</string>
     <string name="setup_hold_app">Hold an app</string>
     <string name="setup_hold_app_note">Limit it, block it for a while, rename it or hide it.</string>
     <string name="setup_hold_empty">Hold an empty spot</string>
@@ -462,6 +463,14 @@
     <string name="setup_more">In Settings, when you want more</string>
     <string name="setup_more_slow">Change the apps, how strict it is, or add websites</string>
     <string name="setup_finish">Go to home screen</string>
+    <string name="practice_title">Try it</string>
+    <string name="practice_note">Swipe anywhere on this screen.</string>
+    <string name="practice_done">That’s it. Swipes work the same on your home screen.</string>
+    <string name="practice_again">Try the swipes</string>
+    <string name="skip">Skip</string>
+    <string name="hint_hold_app">Hold an app to limit, rename or hide it</string>
+    <string name="hint_hold_empty">Hold an empty spot to open Settings</string>
+    <string name="dismiss">Dismiss</string>
     <string name="keep_home">Keep my own home screen (preview)</string>
     <string name="keep_home_note">Only the pauses and limits, for the home screen you already use. This is new and still being tried out.</string>
     <string name="keep_home_pick">LessPhone is still your home screen</string>

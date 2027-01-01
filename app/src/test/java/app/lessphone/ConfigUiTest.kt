@@ -1,5 +1,10 @@
 package app.lessphone
 
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.TouchInjectionScope
+import app.lessphone.core.Hint
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.onFirst
@@ -280,6 +285,8 @@ class ConfigUiTest {
         tap("Not now"); tap("Choose home screen")
         assertEquals("role", host.log.last())
         tap("Not now")
+        compose.onNodeWithText("Try it").assertIsDisplayed()
+        tap("Skip")
         compose.onNodeWithText("Limits aren’t working. Tap to fix").assertIsDisplayed()
         tap("Go to home screen")
         assertNull(host.prefs.value.setupStep)
@@ -287,6 +294,52 @@ class ConfigUiTest {
         // The closed list holds a second "Booking"; the first is on home.
         compose.onAllNodesWithText("Booking")[0].performClick()
         assertEquals("launch Booking", host.log.last())
+    }
+
+    @Test fun theLastStepChangesGesturesAndSettingsAndComesBack() {
+        host.withYouTube(); host.access = false
+        host.update { Prefs(setup = SetupStep.Finish.ordinal) }
+        start()
+        fun show(text: String) = compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        tap("Swipe left"); tap("Notifications")
+        assertEquals(Action(Act.Notifications), host.prefs.value.action(Trigger.SwipeLeft))
+        setup(SetupStep.Finish)
+        show("Daily limits"); tap("Daily limits"); back()
+        compose.onNodeWithText("You’re all set").assertExists()
+        setup(SetupStep.Finish)
+    }
+
+    @Test fun theSwipesAreTriedOnceOnTheWayToTheLastStep() {
+        host.update { Prefs(setup = SetupStep.DefaultHome.ordinal) }
+        host.default = false
+        start()
+        tap("Not now")
+        fun swipe(gesture: TouchInjectionScope.() -> Unit) { compose.onNodeWithText("Try it").performTouchInput(gesture); compose.waitForIdle() }
+        fun whole(gesture: TouchInjectionScope.() -> Unit) { compose.onRoot().performTouchInput(gesture); compose.waitForIdle() }
+        whole { swipeUp() }; whole { swipeLeft() }
+        compose.onNodeWithText("Skip").assertIsDisplayed()
+        whole { swipeDown() }
+        assertTrue("nothing opens while trying", "notifications" !in host.log)
+        tap("Continue")
+        compose.onNodeWithText("You’re all set").assertIsDisplayed()
+    }
+
+    @Test fun hintsComeOneAtATimeAndGoOnceDone() {
+        host.update { Prefs(setup = SetupStep.Finish.ordinal, favourites = FakeHost.ids("Booking")) }
+        start()
+        tap("Go to home screen")
+        val app = "Hold an app to limit, rename or hide it"
+        val empty = "Hold an empty spot to open Settings"
+        compose.onNodeWithText(app).assertIsDisplayed()
+        compose.onNodeWithText(empty).assertDoesNotExist()
+        compose.onAllNodesWithText("Booking")[0].performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(setOf(Hint.HoldEmpty), host.prefs.value.hints)
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        tap(empty)
+        assertEquals(emptySet<Hint>(), host.prefs.value.hints)
+        compose.onNodeWithText(empty).assertDoesNotExist()
     }
 
     // ---- Beside another home screen ----
@@ -363,7 +416,7 @@ class ConfigUiTest {
         assertEquals(tuned, host.prefs.value.rules)
         // What is allowed already is only said.
         compose.onNodeWithText("This access is on.", substring = true).assertIsDisplayed()
-        tap("Continue"); tap("Continue"); tap("Go to home screen")
+        tap("Continue"); tap("Continue"); tap("Skip"); tap("Go to home screen")
         compose.onNodeWithText("3:40").assertIsDisplayed()
     }
 

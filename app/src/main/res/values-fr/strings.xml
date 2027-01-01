@@ -468,8 +468,9 @@
     <string name="setup_default_settings_note">Ouvrez la liste des écrans d’accueil d’Android et choisissez-y LessPhone.</string>
     <string name="setup_default_undo">Pour revenir à votre ancien écran d’accueil, ouvrez Plus de réglages → Autorisations → Écran d’accueil par défaut dans les réglages de LessPhone.</string>
     <string name="setup_done">Tout est prêt</string>
-    <string name="setup_done_note">LessPhone a peu de boutons, alors voici ce qu’il est bon de savoir.</string>
+    <string name="setup_done_note">Touchez un réglage pour le modifier. Vous pourrez aussi le faire plus tard dans les réglages.</string>
     <string name="setup_around">Sur votre écran d’accueil</string>
+    <string name="setup_hold">Appui long</string>
     <string name="setup_hold_app">Maintenir une appli</string>
     <string name="setup_hold_app_note">Pour la limiter, la bloquer un moment, la renommer ou la masquer.</string>
     <string name="setup_hold_empty">Maintenir un espace vide</string>
@@ -477,6 +478,14 @@
     <string name="setup_more">Dans les réglages, quand vous en voulez plus</string>
     <string name="setup_more_slow">Changer les applis, le niveau de rigueur, ou ajouter des sites</string>
     <string name="setup_finish">Aller à l’écran d’accueil</string>
+    <string name="practice_title">Essayez</string>
+    <string name="practice_note">Balayez n’importe où sur cet écran.</string>
+    <string name="practice_done">C’est tout. Les gestes sont les mêmes sur votre écran d’accueil.</string>
+    <string name="practice_again">Essayer les gestes</string>
+    <string name="skip">Passer</string>
+    <string name="hint_hold_app">Appuyez longuement sur une appli pour la limiter, la renommer ou la masquer</string>
+    <string name="hint_hold_empty">Appuyez longuement sur un espace vide pour ouvrir les réglages</string>
+    <string name="dismiss">Ignorer</string>
     <string name="keep_home">Garder mon écran d’accueil (aperçu)</string>
     <string name="keep_home_note">Seulement les pauses et les limites, avec l’écran d’accueil que vous utilisez déjà. C’est nouveau et encore à l’essai.</string>
     <string name="keep_home_pick">LessPhone est encore votre écran d’accueil</string>

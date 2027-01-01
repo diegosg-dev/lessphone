@@ -60,6 +60,7 @@ import app.lessphone.core.Catalog
 import app.lessphone.core.Feed
 import app.lessphone.core.Folder
 import app.lessphone.core.Hours
+import app.lessphone.core.Hint
 import app.lessphone.core.Level
 import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
@@ -176,6 +177,8 @@ private sealed interface Layer {
 
     data object Home : Page { override val depth = 0 }
     data object Settings : Page { override val depth = 1 }
+    /** Trying the swipes, on top of the last step of the guide. */
+    data object Practice : Page { override val depth = 2 }
     /** Never among the layers: it stands in for home until the first start is over. */
     data class Setup(val step: SetupStep) : Page { override val depth = step.ordinal - SetupStep.entries.size }
     data class Sub(val target: SettingsTarget) : Page {
@@ -341,7 +344,7 @@ fun LauncherRoot(
         }
     }
 
-    fun options(app: AppItem) { layers.add(if (app.inside != null) Layer.FolderOptions(app.id) else Layer.Menu(app, host.shortcuts(app.entry))) }
+    fun options(app: AppItem) { host.update { it.learned(Hint.HoldApp) }; layers.add(if (app.inside != null) Layer.FolderOptions(app.id) else Layer.Menu(app, host.shortcuts(app.entry))) }
 
     fun perform(trigger: Trigger) {
         val action = prefs.action(trigger)
@@ -374,7 +377,8 @@ fun LauncherRoot(
         host.changeRules(change)
         val added = host.prefs.value.chosen.limited - before
         // The first start has a page of its own for that.
-        if (host.prefs.value.setupStep != null) return after()
+        // The last step is for changing things, so there it is asked like anywhere else.
+        if (host.prefs.value.setupStep.let { it != null && it != SetupStep.Finish }) return after()
         // The first access goes on top, so it is asked for first and the second only after it.
         if (added.any { Feed.of(it) != null }) needShorts()
         // One that is installed as an app is noticed without looking into the browser.
@@ -479,15 +483,23 @@ fun LauncherRoot(
         reorder = { order -> host.update { it.reordered(order) } },
         trigger = ::perform,
         editShortcut = { layers.add(Layer.ActionFor(it)) },
-        settings = { layers.add(Layer.Settings) },
+        // Reached by holding an empty spot, so that needs no telling any more.
+        settings = { host.update { it.learned(Hint.HoldEmpty) }; layers.add(Layer.Settings) },
         chooseApps = { layers.add(Layer.Sub(SettingsTarget.HomeApps)) },
         openList = { panes.openWith(keyboard = prefs.listKeyboard) },
         fillFolder = { layers.add(Layer.FolderApps(it.id)) },
         closeFolder = { unfolded = null },
     )
-    fun setup(step: SetupStep?) = host.update { it.atSetup(step) }
+    fun setup(step: SetupStep) {
+        val before = host.prefs.value
+        host.update { it.atSetup(step) }
+        // On the way into the last step the swipes are tried, if there is a home screen to use them on.
+        val arrives = step == SetupStep.Finish && before.setupStep != step
+        if (arrives && !before.keepHome && before.practice().isNotEmpty()) layers.add(Layer.Practice)
+    }
+    fun finishSetup() = host.update { it.finishSetup() }
     val setupActions = SetupActions(
-        go = ::setup, finish = { setup(null) },
+        go = ::setup, finish = ::finishSetup,
         begin = { keep -> host.update { p -> p.copy(keepHome = keep).run { atSetup(setupSteps[1]) } } },
         toggleHome = { app -> host.update { if (app.id in it.favourites) it.withoutFavourite(app.id) else it.withFavourite(app.id) } },
         openFolder = { layers.add(Layer.FolderApps(it.id)) }, newFolder = { layers.add(Layer.FolderName(null)) },
@@ -502,6 +514,7 @@ fun LauncherRoot(
         },
         openAccess = host::openAccessSettings, appInfo = host::showOwnInfo,
         makeHome = host::requestDefaultHome, homeSettings = host::openHomeSettings,
+        edit = { layers.add(Layer.ActionFor(it)) }, open = ::go, practice = { layers.add(Layer.Practice) },
     )
     val limitsOff = !accessEnabled && prefs.rules.limited.isNotEmpty()
     val notice = when {
@@ -511,6 +524,12 @@ fun LauncherRoot(
         missesShorts(prefs.rules) -> Notice(stringResource(R.string.home_shorts_off), ::needShorts)
         missesSites(prefs.rules) -> Notice(stringResource(R.string.home_sites_off), ::needSites)
         else -> null
+    }
+
+    // One at a time, and holding an app only once there is one to hold.
+    val next = Hint.entries.firstOrNull { prefs.hints?.contains(it) == true && (it != Hint.HoldApp || catalog.favourites.isNotEmpty()) }
+    val hint = next?.let { shown ->
+        Notice(stringResource(if (shown == Hint.HoldApp) R.string.hint_hold_app else R.string.hint_hold_empty)) { host.update { it.learned(shown) } }
     }
 
     LessPhoneTheme(prefs) {
@@ -550,13 +569,14 @@ fun LauncherRoot(
                 timeLeft = { shares[it.entry.place] },
                 unfolded = unfolded,
                 visits = visits,
+                hint = hint,
             )
             if (!beside) DrawerPane(
                 catalog,
                 panes, covered = layers.isNotEmpty() || prefs.setupStep != null,
                 onLaunch = ::open,
                 onOptions = ::options,
-                onSettings = homeActions.settings,
+                onSettings = { layers.add(Layer.Settings) },
                 onSearchWeb = host::searchWeb,
                 onSystem = host::openSystem,
                 focus.pane({ panes.progress > 0f }) {
@@ -595,6 +615,7 @@ fun LauncherRoot(
                         prefs, catalog, accessEnabled, quietAllowed, today?.ms,
                         open = ::go, change = changeLimits, onKeep = keepStrict, onBack = if (beside) null else ::back,
                     )
+                    Layer.Practice -> PracticePage(prefs, catalog::nameOf, ::back)
                     is Layer.Setup -> SetupPage(
                         shown.step, prefs, catalog, slowable, accessEnabled, isDefaultHome, remember { host.isProtected() }, setupActions,
                     )

@@ -66,6 +66,11 @@ class SetupActions(
     val appInfo: () -> Unit,
     val makeHome: () -> Unit,
     val homeSettings: () -> Unit,
+    /** Changes what a gesture or a bottom bar shortcut does. */
+    val edit: (Trigger) -> Unit,
+    /** Opens a page of settings on top of the guide. */
+    val open: (SettingsTarget) -> Unit,
+    val practice: () -> Unit,
 )
 
 /** The first start, one question a page. Can be taken again from settings. */
@@ -207,19 +212,27 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
             if (prefs.keepHome) {
                 if (isHome) item { StillHomeRow(act.homeSettings) }
             } else {
+                fun rows(vararg triggers: Trigger) = items(triggers.toList()) {
+                    NavRow(triggerName(it), actionName(prefs.action(it), catalog::nameOf)) { act.edit(it) }
+                }
                 item { Section(stringResource(R.string.setup_around)) }
-                items(listOf(Trigger.SwipeUp, Trigger.SwipeLeft, Trigger.SwipeDown, Trigger.DoubleTap).filter {
-                    val does = prefs.action(it).act
-                    does != Act.None && (does != Act.Lock || access)
-                }) { Fact(triggerName(it), actionName(prefs.action(it), catalog::nameOf)) }
+                if (prefs.practice().isNotEmpty()) item { NavRow(stringResource(R.string.practice_again), onClick = act.practice) }
+                rows(Trigger.SwipeUp, Trigger.SwipeDown, Trigger.SwipeLeft, Trigger.SwipeRight, Trigger.DoubleTap)
+                item { Section(stringResource(R.string.section_corners)) }
+                rows(Trigger.LeftCorner, Trigger.BottomCenter, Trigger.RightCorner)
+                item { Section(stringResource(R.string.setup_hold)) }
                 item { Point(stringResource(R.string.setup_hold_app), stringResource(R.string.setup_hold_app_note)) }
                 item { Point(stringResource(R.string.setup_hold_empty), stringResource(R.string.setup_hold_empty_note)) }
             }
             item { Section(stringResource(if (prefs.keepHome) R.string.keep_home_more else R.string.setup_more)) }
-            item { Point(stringResource(R.string.slow_down), stringResource(R.string.setup_more_slow)) }
-            item { Point(stringResource(R.string.daily_limits), stringResource(R.string.daily_limits_row)) }
-            item { Point(stringResource(R.string.closed_hours), stringResource(R.string.closed_hours_row)) }
-            item { Point(stringResource(R.string.quiet), stringResource(R.string.quiet_row_note)) }
+            listOf(
+                Triple(SettingsTarget.Slow, R.string.slow_down, R.string.setup_more_slow),
+                Triple(SettingsTarget.Limits, R.string.daily_limits, R.string.daily_limits_row),
+                Triple(SettingsTarget.Hours, R.string.closed_hours, R.string.closed_hours_row),
+                Triple(SettingsTarget.Quiet, R.string.quiet, R.string.quiet_row_note),
+            ).forEach { (target, title, about) ->
+                item { NavRow(stringResource(title), note = stringResource(about)) { act.open(target) } }
+            }
         }
     }
 }

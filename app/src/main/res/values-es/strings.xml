@@ -467,8 +467,9 @@
     <string name="setup_default_settings_note">Abre la lista de pantallas de inicio de Android y elige LessPhone ahí.</string>
     <string name="setup_default_undo">Para volver a tu pantalla de inicio anterior, abre Más ajustes → Permisos → Pantalla de inicio en los ajustes de LessPhone.</string>
     <string name="setup_done">Todo listo</string>
-    <string name="setup_done_note">LessPhone tiene pocos botones, así que conviene saber esto.</string>
+    <string name="setup_done_note">Toca lo que quieras cambiar. También puedes hacerlo después en los ajustes.</string>
     <string name="setup_around">En tu pantalla de inicio</string>
+    <string name="setup_hold">Mantén pulsado</string>
     <string name="setup_hold_app">Mantén pulsada una app</string>
     <string name="setup_hold_app_note">Limítala, bloquéala un rato, cámbiale el nombre u ocúltala.</string>
     <string name="setup_hold_empty">Mantén pulsado un hueco</string>
@@ -476,6 +477,14 @@
     <string name="setup_more">En los ajustes, cuando quieras más</string>
     <string name="setup_more_slow">Cambia las apps, lo estricto que es o añade sitios web</string>
     <string name="setup_finish">Ir a la pantalla de inicio</string>
+    <string name="practice_title">Pruébalo</string>
+    <string name="practice_note">Desliza en cualquier parte de esta pantalla.</string>
+    <string name="practice_done">Ya está. Los gestos funcionan igual en tu pantalla de inicio.</string>
+    <string name="practice_again">Probar los gestos</string>
+    <string name="skip">Saltar</string>
+    <string name="hint_hold_app">Mantén pulsada una app para limitarla, renombrarla u ocultarla</string>
+    <string name="hint_hold_empty">Mantén pulsado un hueco vacío para abrir los ajustes</string>
+    <string name="dismiss">Descartar</string>
     <string name="keep_home">Conservar mi pantalla de inicio (prueba)</string>
     <string name="keep_home_note">Solo las pausas y los límites, con la pantalla de inicio que ya usas. Es nuevo y todavía está a prueba.</string>
     <string name="keep_home_pick">LessPhone sigue siendo tu pantalla de inicio</string>

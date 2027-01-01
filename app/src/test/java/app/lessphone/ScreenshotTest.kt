@@ -116,7 +116,7 @@ class ScreenshotTest {
         tap("Custom"); shot("setup-custom"); compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Medium")); tap("Medium")
         tap("Continue"); shot("setup-access")
         tap("Not now"); shot("setup-default")
-        host.access = true; tap("Not now"); shot("setup-done")
+        host.access = true; tap("Not now"); tap("Skip"); shot("setup-done")
     }
     @Test @Config(qualifiers = "es-rES-w320dp-h568dp-xhdpi") fun firstStartSmall() {
         host.withYouTube(); host.access = false; host.update { Prefs(setup = SetupStep.Level.ordinal) }
@@ -305,6 +305,16 @@ class ScreenshotTest {
     @Test fun firstRun() {
         host.update { Prefs().atSetup(null) }; host.default = false
         start(christmas.copy(battery = 100)); shot("first-run")
+    }
+    @Test fun practice() {
+        host.update { Prefs(setup = SetupStep.DefaultHome.ordinal) }; host.default = false
+        start(); compose.onNodeWithText("Not now").performClick(); compose.waitForIdle()
+        compose.onRoot().performTouchInput { down(Offset(width * .5f, height * .7f)); repeat(8) { moveBy(Offset(0f, -45f)) }; up() }
+        compose.waitForIdle(); shot("setup-practice")
+    }
+    @Test fun hint() {
+        host.update { it.copy(hints = app.lessphone.core.Hint.entries.toSet()) }
+        start(); shot("home-hint")
     }
     @Test fun midSwipe() {
         start()
