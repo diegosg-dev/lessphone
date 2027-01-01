@@ -4,14 +4,19 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import android.os.Looper
 import android.os.SystemClock
+import app.lessphone.core.Extensions
 import app.lessphone.core.AppDay
 import app.lessphone.core.AppEntry
 import app.lessphone.core.Day
+import app.lessphone.core.Hours
+import app.lessphone.core.Limits
 import app.lessphone.core.Prefs
 import app.lessphone.core.SetupStep
 import app.lessphone.data.LauncherModel
+import app.lessphone.data.PrefsFormat
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -185,5 +190,74 @@ class ModelTest {
         assertEquals(app.lessphone.core.Prompt.LimitUp("com.b", app.lessphone.core.Cap.Opens), model.promptBefore("com.b"))
         assertEquals(minute < 360, model.loosensActiveBlock { it.copy(dayStart = 0) })
         assertTrue(model.loosensActiveBlock { it.copy(opensEach = 2) })
+    }
+
+    @Test fun aPendingScheduleEditSurvivesReload() {
+        val night = Hours("sleep", apps = setOf("ig"))
+        val prefs = Prefs(hours = listOf(night), slowToLoosen = true)
+        val at = LocalDateTime.parse("2026-12-25T22:30")
+        for (change in listOf(night.copy(start = 23 * 60), night.copy(days = setOf(1)), night.copy(apps = setOf("yt")))) {
+            val pending = prefs.withRules(1000) { it.withHours(change) }
+            fun reload(p: Prefs) = Json.decodeFromString(PrefsFormat, Json.encodeToString(PrefsFormat, p)).checked().settled(2000)
+            val restored = reload(pending)
+            // Files written by earlier releases used the same key for the old and new schedules.
+            assertEquals(restored, reload(pending.copy(hours = listOf(change, night))))
+            assertEquals(pending.wantedAt, restored.wantedAt)
+            assertTrue(Limits(restored.rules, at = at).closed("ig") != null)
+            assertEquals(listOf(change), restored.settled(restored.wantedAt).hours)
+            assertTrue(Limits(restored.withoutWanted().checked().rules, at = at).closed("ig") != null)
+        }
+    }
+
+    @Test fun restoringAnOlderBackupRequiresTheActiveBlockWait() {
+        val backup = model.export()
+        model.changeRules { it.withBlock(setOf("ig"), System.currentTimeMillis() + 3_600_000) }
+        assertFalse(model.import(backup))
+        val restore = model.prepareImport(backup)!!
+        assertTrue(restore.needsWait)
+        assertTrue(model.limits().closed("ig") != null)
+        restore.apply()
+        assertNull(model.limits().closed("ig"))
+    }
+
+    @Test fun anApprovedExceptionSurvivesProcessRestartUntilItsDeadline() {
+        val disk = ArrayDeque<Runnable>()
+        val first = fresh(disk)
+        first.changeRules { it.withOpens("ig", 1) }
+        first.onFront("ig")
+        first.onFront(null)
+        assertTrue(first.promptBefore("ig") != null)
+        first.startSession("ig", 300, extra = true)
+        disk.run()
+        val restored = fresh()
+        assertNull(restored.promptBefore("ig"))
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(5))
+        assertTrue(restored.promptBefore("ig") != null)
+    }
+
+    @Test fun extensionsAreCountedPerAppAndLimitedAtAcceptance() {
+        model.changeRules { it.copy(timed = setOf("a", "b"), extensions = Extensions(3, 1)) }
+        assertTrue(model.startSession("a", 900, extra = true))
+        assertEquals(180_000L, model.sessions.remaining("a", SystemClock.elapsedRealtime()))
+        assertFalse(model.startSession("a", 60, extra = true))
+        assertEquals(1, model.useToday("a").extended)
+        assertEquals(0, model.limits().extraMinutes("a"))
+        assertTrue(model.hasActiveDailyLimit())
+        assertTrue(model.startSession("b", 180, extra = true))
+        assertTrue(model.startSession("a", 60))
+        assertEquals(1, model.useToday("a").extended)
+        model.changeRules { it.copy(slowToLoosen = true) }
+        model.clearUsage()
+        assertEquals(0, model.limits().extraMinutes("a"))
+    }
+
+    @Test fun enablingExtraTimeDuringAClosureIsLoosening() {
+        model.changeRules { it.withBudget("site", 0).copy(extensions = Extensions(daily = 0)) }
+        assertFalse(model.startSession("site", 300, extra = true))
+        assertTrue(model.loosensActiveBlock { it.copy(extensions = Extensions()) })
+        val text = model.export()
+        model.update { Prefs() }
+        assertTrue(model.import(text))
+        assertEquals(Extensions(daily = 0), model.prefs.value.extensions)
     }
 }

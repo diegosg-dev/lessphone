@@ -156,7 +156,7 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
                         ) { choice = option; picked = true }
                         if (option == Strictness.Custom && option == choice) Column {
                             FrictionChoices(friction, act.custom) { friction = friction.it() }
-                            BlockChoices(block, friction, act.custom, { block = it }) { friction = friction.it() }
+                            BlockChoices(block, friction, rules.extensions, act.custom, { block = it }) { friction = friction.it() }
                             Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp))
                         }
                     }

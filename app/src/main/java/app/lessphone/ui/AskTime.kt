@@ -69,7 +69,7 @@ import app.lessphone.core.AppDay
 import app.lessphone.core.Cap
 import app.lessphone.core.Friction
 import app.lessphone.core.Prompt
-import app.lessphone.core.Rules
+import app.lessphone.core.Extensions
 import app.lessphone.core.Spent
 import app.lessphone.core.offerAfter
 import kotlin.math.PI
@@ -113,8 +113,10 @@ fun PromptCard(
     onClose: () -> Unit,
     /** Minutes after midnight at which what is used up today starts over. */
     dayStart: Int = 0,
+    extensions: Extensions = Extensions(),
 ) = Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 32.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     val asking = prompt is Prompt.Ask
+    val extra = extensions.available(use.extended)
     val left = waitLeft(waitSeconds)
     val waiting by remember(left) { derivedStateOf { left.floatValue > 0f } }
     var dial by remember { mutableStateOf(false) }
@@ -126,13 +128,18 @@ fun PromptCard(
     )
     // The same height before and after the wait, so nothing moves when the bar has run out.
     if (prompt is Prompt.Blocked) Spacer(Modifier.height(28.dp))
-    else Box(Modifier.fillMaxWidth().padding(top = if (dial) 18.dp else 24.dp, bottom = 4.dp).heightIn(min = if (asking) 116.dp else 84.dp), Alignment.Center) {
+    else if (!asking && extra == 0) {
+        Label(
+            stringResource(if (extensions.daily == 0) R.string.extensions_off else R.string.extensions_used),
+            Modifier.padding(vertical = 22.dp), size = Type.note, color = Ink.dim, maxLines = 3, align = TextAlign.Center,
+        )
+    } else Box(Modifier.fillMaxWidth().padding(top = if (dial) 18.dp else 24.dp, bottom = 4.dp).heightIn(min = if (asking) 116.dp else 84.dp), Alignment.Center) {
         Crossfade(waiting, animationSpec = tween(420), label = "wait") { wait ->
             Box(Modifier.fillMaxWidth(), Alignment.Center) {
                 when {
                     wait -> WaitBar(left, waitSeconds)
                     asking -> TimeOffer(lastMinutes, minOf(leftToday ?: Friction.MOST, longest ?: Friction.MOST), dial, { dial = true }, onPick)
-                    else -> SoftButton(pluralStringResource(R.plurals.more_minutes, Rules.EXTRA, Rules.EXTRA), Modifier.fillMaxWidth()) { onPick(Rules.EXTRA * 60) }
+                    else -> SoftButton(pluralStringResource(R.plurals.more_minutes, extra, extra), Modifier.fillMaxWidth()) { onPick(extra * 60) }
                 }
             }
         }
@@ -230,6 +237,7 @@ fun PauseScreen(
     leftToday: Int? = null,
     longest: Int? = null,
     dayStart: Int = 0,
+    extensions: Extensions = Extensions(),
 ) {
     val enter = remember(prompt) { Animatable(0f) }
     LaunchedEffect(enter) { enter.animateTo(1f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) }
@@ -244,7 +252,7 @@ fun PauseScreen(
                 scaleY = scaleX
             },
         ) {
-            key(prompt) { PromptCard(appName, prompt, waitSeconds, use, lastMinutes, leftToday, longest, onPick, onClose, dayStart) }
+            key(prompt) { PromptCard(appName, prompt, waitSeconds, use, lastMinutes, leftToday, longest, onPick, onClose, dayStart, extensions) }
         }
     }
 }

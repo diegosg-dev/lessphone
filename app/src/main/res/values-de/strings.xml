@@ -400,9 +400,9 @@
     <string name="longest_note">Die längste Zeit, die du bei jedem Öffnen wählen kannst.</string>
     <string name="daily_each_note">Alle Besuche an einem Tag zusammen. Jede App hat ihr eigenes.</string>
     <string name="rest_title">Nach einem Besuch blockiert für</string>
-    <string name="rest_note">Beginnt, wenn die gewählte Zeit abläuft, während du in der App bist.</string>
+    <string name="rest_note">Bis zu 4 Std. Die Pause beginnt, wenn die Zeit abläuft, während du in der App bist.</string>
     <string name="default_is">Standard ist %1$s, wie unter „Ablenkende Apps“ festgelegt.</string>
-    <string name="limits_end_extra">Wenn es aufgebraucht ist, kannst du nach einer Pause %1$d Minuten hinzufügen. Um die App stattdessen zu blockieren, geh zu Ablenkende Apps → Eigene.</string>
+    <string name="limits_end_extra">Wenn es aufgebraucht ist, kannst du nach einer Pause %1$s hinzufügen. Um die App stattdessen zu blockieren, geh zu Ablenkende Apps → Eigene.</string>
     <string name="limits_end_block">Wenn es aufgebraucht ist, ist die App bis morgen blockiert. Das kannst du unter Ablenkende Apps → Eigene ändern.</string>
     <string name="limits_yours">Mit Tageslimit</string>
     <string name="hours_no_apps">Noch keine Apps, blockiert nichts</string>
@@ -473,7 +473,7 @@
     <string name="no_match">Keine App mit diesem Namen.</string>
     <string name="new_folder_note">Mehrere Apps hinter einem Wort, zum Beispiel „Reisen“</string>
     <string name="more_limits">Weitere Limits</string>
-    <string name="more_limits_row">Ein Limit für alle zusammen, Besuche am Tag, Wochenenden</string>
+    <string name="more_limits_row">Gemeinsame Limits, Besuche, adaptive Pausen, zusätzliche Zeit und Wochenenden</string>
     <string name="more_limits_note">Das gilt für alle deine ablenkenden Apps, zusätzlich zur gewählten Strenge.</string>
     <string name="together">Alle zusammen, pro Tag</string>
     <string name="together_note">Die Zeit in allen ablenkenden Apps zusammengerechnet.</string>
@@ -483,6 +483,18 @@
     <string name="visits_note">Wie oft jede App geöffnet werden kann. Auch die Rückkehr zu einer App zählt als Besuch.</string>
     <string name="visits_are_up">Heute keine Besuche mehr</string>
     <string name="default_is_more">Standard ist %1$d, wie unter „Weitere Limits“ festgelegt.</string>
+    <string name="adaptive">Adaptive Pausen</string>
+    <string name="adaptive_note">Bei jeder ablenkenden App verlängert sich die Pause heute um 5 s pro Besuch, 5 s je 15 min Nutzung und 10 s pro Verlängerung. Höchstens 2 min.</string>
+    <string name="extra_time">Extrazeit</string>
+    <string name="extensions_daily">Verlängerungen pro App und Tag</string>
+    <string name="extensions_note">Für jede App, Website und jeden Kurzvideo-Feed wird getrennt gezählt. Mit 0 schaltest du Extrazeit auch während der Sperrzeiten aus.</string>
+    <string name="extension_length">Dauer pro Verlängerung</string>
+    <string name="extensions_off">Extrazeit ist ausgeschaltet.</string>
+    <string name="extensions_used">Für heute ist die Extrazeit aufgebraucht.</string>
+    <plurals name="extensions_word">
+        <item quantity="one">Verlängerung</item>
+        <item quantity="other">Verlängerungen</item>
+    </plurals>
     <string name="growing">Längere Pause bei jedem Besuch</string>
     <string name="weekend">Am Wochenende</string>
     <string name="weekend_other">Am Wochenende anders</string>

@@ -1,5 +1,6 @@
 package app.lessphone
 
+import app.lessphone.core.Extensions
 import app.lessphone.core.Spent
 import app.lessphone.core.Cap
 import app.lessphone.core.Weekend
@@ -87,20 +88,20 @@ class RulesTest {
     private fun prompt(rules: Rules, used: Long = 0, exempt: Set<String> = emptySet(), session: Long? = null) =
         SessionTracker(session?.let { mapOf("ig" to it) }.orEmpty()).opening("ig", 1_000, Limits(rules, exempt) { used })
 
-    @Test fun strongestReasonFirstAndARunningSessionWins() {
+    @Test fun dailyLimitsStillApplyToAnOrdinarySession() {
         val rules = Rules(timed = setOf("ig"), budgets = mapOf("ig" to 10))
         assertEquals(Prompt.LimitUp("ig"), prompt(rules, used = 10 * minute))
         assertEquals(Prompt.Ask("ig"), prompt(rules, used = 9 * minute))
         assertEquals("ran out while nobody was there", Prompt.Ask("ig"), prompt(rules, session = 500))
-        assertNull(prompt(rules, 10 * minute, session = 2_000))
+        assertEquals(Prompt.LimitUp("ig"), prompt(rules, 10 * minute, session = 2_000))
         assertNull(prompt(rules, 10 * minute, exempt = setOf("ig")))
         assertNull(prompt(Rules()))
     }
 
     @Test fun extraTimeGetsSlower() {
-        assertEquals("asking for more never makes the first wait longer", 10, waitFor(Prompt.Ask("x"), 9))
-        assertEquals(listOf(10, 20, 30, 60, 60), listOf(0, 1, 2, 6, 40).map { waitFor(Prompt.TimeUp("x"), it) })
-        assertEquals(15, waitFor(Prompt.LimitUp("x"), 0))
+        assertEquals("asking for more never makes the first wait longer", 10, waitFor(Prompt.Ask("x"), AppDay(extended = 9)))
+        assertEquals(listOf(10, 20, 30, 60, 60), listOf(0, 1, 2, 6, 40).map { waitFor(Prompt.TimeUp("x"), AppDay(extended = it)) })
+        assertEquals(15, waitFor(Prompt.LimitUp("x"), AppDay()))
     }
 
     // ---- Counting ----
@@ -195,7 +196,7 @@ class RulesTest {
         assertNull(Rules(friction = Friction(wait = 11)).level)
         val r = Rules(timed = setOf("ig", "tt", "yt"), budgets = mapOf("tt" to 5, "yt" to Hours.DAY), ownWait = mapOf("tt" to 45)).at(Level.Strict)
         assertEquals(listOf(30, 5, null, null), listOf("ig", "tt", "yt", "mail").map(r::budget))
-        assertEquals(listOf(30, 45), listOf("ig", "tt").map { waitFor(Prompt.Ask(it), 3, r) })
+        assertEquals(listOf(30, 45), listOf("ig", "tt").map { waitFor(Prompt.Ask(it), AppDay(extended = 3), r) })
         assertEquals(30, Limits(r).breakMinutes("ig"))
         val used = Limits(r) { 31 * minute }
         assertEquals(Prompt.Blocked("ig", null), SessionTracker().opening("ig", 0, used))
@@ -421,7 +422,7 @@ class RulesTest {
         }
         assertEquals(Prompt.LimitUp("ig", Cap.Opens), t.opening("ig", 3 * minute, limits))
         // Five more minutes are five minutes, and not the rest of the day.
-        t.start("ig", 3 * minute, 5)
+        t.startMs("ig", 3 * minute, 5 * minute, overrideLimits = limits)
         t.onForeground("ig", 3 * minute)
         log.onFront("ig", 3 * minute, "d")
         assertNull(t.prompt(7 * minute, limits))
@@ -430,8 +431,8 @@ class RulesTest {
 
     @Test fun theWaitGrowsWithEachVisitUpToAMinute() {
         val rules = Rules(timed = setOf("ig"), growing = true)
-        assertEquals(listOf(10, 15, 30, 60, 60), listOf(0, 1, 4, 10, 40).map { waitFor(Prompt.Ask("ig"), 0, rules, it) })
-        assertEquals(10, waitFor(Prompt.Ask("ig"), 0, rules.copy(growing = false), 8))
+        assertEquals(listOf(10, 15, 30, 60, 60), listOf(0, 1, 4, 10, 40).map { waitFor(Prompt.Ask("ig"), AppDay(opens = it), rules) })
+        assertEquals(10, waitFor(Prompt.Ask("ig"), AppDay(opens = 8), rules.copy(growing = false)))
     }
 
     @Test fun weekendsHaveTheirOwnNumbers() {
@@ -499,5 +500,106 @@ class RulesTest {
         log.settle(minute, "2026-12-26")
         assertEquals(minute, log.of("ig").ms)
         assertEquals(listOf("2026-12-25"), log.past.map { it.date })
+    }
+
+    @Test fun simultaneousExpirationsRecordBothBreaksBeforeChoosingAPrompt() {
+        val limits = Limits(Rules(timed = setOf(tube, short)).at(Level.Strict), at = at("2026-12-25T10:00"))
+        val t = SessionTracker()
+        t.start(tube, 0, 10)
+        t.onForeground(tube, 0)
+        t.onForeground(short, 5 * minute)
+        t.start(short, 5 * minute, 5)
+        assertEquals(Prompt.Blocked(short, 630), t.prompt(10 * minute, limits))
+        t.onForeground("home", 11 * minute)
+        val restored = SessionTracker(t.snapshot, t.ranOutSnapshot)
+        assertTrue(restored.opening(tube, 11 * minute, limits) is Prompt.Blocked)
+        assertTrue(restored.opening(short, 11 * minute, limits) is Prompt.Blocked)
+    }
+
+    @Test fun aRunningSessionChecksBothSoftAndSharedLimits() {
+        val t = SessionTracker()
+        t.onForeground("ig", 0)
+        t.start("ig", 0, 45)
+        val own = Rules(timed = setOf("ig")).withBudget("ig", 10)
+        assertEquals(4 * minute, t.nextCheck(6 * minute, Limits(own) { 6 * minute }))
+        val shared = Limits(own.copy(together = 8)) { 6 * minute }
+        assertEquals(2 * minute, t.nextCheck(6 * minute, shared))
+        assertEquals(Prompt.LimitUp("ig", Cap.Together), t.prompt(8 * minute, Limits(shared.rules) { 8 * minute }))
+    }
+
+    @Test fun extraTimeSurvivesReloadButDoesNotOverrideANewLimit() {
+        val t = SessionTracker()
+        val rules = Rules(timed = setOf("ig"), together = 7).withBudget("ig", 5)
+        val limits = Limits(rules) { 5 * minute }
+        t.startMs("ig", 0, 5 * minute, overrideLimits = limits)
+        val saved = t.save(1)
+        val restored = SessionTracker(saved)
+        restored.onForeground("ig", 0)
+        assertNull(restored.prompt(0, limits))
+        assertEquals(2 * minute, restored.nextCheck(0, limits))
+        assertEquals(Prompt.LimitUp("ig", Cap.Together), restored.prompt(2 * minute, Limits(rules) { 7 * minute }))
+        assertEquals(Prompt.Blocked("ig", null), restored.prompt(2 * minute, Limits(rules.copy(block = true)) { 7 * minute }))
+        restored.start("ig", 3 * minute, 5)
+        assertEquals(Prompt.LimitUp("ig"), restored.prompt(3 * minute, limits))
+    }
+
+    @Test fun extensionAllowanceFollowsTheUsageDayEvenWhenReturningToAnEarlierDate() {
+        val usage = UsageLog(Day("2026-12-25"))
+        val limits = Limits(Rules(extensions = Extensions(3, 1)), extended = { usage.of(it).extended })
+        usage.extended("ig")
+        assertEquals(0, limits.extraMinutes("ig"))
+        usage.settle(1000L, "2026-12-26")
+        assertEquals(3, limits.extraMinutes("ig"))
+        usage.settle(2000L, "2026-12-25")
+        assertEquals(0, limits.extraMinutes("ig"))
+    }
+
+    @Test fun adaptiveUsesEachSignalOnceAndResetsWithTheDay() {
+        val rules = Rules(timed = setOf("ig"), adaptive = true, growing = true).withWait("ig", 20)
+        val use = AppDay(opens = 3, ms = 29 * minute, extended = 2)
+        assertEquals(60, waitFor(Prompt.Ask("ig"), use, rules))
+        assertEquals(65, waitFor(Prompt.TimeUp("ig"), use.copy(ms = 30 * minute), rules))
+        assertEquals(70, waitFor(Prompt.Closed("ig", null), use, rules))
+        assertEquals(120, waitFor(Prompt.Ask("ig"), use.copy(opens = 100), rules))
+        assertEquals(20, waitFor(Prompt.Ask("ig"), AppDay(), rules))
+        assertEquals(35, waitFor(Prompt.LimitUp("other"), use, rules))
+        assertEquals(0, waitFor(Prompt.Blocked("ig", null), use, rules))
+        assertEquals(35, waitFor(Prompt.Ask("ig"), use, rules.copy(adaptive = false)))
+    }
+
+    @Test fun zeroExtensionsLeavesNormalVisitsAlone() {
+        val rules = Rules(timed = setOf("ig"), extensions = Extensions(daily = 0))
+        assertEquals(10, waitFor(Prompt.Ask("ig"), AppDay(), rules))
+        for (prompt in listOf(Prompt.TimeUp("ig"), Prompt.LimitUp("ig"), Prompt.Closed("ig", null))) {
+            assertEquals(0, waitFor(prompt, AppDay(), rules))
+        }
+        assertEquals(Extensions(1, 10), Extensions(-1, 100).checked())
+        assertEquals(Extensions(15, 0), Extensions(90, -1).checked())
+    }
+
+    @Test fun stricterExtensionsAndAdaptiveWaitsStartAtOnce() {
+        val original = Prefs(slowToLoosen = true, timed = setOf("ig"), growing = true)
+        val strict = original.withRules(0) { it.copy(adaptive = true, extensions = Extensions(2, 1)) }
+        assertNull(strict.wanted)
+        assertTrue(strict.rules.hasBudgets)
+        val pending = strict.withRules(1) { it.copy(adaptive = false, extensions = Extensions(5, null)) }
+        assertEquals(strict.rules, pending.rules)
+        assertEquals(original.rules, pending.settled(1 + day).rules)
+        val mixed = strict.withRules(1) { it.copy(extensions = Extensions(1, 3)) }
+        assertEquals(Extensions(1, 1), mixed.extensions)
+        assertEquals(Extensions(1, 3), mixed.chosen.extensions)
+    }
+
+    @Test fun longBreaksSurviveOtherSessionsAndRestarts() {
+        val limits = Limits(Rules(timed = setOf("ig"), block = true, friction = Friction(rest = 240)), at = at("2026-12-25T22:00"))
+        val t = SessionTracker()
+        t.start("ig", 0, 1)
+        t.onForeground("ig", 0)
+        assertEquals(Prompt.Blocked("ig", 120), t.prompt(minute, limits))
+        t.start("other", 120 * minute, 5)
+        val restored = SessionTracker(t.save(1))
+        assertTrue(restored.opening("ig", 241 * minute - 1, limits) is Prompt.Blocked)
+        assertEquals(Prompt.Ask("ig"), restored.opening("ig", 241 * minute, limits))
+        assertEquals(Friction(60, 60, rest = 240), Friction(120, 120, rest = 500).checked())
     }
 }

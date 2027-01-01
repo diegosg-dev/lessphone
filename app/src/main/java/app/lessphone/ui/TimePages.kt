@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import app.lessphone.R
 import app.lessphone.core.AppItem
 import app.lessphone.core.Catalog
+import app.lessphone.core.Extensions
 import app.lessphone.core.Feed
 import app.lessphone.core.Friction
 import app.lessphone.core.Hours
@@ -157,7 +158,7 @@ fun SlowPage(
         }
         val own = rules.level == null
         PickRow(levelName(null), on && own, if (own) frictionSummary(rules.friction, rules.block) else stringResource(R.string.tune_note), onClick = onTune)
-        if (on) {
+        if (rules.limited.isNotEmpty() || rules.extensions != Extensions()) {
             Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp))
             NavRow(stringResource(R.string.more_limits), note = moreSummary(rules) ?: stringResource(R.string.more_limits_row), onClick = onMore)
         }
@@ -202,7 +203,7 @@ fun TunePage(prefs: Prefs, change: ChangeRules, onCustom: (Custom) -> Unit, onLi
 
         Section(stringResource(R.string.when_up))
         SwitchRow(stringResource(R.string.auto_close), rules.autoClose, note = stringResource(R.string.auto_close_note)) { on -> change { it.copy(autoClose = on) } }
-        BlockChoices(rules.block, rules.friction, onCustom, { block -> change { it.copy(block = block) } }, ::set)
+        BlockChoices(rules.block, rules.friction, rules.extensions, onCustom, { block -> change { it.copy(block = block) } }, ::set)
         ActionRow(stringResource(R.string.pip), stringResource(R.string.pip_note), onPip)
     }
 }
@@ -211,7 +212,8 @@ fun TunePage(prefs: Prefs, change: ChangeRules, onCustom: (Custom) -> Unit, onLi
 private fun moreSummary(rules: Rules): String? = listOfNotNull(
     rules.together?.let { stringResource(R.string.together_short, duration(it * 60_000L)) },
     rules.opensEach?.let { pluralStringResource(R.plurals.visits_a_day, it, it) },
-    if (rules.growing) stringResource(R.string.growing) else null,
+    if (rules.adaptive) stringResource(R.string.adaptive) else if (rules.growing) stringResource(R.string.growing) else null,
+    if (rules.extensions != Extensions()) stringResource(R.string.extra_time) else null,
     if (rules.weekend.daily != null || rules.weekend.together != null) stringResource(R.string.weekend_other) else null,
 ).joinToString(" · ").ifEmpty { null }
 
@@ -224,7 +226,23 @@ fun MoreLimitsPage(prefs: Prefs, change: ChangeRules, onCustom: (Custom) -> Unit
         Note(stringResource(R.string.more_limits_note))
         DailyChoices(stringResource(R.string.together), rules.together, listOf(60, 120), 90, onCustom, stringResource(R.string.together_note)) { m -> change { it.copy(together = m) } }
         VisitChoices(rules.opensEach, listOf(null to stringResource(R.string.no_limit), 5 to "5", 10 to "10"), onCustom, stringResource(R.string.visits_note)) { n -> change { it.copy(opensEach = n) } }
-        SwitchRow(stringResource(R.string.growing), rules.growing, note = pluralStringResource(R.plurals.growing_note, Rules.GROWS, Rules.GROWS)) { on -> change { it.copy(growing = on) } }
+        SwitchRow(stringResource(R.string.adaptive), rules.adaptive, note = stringResource(R.string.adaptive_note)) { on -> change { it.copy(adaptive = on) } }
+        if (!rules.adaptive) SwitchRow(stringResource(R.string.growing), rules.growing, note = pluralStringResource(R.plurals.growing_note, Rules.GROWS, Rules.GROWS)) { on -> change { it.copy(growing = on) } }
+
+        Section(stringResource(R.string.extra_time))
+        val extras = rules.extensions
+        val title = stringResource(R.string.extensions_daily)
+        fun setCount(daily: Int?) = change { it.copy(extensions = it.extensions.copy(daily = daily)) }
+        Times(
+            title, listOf(null to stringResource(R.string.no_limit), 0 to "0", 1 to "1"), extras.daily, extras.daily?.toString().orEmpty(),
+            onCustom = { onCustom(Custom(title, Scale.ExtraCount, extras.daily ?: 2, onSet = ::setCount)) },
+            note = stringResource(R.string.extensions_note), onSelect = ::setCount,
+        )
+        if (extras.daily != 0) {
+            TimeChoices(stringResource(R.string.extension_length), Scale.ExtraMinutes, listOf(1, 3, 5), extras.minutes, onCustom) { minutes ->
+                change { it.copy(extensions = it.extensions.copy(minutes = minutes)) }
+            }
+        }
 
         Section(stringResource(R.string.weekend))
         WeekendChoices(stringResource(R.string.daily_each), rules.weekend.daily, rules.friction.daily, onCustom) { m -> change { it.copy(weekend = it.weekend.copy(daily = m)) } }
@@ -271,13 +289,17 @@ fun FrictionChoices(friction: Friction, onCustom: (Custom) -> Unit, set: (Fricti
 
 /** Whether an app stays shut once its time is up, and for how long. */
 @Composable
-fun BlockChoices(block: Boolean, friction: Friction, onCustom: (Custom) -> Unit, onBlock: (Boolean) -> Unit, set: (Friction.() -> Friction) -> Unit) {
+fun BlockChoices(block: Boolean, friction: Friction, extensions: Extensions, onCustom: (Custom) -> Unit, onBlock: (Boolean) -> Unit, set: (Friction.() -> Friction) -> Unit) {
     SwitchRow(
         stringResource(R.string.keep_closed), block,
-        note = if (block) stringResource(R.string.keep_closed_note) else pluralStringResource(R.plurals.extra_note, Rules.EXTRA, Rules.EXTRA),
+        note = when {
+            block -> stringResource(R.string.keep_closed_note)
+            extensions.daily == 0 -> stringResource(R.string.extensions_off)
+            else -> pluralStringResource(R.plurals.extra_note, extensions.minutes, extensions.minutes)
+        },
         onChange = onBlock,
     )
-    if (block) TimeChoices(stringResource(R.string.rest_title), Scale.Minutes, listOf(15, 30, 60), friction.rest, onCustom, note = stringResource(R.string.rest_note)) { set { copy(rest = it) } }
+    if (block) TimeChoices(stringResource(R.string.rest_title), Scale.Rest, listOf(15, 30, 60), friction.rest, onCustom, note = stringResource(R.string.rest_note)) { set { copy(rest = it) } }
 }
 
 /** Minutes a day. Apps that have a limit first, so the page doubles as an overview. */
@@ -290,9 +312,14 @@ fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<No
         catalog.packages.filter { it.entry.pkg !in exempt }.sortedBy { it.entry.place !in distracting }.partition { it.entry.place in first }
     }
     val field = rememberTextFieldState()
+    val whenUp = when {
+        rules.block -> stringResource(R.string.limits_end_block)
+        rules.extensions.daily == 0 -> stringResource(R.string.extensions_off)
+        else -> stringResource(R.string.limits_end_extra, Scale.Minutes.name(rules.extensions.minutes))
+    }
     ListPage(
         stringResource(R.string.daily_limits), onBack,
-        "${stringResource(R.string.limits_note)} ${stringResource(if (rules.block) R.string.limits_end_block else R.string.limits_end_extra, Rules.EXTRA)}", search = field,
+        "${stringResource(R.string.limits_note)} $whenUp", search = field,
     ) {
         if (field.wanted.isNotEmpty()) {
             val found = search(limited + others + catalog.feeds + catalog.sites(rules.limited), field.wanted)

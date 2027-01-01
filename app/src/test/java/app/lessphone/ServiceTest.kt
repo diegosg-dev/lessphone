@@ -21,7 +21,10 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.test.core.app.ApplicationProvider
 import androidx.core.app.NotificationCompat
 import app.lessphone.core.Arrival
+import app.lessphone.core.Extensions
 import app.lessphone.core.Feed
+import app.lessphone.core.Hours
+import app.lessphone.core.Level
 import android.view.accessibility.AccessibilityNodeInfo
 import app.lessphone.core.AppEntry
 import app.lessphone.core.Browser
@@ -344,6 +347,19 @@ class ServiceTest {
         pass(1)
         assertEquals("limit", shown()?.getStringExtra("kind"))
         assertEquals(1, app.model.usage.of(insta).extended)
+    }
+
+    @Test fun theServiceEnforcesTheConfiguredExtensionAndDailyCount() {
+        app.model.changeRules { it.withBudget(insta, 5).copy(extensions = Extensions(1, 1)) }
+        app.model.startSession(insta, 600)
+        window(insta)
+        pass(5)
+        assertEquals("limit", shown()?.getStringExtra("kind"))
+        assertTrue(app.model.startSession(insta, 300, extra = true))
+        pass(1)
+        assertEquals("limit", shown()?.getStringExtra("kind"))
+        assertFalse(app.model.startSession(insta, 60, extra = true))
+        assertEquals(1, app.model.useToday(insta).extended)
     }
 
     @Test fun clearingHistoryIsNoWayAroundASlowLimit() {
@@ -894,5 +910,69 @@ class ServiceTest {
         while (xml.next() != org.xmlpull.v1.XmlPullParser.START_TAG) Unit
         val names = xml.getAttributeValue("http://schemas.android.com/apk/res/android", "packageNames")
         assertEquals(Browser.entries.map { it.pkg }, names.split(','))
+    }
+
+    @Test fun returningDuringTheSameTimerStillCostsAVisit() {
+        app.model.changeRules { it.at(Level.Strict).withOpens(insta, 1) }
+        app.model.startSession(insta, 600)
+        window(insta)
+        pass(1)
+        window(insta)
+        assertNull(shown())
+        window("com.bank")
+        window(insta)
+        assertEquals("blocked", shown()?.getStringExtra("kind"))
+        assertEquals(1, app.model.usage.of(insta).opens)
+    }
+
+    @Test fun newBlockedHoursInterruptAnExistingSession() {
+        app.model.startSession(insta, 600)
+        window(insta)
+        pass(1)
+        window("com.bank")
+        app.model.changeRules { it.copy(hours = listOf(Hours("night", start = 0, end = 0, apps = setOf(insta)))) }
+        window(insta)
+        assertEquals("closed", shown()?.getStringExtra("kind"))
+    }
+
+    @Test fun tighteningTheSoftLimitTakesEffectOnReturn() {
+        app.model.startSession(insta, 2700)
+        window(insta)
+        pass(6)
+        window("com.bank")
+        app.model.changeRules { it.withBudget(insta, 5) }
+        window(insta)
+        assertEquals("limit", shown()?.getStringExtra("kind"))
+    }
+
+    @Test fun clearingHistoryPreservesGrowingWaitsWithoutADailyBudget() {
+        app.model.changeRules { it.copy(growing = true, slowToLoosen = true) }
+        app.model.startSession(insta, 60)
+        window(insta)
+        window("com.bank")
+        app.model.clearUsage()
+        assertEquals(1, app.model.useToday(insta).opens)
+    }
+
+    @Test fun aBlockedFeedChecksAgainWhenExtraTimeEnds() {
+        val feed = Feed.YouTube
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(feed.pkg, "${feed.pkg}.Main"))
+        app.model.changeRules { it.copy(block = true).withBudget(feed.key, 0) }
+        window(feed.pkg)
+        ShortsService.show(feed)
+        try {
+            assertEquals("closed", shown()?.getStringExtra("kind"))
+            app.model.startSession(feed.key, 300, extra = true)
+            val now = android.os.SystemClock.elapsedRealtime()
+            val left = app.model.sessions.remaining(feed.key, now)!!
+            assertTrue(left > 4 * 60_000L)
+            assertEquals(left, app.model.sessions.nextCheck(now, app.model.limits()))
+            pass(4)
+            assertNull(shown())
+            pass(1)
+            assertEquals("closed", shown()?.getStringExtra("kind"))
+        } finally {
+            ShortsService.show(null)
+        }
     }
 }

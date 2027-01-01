@@ -68,7 +68,9 @@ fun BlockForm(
                 null, lengths.map { it to Scale.Hours.name(it) }, length, "",
                 onCustom = { onCustom(Custom(title, Scale.Hours, 8, R.string.block_for_time) { onBlock(it * HOUR) }) },
             ) { length = it }
-            Note(pluralStringResource(if (name == null) R.plurals.block_all_note else R.plurals.block_note, Rules.EXTRA, Rules.EXTRA))
+            val extras = prefs.extensions
+            if (extras.daily == 0) Note(stringResource(R.string.extensions_off))
+            else Note(pluralStringResource(if (name == null) R.plurals.block_all_note else R.plurals.block_note, extras.minutes, extras.minutes))
             PillButton(stringResource(R.string.block_for_time, Scale.Hours.name(length)), button) { onBlock(length * HOUR) }
         } else {
             Note(stringResource(R.string.closed_until, momentText(end, now)))

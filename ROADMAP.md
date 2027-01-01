@@ -12,7 +12,8 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Visits a day, other limits on weekends, a pause that grows with each visit | built, needs device testing |
 | A day that starts later than midnight | built |
 | Optional delayed opening with short sessions and custom minutes | built |
-| Mandatory breaks or delayed extensions per app | built |
+| Mandatory breaks up to four hours, adjustable extensions with a daily count per app | built, needs device testing |
+| Optional adaptive pauses based on visits, screen time and extensions | built, needs device testing |
 | Picture-in-picture settings and playback pause requests | needs device testing |
 | Closed hours: weekly times when chosen apps stay shut | built |
 | Shorts and Reels with limits of their own, behind a separate optional access | built, untested on a real phone |
@@ -33,7 +34,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 ## Later, if people ask
 
 - A widget page
-- A pause that also grows when screen time is high, drawn as a living circle
+- A circular countdown for adaptive pauses
 
 ## Not planned
 

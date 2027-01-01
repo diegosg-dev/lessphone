@@ -67,6 +67,8 @@ data class Prefs(
     val growing: Boolean = false,
     val weekend: Weekend = Weekend(),
     val dayStart: Int = 0,
+    val adaptive: Boolean = false,
+    val extensions: Extensions = Extensions(),
     /** Looser limits that were asked for and start at [wantedAt], in wall-clock time. */
     val wanted: Rules? = null,
     val wantedAt: Long = 0,
@@ -158,7 +160,7 @@ data class Prefs(
 
     val rules: Rules get() = Rules(
         timed, budgets, block, friction, ownWait, hours, blockedUntil, autoClose, slowToLoosen,
-        together, opensEach, opens, growing, weekend, dayStart,
+        together, opensEach, opens, growing, weekend, dayStart, adaptive, extensions,
     )
 
     /** What settings show: the limits as the user last chose them, even if they have not started yet. */
@@ -167,6 +169,7 @@ data class Prefs(
     /** Puts [r] in force as it is. Changes by the user go through [withRules]. */
     fun with(r: Rules): Prefs = copy(
         timed = r.timed, budgets = r.budgets, block = r.block, friction = r.friction, ownWait = r.ownWait, hours = r.hours,
+        adaptive = r.adaptive, extensions = r.extensions,
         blockedUntil = r.blockedUntil, autoClose = r.autoClose, slowToLoosen = r.slowToLoosen,
         together = r.together, opensEach = r.opensEach, opens = r.opens, growing = r.growing, weekend = r.weekend, dayStart = r.dayStart,
     )
@@ -203,12 +206,19 @@ data class Prefs(
      * What came from a file, made safe to use. Home is what everything else on the phone is reached from,
      * so nothing in a damaged or edited file may be able to crash it.
      */
-    fun checked(): Prefs = with(rules.checked()).copy(
-        favourites = favourites.distinct(),
-        folders = folders.distinctBy { it.id }.map { it.copy(apps = it.apps.distinct()) },
-        wanted = wanted?.checked(),
-        quiet = quiet.checked(),
-    )
+    fun checked(): Prefs {
+        // Older versions saved both sides of a pending hours edit under the same key.
+        val pending = wanted?.checked()
+        val active = rules.checked()
+        val effective = if (pending == null || active.hours.size == hours.size) active
+            else active.copy(hours = heldHours(pending.hours, hours.map { it.checked() }))
+        return with(effective).copy(
+            favourites = favourites.distinct(),
+            folders = folders.distinctBy { it.id }.map { it.copy(apps = it.apps.distinct()) },
+            wanted = pending,
+            quiet = quiet.checked(),
+        )
+    }
 
     fun withoutWanted(): Prefs = copy(wanted = null, wantedAt = 0)
 

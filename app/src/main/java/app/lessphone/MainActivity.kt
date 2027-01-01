@@ -41,6 +41,7 @@ import app.lessphone.core.Prefs
 import app.lessphone.core.Prompt
 import app.lessphone.core.Rules
 import app.lessphone.core.Trigger
+import app.lessphone.data.BackupRestore
 import app.lessphone.service.Held
 import app.lessphone.service.LessPhoneService
 import app.lessphone.service.QuietService
@@ -78,11 +79,14 @@ class MainActivity : ComponentActivity(), LauncherHost {
             finished(onDisk { contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null } == true)
         }
     }
+    private var restoreDone: ((BackupRestore?) -> Unit)? = null
     private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) lifecycleScope.launch {
+        val done = restoreDone
+        restoreDone = null
+        if (uri != null && done != null) lifecycleScope.launch {
             // A backup is a few kilobytes; anything much larger is some other file.
             val text = onDisk { contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(MAX_BACKUP) } }
-            finished(text != null && runCatching { model.import(text.decodeToString()) }.getOrDefault(false))
+            done(text?.let { runCatching { model.prepareImport(it.decodeToString()) }.getOrNull() })
         }
     }
 
@@ -319,9 +323,12 @@ class MainActivity : ComponentActivity(), LauncherHost {
         runCatching { saveFile.launch("lessphone-backup.json") }.onFailure { finished(false) }
     }
 
-    override fun restoreBackup(done: (Boolean) -> Unit) {
-        backupDone = done
-        runCatching { openFile.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.onFailure { finished(false) }
+    override fun restoreBackup(done: (BackupRestore?) -> Unit) {
+        restoreDone = done
+        runCatching { openFile.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }.onFailure {
+            restoreDone = null
+            done(null)
+        }
     }
 
     override fun report() = CrashLog.report(this)

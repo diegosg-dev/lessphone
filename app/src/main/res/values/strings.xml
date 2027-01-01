@@ -403,9 +403,9 @@
     <string name="longest_note">The most time you can choose each time you open it.</string>
     <string name="daily_each_note">All visits in one day added up. Each app has its own.</string>
     <string name="rest_title">Blocked after a visit for</string>
-    <string name="rest_note">Starts when the time you chose runs out while you are in the app.</string>
+    <string name="rest_note">Choose up to 4 h. The break starts if your time runs out while you’re in the app.</string>
     <string name="default_is">Default is %1$s, as set in Distracting apps.</string>
-    <string name="limits_end_extra">When it is used up, you can add %1$d minutes after a pause. To block the app instead, go to Distracting apps → Custom.</string>
+    <string name="limits_end_extra">When it is used up, you can add %1$s after a pause. To block the app instead, go to Distracting apps → Custom.</string>
     <string name="limits_end_block">When it is used up, the app is blocked until tomorrow. You can change that in Distracting apps → Custom.</string>
     <string name="limits_yours">With a daily limit</string>
     <string name="hours_no_apps">No apps yet, blocks nothing</string>
@@ -476,7 +476,7 @@
     <string name="no_match">No app with that name.</string>
     <string name="new_folder_note">Several apps behind one word, for example “Travel”</string>
     <string name="more_limits">More limits</string>
-    <string name="more_limits_row">One limit for all together, visits a day, weekends</string>
+    <string name="more_limits_row">Shared limits, visits, adaptive pauses, extra time and weekends</string>
     <string name="more_limits_note">These hold for all your distracting apps, on top of how strict you chose to be.</string>
     <string name="together">All together, per day</string>
     <string name="together_note">The time in all your distracting apps added up.</string>
@@ -486,6 +486,18 @@
     <string name="visits_note">How often each app can be opened. Going back to an app counts as a visit too.</string>
     <string name="visits_are_up">No visits left today</string>
     <string name="default_is_more">Default is %1$d, as set in More limits.</string>
+    <string name="adaptive">Adaptive pauses</string>
+    <string name="adaptive_note">For each distracting app, add 5 s per visit, 5 s per 15 min of use and 10 s per extension today. Pauses stop growing at 2 min.</string>
+    <string name="extra_time">Extra time</string>
+    <string name="extensions_daily">Extensions per app each day</string>
+    <string name="extensions_note">Each app, website and short video feed has its own count. Choose 0 to turn off extra time, including during blocked hours.</string>
+    <string name="extension_length">Time per extension</string>
+    <string name="extensions_off">Extra time is off.</string>
+    <string name="extensions_used">No extra time left today.</string>
+    <plurals name="extensions_word">
+        <item quantity="one">extension</item>
+        <item quantity="other">extensions</item>
+    </plurals>
     <string name="growing">Longer pause with each visit</string>
     <string name="weekend">On weekends</string>
     <string name="weekend_other">Different on weekends</string>

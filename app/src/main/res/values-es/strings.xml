@@ -417,9 +417,9 @@
     <string name="longest_note">Lo máximo que puedes elegir cada vez que la abres.</string>
     <string name="daily_each_note">La suma de todas las visitas del día. Cada app tiene el suyo.</string>
     <string name="rest_title">Bloqueada tras una visita</string>
-    <string name="rest_note">Empieza cuando se acaba el tiempo que elegiste mientras estás en la app.</string>
+    <string name="rest_note">Elige hasta 4 h. El descanso empieza si se acaba el tiempo mientras estás en la app.</string>
     <string name="default_is">Por defecto son %1$s, según Apps que distraen.</string>
-    <string name="limits_end_extra">Cuando se acaba, puedes añadir %1$d minutos tras una pausa. Para bloquear la app, ve a Apps que distraen → Personalizado.</string>
+    <string name="limits_end_extra">Cuando se acaba, puedes añadir %1$s tras una pausa. Para bloquear la app, ve a Apps que distraen → Personalizado.</string>
     <string name="limits_end_block">Cuando se acaba, la app queda bloqueada hasta mañana. Puedes cambiarlo en Apps que distraen → Personalizado.</string>
     <string name="limits_yours">Con límite diario</string>
     <string name="hours_no_apps">Aún sin apps, no bloquea nada</string>
@@ -490,7 +490,7 @@
     <string name="no_match">No hay ninguna app con ese nombre.</string>
     <string name="new_folder_note">Varias apps tras una sola palabra, por ejemplo «Viajes»</string>
     <string name="more_limits">Más límites</string>
-    <string name="more_limits_row">Un límite para todas juntas, visitas al día, fines de semana</string>
+    <string name="more_limits_row">Límites compartidos, visitas, pausas adaptativas, tiempo extra y fines de semana</string>
     <string name="more_limits_note">Valen para todas tus apps que distraen, además del nivel que elegiste.</string>
     <string name="together">Todas juntas, al día</string>
     <string name="together_note">La suma del tiempo en todas tus apps que distraen.</string>
@@ -500,6 +500,19 @@
     <string name="visits_note">Cuántas veces se puede abrir cada app. Volver a una app también cuenta como visita.</string>
     <string name="visits_are_up">No quedan visitas hoy</string>
     <string name="default_is_more">Por defecto son %1$d, según Más límites.</string>
+    <string name="adaptive">Pausas adaptativas</string>
+    <string name="adaptive_note">En cada app que distrae, la pausa aumenta 5 s por visita, 5 s por cada 15 min de uso y 10 s por ampliación de hoy. Máximo 2 min.</string>
+    <string name="extra_time">Tiempo extra</string>
+    <string name="extensions_daily">Ampliaciones por app al día</string>
+    <string name="extensions_note">Cada app, sitio web y sección de vídeos cortos tiene su propia cuenta. Elige 0 para desactivar el tiempo extra, incluso en horas bloqueadas.</string>
+    <string name="extension_length">Tiempo por ampliación</string>
+    <string name="extensions_off">El tiempo extra está desactivado.</string>
+    <string name="extensions_used">No queda tiempo extra hoy.</string>
+    <plurals name="extensions_word">
+        <item quantity="one">ampliación</item>
+        <item quantity="many">ampliaciones</item>
+        <item quantity="other">ampliaciones</item>
+    </plurals>
     <string name="growing">Pausa más larga en cada visita</string>
     <string name="weekend">Los fines de semana</string>
     <string name="weekend_other">Distinto los fines de semana</string>

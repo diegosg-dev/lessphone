@@ -96,7 +96,7 @@ class BlockTest {
     @Test fun extraTimeStillOpensABlockedApp() {
         val limits = Limits(Rules().withBlock(setOf("ig"), now + day), at = at)
         val t = SessionTracker().apply { onForeground("ig", 0) }
-        t.start("ig", 0, 5)
+        t.startMs("ig", 0, 5 * minute, overrideLimits = limits)
         assertNull(t.prompt(0, limits))
         assertEquals(5 * minute to 5 * minute, t.running(0))
         assertEquals(minute to 5 * minute, t.running(4 * minute))

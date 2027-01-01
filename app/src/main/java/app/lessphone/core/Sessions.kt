@@ -41,6 +41,7 @@ class Limits(
     private val visiting: (String) -> Boolean = { false },
     /** Milliseconds until a day with other limits begins, if there is one. */
     val dayEndsIn: Long? = null,
+    private val extended: (String) -> Int = { 0 },
     val usedMs: (String) -> Long = { 0 },
 ) {
     private fun hoursOf(pkg: String) = if (pkg in exempt) emptyList() else rules.hours.filter { pkg in it.apps }
@@ -55,8 +56,9 @@ class Limits(
         return (hoursOf(pkg).mapNotNull { it.endFor(now) } + listOfNotNull(blocked)).maxOrNull()
     }
 
-    fun closed(pkg: String): Prompt.Closed? {
+    fun closed(pkg: String, grant: ExtraTime? = null): Prompt.Closed? {
         val end = closedEnd(pkg) ?: return null
+        if (grant != null && grant.closedUntil == end.toString()) return null
         if (end == LocalDateTime.MAX) return Prompt.Closed(pkg, null)
         val now = at ?: return null
         // The next morning needs no date. Anything later does.
@@ -68,6 +70,8 @@ class Limits(
     fun closesIn(pkg: String): Long? = at?.let { now -> hoursOf(pkg).mapNotNull { it.msToStart(now) }.minOrNull() }
 
     fun timed(pkg: String) = pkg !in exempt && pkg in rules.timed
+
+    fun extraMinutes(pkg: String) = rules.extensions.available(extended(pkg))
 
     fun breakMinutes(pkg: String) = if (pkg in exempt || !rules.block) 0 else rules.friction.rest
 
@@ -99,15 +103,25 @@ class Limits(
         return now > most || now == most && !visiting(pkg)
     }
 
-    /** The limit by the day that [pkg] has reached, or null. */
-    fun cap(pkg: String): Cap? = when {
-        pkg in exempt -> null
-        ownLeft(pkg).let { it != null && it <= 0 } -> Cap.Time
-        sharedLeft(pkg).let { it != null && it <= 0 } -> Cap.Together
-        opensUp(pkg) -> Cap.Opens
-        else -> null
+    /** A zero budget is a closure. A shared limit or visit limit can still apply independently. */
+    internal fun caps(pkg: String): Set<Cap> = buildSet {
+        if (pkg in exempt) return@buildSet
+        fun exhausted(left: Long?) = left != null && left <= 0
+        if (rules.budget(pkg) != 0 && exhausted(ownLeft(pkg))) add(Cap.Time)
+        if (exhausted(sharedLeft(pkg))) add(Cap.Together)
+        if (opensUp(pkg)) add(Cap.Opens)
     }
+
+    fun cap(pkg: String): Cap? = caps(pkg).firstOrNull()
+
+    /** Already exhausted limits cannot supply a future deadline, even during extra time. */
+    internal fun nextBudgetIn(pkg: String): Long? = if (pkg in exempt) null else
+        listOfNotNull(ownLeft(pkg), sharedLeft(pkg)).filter { it > 0 }.minOrNull()
 }
+
+/** Only the restrictions in force when extra time was accepted. Closure ends are ISO local times. */
+@Serializable
+data class ExtraTime(val closedUntil: String?, val caps: Set<Cap>)
 
 /** Time budgets by package. Times are elapsed-realtime, so they are only valid within one [boot]. */
 @Serializable
@@ -116,14 +130,22 @@ data class SavedSessions(
     val endsAt: Map<String, Long> = emptyMap(),
     /** Those of [endsAt] that ended in front of the user: only these are followed by a break. */
     val ranOut: Map<String, Long> = emptyMap(),
+    val extra: Map<String, ExtraTime> = emptyMap(),
 )
 
 /**
  * Decides when to ask "How long?" and when time is up. Holds no Android types and never reads a
  * clock itself. Main thread only.
  */
-class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<String, Long> = emptyMap()) {
+class SessionTracker(
+    saved: Map<String, Long> = emptyMap(),
+    savedRanOut: Map<String, Long> = emptyMap(),
+    savedExtra: Map<String, ExtraTime> = emptyMap(),
+) {
+    constructor(saved: SavedSessions) : this(saved.endsAt, saved.ranOut, saved.extra)
+
     private val endsAt = saved.toMutableMap()
+    private val extra = savedExtra.toMutableMap()
 
     var foreground: String? = null
         private set
@@ -142,11 +164,16 @@ class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<Str
 
     val ranOutSnapshot: Map<String, Long> get() = ranOut.toMap()
 
+    fun save(boot: Int) = SavedSessions(boot, snapshot, ranOutSnapshot, extra.toMap())
+
     fun start(pkg: String, now: Long, minutes: Int) = startMs(pkg, now, minutes * 60_000L)
 
-    fun startMs(pkg: String, now: Long, duration: Long) {
+    fun startMs(pkg: String, now: Long, duration: Long, overrideLimits: Limits? = null) {
         endsAt.values.removeAll { now - it >= MAX_BREAK_MS }
         ranOut.keys.retainAll(endsAt.keys)
+        extra.keys.retainAll(endsAt.keys)
+        if (overrideLimits == null) extra -= pkg
+        else extra[pkg] = ExtraTime(overrideLimits.closedEnd(pkg)?.toString(), overrideLimits.caps(pkg))
         endsAt[pkg] = now + duration
         lengths[pkg] = duration
     }
@@ -154,6 +181,7 @@ class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<Str
     /** Forgets the time that was given to [pkg]. */
     fun stop(pkg: String) {
         endsAt -= pkg
+        extra -= pkg
         lengths -= pkg
         ranOut -= pkg
     }
@@ -174,7 +202,11 @@ class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<Str
 
     fun prompt(now: Long, limits: Limits): Prompt? = foreground?.let { key ->
         if (away) { enteredAt = now; away = false }
-        // Short videos and websites answer to their own limits first, then to those of the app they are in.
+        // Both timers can expire in front of the user even though we can only show one question.
+        for (pkg in setOfNotNull(key, within)) {
+            val end = endsAt[pkg] ?: continue
+            if (enteredAt < end && end <= now && limits.timed(pkg)) ranOut[pkg] = end
+        }
         promptFor(key, now, limits) ?: within?.let { promptFor(it, now, limits) }
     }
 
@@ -184,20 +216,20 @@ class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<Str
     private fun promptFor(pkg: String, now: Long, limits: Limits, reopening: Boolean = false): Prompt? {
         val end = endsAt[pkg]
         val pause = limits.breakMinutes(pkg)
-        val left = limits.left(pkg)
-        if (pause > 0 && limits.rules.budget(pkg) != 0 && left != null && left <= 0) return Prompt.Blocked(pkg, null)
-        if (end != null && end > now) return null
-        val ranOutHere = end != null && limits.timed(pkg) && (ranOut[pkg] == end || !reopening && enteredAt < end)
-        if (end != null && ranOutHere) ranOut[pkg] = end
+        val running = end != null && end > now
+        val grant = if (running) extra[pkg] else null
+        val caps = limits.caps(pkg)
+        if (pause > 0 && caps.isNotEmpty()) return Prompt.Blocked(pkg, null)
+        val ranOutHere = !running && end != null && limits.timed(pkg) && ranOut[pkg] == end
         // Time that ran out elsewhere or on a dark screen was not used up, so no break follows it.
         if (pause > 0 && end != null && ranOutHere && end + pause * 60_000L > now) {
             val until = limits.at?.plusNanos((end + pause * 60_000L - now) * 1_000_000)
             return Prompt.Blocked(pkg, until?.let { it.hour * 60 + it.minute })
         }
-        limits.closed(pkg)?.let { return it }
-        val cap = limits.cap(pkg)
+        limits.closed(pkg, grant)?.let { return it }
+        caps.firstOrNull { it !in grant?.caps.orEmpty() }?.let { return Prompt.LimitUp(pkg, it) }
         return when {
-            cap != null -> if (pause > 0) Prompt.Blocked(pkg, null) else Prompt.LimitUp(pkg, cap)
+            running -> null
             !limits.timed(pkg) -> null
             end == null || pause > 0 -> Prompt.Ask(pkg)
             // The time ran out while the user was here.
@@ -239,6 +271,7 @@ class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<Str
         if (before is Prompt.Ask) return false
         val after = opening(pkg, now, next)
         if (after == null || after is Prompt.Ask) return true
+        if (before !is Prompt.Blocked && next.extraMinutes(pkg) > current.extraMinutes(pkg)) return true
         return when (before) {
             is Prompt.Blocked -> after !is Prompt.Blocked ||
                 before.until == null && after.until != null ||
@@ -253,23 +286,27 @@ class SessionTracker(saved: Map<String, Long> = emptyMap(), savedRanOut: Map<Str
     fun nextCheck(now: Long, limits: Limits): Long? {
         val key = foreground ?: return null
         return setOfNotNull(key, within).mapNotNull { pkg ->
-            // A mandatory daily stop can cut a running session short.
-            remaining(pkg, now)?.let { running ->
-                if (limits.breakMinutes(pkg) > 0) minOf(running, limits.left(pkg) ?: running) else running
-            } ?: listOfNotNull(limits.left(pkg)?.takeIf { it > 0 }, limits.closesIn(pkg), limits.dayEndsIn).minOrNull()
+            listOfNotNull(remaining(pkg, now), limits.nextBudgetIn(pkg), limits.closesIn(pkg), limits.dayEndsIn).minOrNull()
         }.minOrNull()
     }
 
     private companion object {
-        const val MAX_BREAK_MS = Friction.MOST * 60_000L
+        const val MAX_BREAK_MS = Friction.MAX_REST * 60_000L
     }
 }
 
-/** Seconds to wait. Extra time gets slower to get: ten seconds more for each time it was asked for today. */
-fun waitFor(prompt: Prompt, extendedToday: Int, rules: Rules = Rules(), opensToday: Int = 0): Int = when (prompt) {
-    is Prompt.Ask -> rules.waitOf(prompt.pkg).let { if (rules.growing) (it + Rules.GROWS * opensToday).coerceAtMost(Friction.MOST) else it }
-    is Prompt.Blocked -> 0
-    is Prompt.Closed -> (30 + 10 * extendedToday).coerceAtMost(60)
-    is Prompt.TimeUp -> (rules.waitOf(prompt.pkg) + 10 * extendedToday).coerceAtMost(60)
-    is Prompt.LimitUp -> (15 + 10 * extendedToday).coerceAtMost(60)
+/** Opening and extension prompts use the same daily counts. Adaptive replaces the simple visit increment. */
+fun waitFor(prompt: Prompt, use: AppDay, rules: Rules = Rules()): Int {
+    if (prompt.pastLimit && rules.extensions.available(use.extended) == 0) return 0
+    val base = when (prompt) {
+        is Prompt.Ask, is Prompt.TimeUp -> rules.waitOf(prompt.pkg)
+        is Prompt.Closed -> 30
+        is Prompt.LimitUp -> 15
+        is Prompt.Blocked -> return 0
+    }
+    val adaptive = rules.adaptive && prompt.pkg in rules.timed
+    val visits = if (adaptive || rules.growing && prompt is Prompt.Ask) Rules.GROWS * use.opens.toLong() else 0L
+    val time = if (adaptive) 5L * (use.minutes / 15) else 0L
+    val extensions = if (adaptive || prompt.pastLimit) 10L * use.extended else 0L
+    return (base + visits + time + extensions).coerceIn(1L, if (adaptive) 120L else 60L).toInt()
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
+import app.lessphone.core.Extensions
 import app.lessphone.core.Level
 import app.lessphone.core.Friction
 import androidx.activity.ComponentActivity
@@ -968,5 +969,54 @@ class ConfigUiTest {
         compose.mainClock.autoAdvance = true
         tap("Change limit")
         assertNull(host.prefs.value.rules.budget(reddit))
+    }
+
+    @Test fun restoringOverAnActiveBlockRequiresWaitingAndCanBeCancelled() {
+        var applied = false
+        host.restore = app.lessphone.data.BackupRestore(needsWait = true) { applied = true }
+        start(); settings(); more()
+        compose.onNodeWithText("Backup").performScrollTo()
+        tap("Backup")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Restore from a file").performClick()
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText("Change limit").assertDoesNotExist()
+        compose.onNodeWithText("Keep current limit").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        assertFalse(applied)
+        compose.onNodeWithText("Restore from a file").performClick()
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.mainClock.autoAdvance = true
+        assertFalse(applied)
+        tap("Change limit")
+        assertTrue(applied)
+        compose.onNodeWithText("Restored.").assertIsDisplayed()
+    }
+
+    @Test fun adaptiveAndExtraTimeCanBeTunedWithoutChangingTheLevel() {
+        host.withYouTube()
+        openSetting("Distracting apps")
+        tap("Medium"); pick("More limits")
+        flip("Adaptive pauses")
+        compose.onNodeWithText("Longer pause with each visit").assertDoesNotExist()
+        pick("0")
+        compose.onNodeWithText("Time per extension").assertDoesNotExist()
+        pick("1"); pick("3 min")
+        assertTrue(host.prefs.value.adaptive)
+        assertEquals(Extensions(3, 1), host.prefs.value.extensions)
+        assertEquals(Level.Medium, host.prefs.value.rules.level)
+        compose.onAllNodesWithText("Custom")[2].performScrollTo().performClick()
+        turnTo(4); tap("Set to 4")
+        assertEquals(Extensions(3, 4), host.prefs.value.extensions)
+    }
+
+    @Test fun customBreakDialExtendsToFourHours() {
+        host.withYouTube()
+        openSetting("Distracting apps")
+        tap("Strict"); pick("Custom")
+        compose.onAllNodesWithText("Custom").onLast().performScrollTo().performClick()
+        turnTo(72); tap("Set to 4 h")
+        assertEquals(240, host.prefs.value.friction.rest)
+        assertEquals(15, host.prefs.value.friction.longest)
     }
 }

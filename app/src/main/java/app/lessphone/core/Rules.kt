@@ -38,6 +38,9 @@ data class Rules(
     val weekend: Weekend = Weekend(),
     /** Minutes after midnight at which a new day begins for everything that is counted by the day. */
     val dayStart: Int = 0,
+    /** Use today's visits, time and extensions together to adjust the wait. */
+    val adaptive: Boolean = false,
+    val extensions: Extensions = Extensions(),
 ) {
     /** The rules as they are on [day], with the weekend worked into them. */
     fun on(day: LocalDate): Rules = on(day.dayOfWeek == DayOfWeek.SATURDAY || day.dayOfWeek == DayOfWeek.SUNDAY)
@@ -84,7 +87,9 @@ data class Rules(
 
     /** Whether anything rests on what was counted today. */
     val hasBudgets: Boolean get() = budgets.isNotEmpty() || weekend.budgets.isNotEmpty() || opens.isNotEmpty() ||
-        timed.isNotEmpty() && listOf(friction.daily, together, opensEach, weekend.daily, weekend.together).any { it != null }
+        (extensions.daily ?: 0) > 0 || timed.isNotEmpty() && (
+            growing || adaptive || listOf(friction.daily, together, opensEach, weekend.daily, weekend.together).any { it != null }
+        )
 
     /** The preset these rules match, or null once the user has tuned them. */
     val level: Level? get() = Level.entries.firstOrNull { it.block == block && it.friction == if (block) friction else friction.copy(rest = it.friction.rest) }
@@ -127,6 +132,7 @@ data class Rules(
     fun checked(): Rules = copy(
         budgets = budgets.mapValues { it.value.coerceIn(0, Hours.DAY) },
         friction = friction.checked(),
+        extensions = extensions.checked(),
         ownWait = ownWait.mapValues { it.value.coerceIn(1, Friction.MOST) },
         hours = hours.map { it.checked() }.distinctBy { it.key },
         together = together?.coerceIn(1, Hours.DAY),
@@ -143,8 +149,6 @@ data class Rules(
         const val SESSION = 10
         /** A time this short is offered again as it is. */
         const val SHORT = 15
-        /** Minutes that going past a limit gives. */
-        const val EXTRA = 5
         /** As many visits as one likes. */
         const val ANY = 1_000
         /** Seconds that each visit adds to the next wait, if it grows. */
@@ -164,6 +168,20 @@ data class Weekend(
     val together: Int? = null,
 )
 
+/** Optional extra time after a pause. Each app, feed or website has its own daily count. */
+@Immutable
+@Serializable
+data class Extensions(val minutes: Int = 5, val daily: Int? = null) {
+    fun available(used: Int): Int = if (daily == null || used < daily) minutes else 0
+
+    fun checked() = Extensions(minutes.coerceIn(1, MAX_MINUTES), daily?.coerceIn(0, MAX_COUNT))
+
+    companion object {
+        const val MAX_MINUTES = 15
+        const val MAX_COUNT = 10
+    }
+}
+
 /** What stands between a tap and a slowed app. */
 @Immutable
 @Serializable
@@ -177,11 +195,12 @@ data class Friction(
     /** Minutes it stays shut after a session, when [Rules.block] is on. */
     val rest: Int = 15,
 ) {
-    fun checked() = Friction(wait.coerceIn(1, MOST), longest?.coerceIn(1, MOST), daily?.coerceIn(1, Hours.DAY), rest.coerceIn(1, MOST))
+    fun checked() = Friction(wait.coerceIn(1, MOST), longest?.coerceIn(1, MOST), daily?.coerceIn(1, Hours.DAY), rest.coerceIn(1, MAX_REST))
 
     companion object {
-        /** Seconds of waiting, minutes at once and minutes shut all end here. */
+        /** Maximum base pause in seconds and visit length in minutes. */
         const val MOST = 60
+        const val MAX_REST = 4 * 60
     }
 }
 
@@ -223,8 +242,7 @@ private fun Rules.strictestDay(wanted: Rules): Rules = Rules(
     ownWait = (ownWait.keys + wanted.ownWait.keys).associateWith { pkg ->
         listOf(this, wanted).filter { pkg in it.timed }.maxOfOrNull { it.waitOf(pkg) } ?: wanted.waitOf(pkg)
     },
-    // Hours that still close something the wanted ones do not stay beside them.
-    hours = wanted.hours + hours.filterNot { old -> old.apps.isEmpty() || wanted.hours.any { it.covers(old) } },
+    hours = heldHours(wanted.hours, hours),
     blockedUntil = (blockedUntil.keys + wanted.blockedUntil.keys).associateWith { maxOf(blockedUntil[it] ?: 0, wanted.blockedUntil[it] ?: 0) },
     autoClose = autoClose || wanted.autoClose,
     slowToLoosen = slowToLoosen || wanted.slowToLoosen,
@@ -234,9 +252,27 @@ private fun Rules.strictestDay(wanted: Rules): Rules = Rules(
         listOfNotNull(opens[pkg] ?: sharedOpens(pkg), wanted.opens[pkg] ?: wanted.sharedOpens(pkg)).min()
     },
     growing = growing || wanted.growing,
+    adaptive = adaptive || wanted.adaptive,
+    extensions = Extensions(minOf(extensions.minutes, wanted.extensions.minutes), least(extensions.daily, wanted.extensions.daily)),
     // Neither early nor late is stricter, but moving it can bring a fresh day sooner.
     dayStart = if (hasBudgets) dayStart else wanted.dayStart,
 )
+
+/**
+ * A pending edit may both open some hours and close others. Keep the union until the deadline.
+ * A retained schedule needs its own key so it survives validation and can be edited if the wait is cancelled.
+ */
+internal fun heldHours(chosen: List<Hours>, previous: List<Hours>): List<Hours> {
+    val retained = previous.filterNot { old -> old.apps.isEmpty() || chosen.any { it.covers(old) } }
+    if (retained.isEmpty()) return chosen
+    val current = chosen.filterNot { next -> retained.any { it.key == next.key && it.covers(next) } }
+    val keys = current.mapTo(mutableSetOf()) { it.key }
+    return current + retained.map { old ->
+        var key = old.key
+        while (!keys.add(key)) key += "-held"
+        if (key == old.key) old else old.copy(key = key)
+    }
+}
 
 /** Like friction, a number for all of the slowed apps counts for nothing while there are none. */
 private fun Rules.leastForAll(wanted: Rules, number: (Rules) -> Int?): Int? = when {
@@ -258,7 +294,9 @@ private fun Rules.bare() = copy(
     together = together.takeIf { timed.isNotEmpty() },
     opensEach = opensEach.takeIf { timed.isNotEmpty() },
     opens = opens.filter { (pkg, most) -> most != (sharedOpens(pkg) ?: Rules.ANY) },
-    growing = growing && timed.isNotEmpty(),
+    growing = growing && !adaptive && timed.isNotEmpty(),
+    adaptive = adaptive && timed.isNotEmpty(),
+    extensions = if (extensions.daily == 0) Extensions(daily = 0) else extensions,
     dayStart = if (hasBudgets) dayStart else 0,
 )
 

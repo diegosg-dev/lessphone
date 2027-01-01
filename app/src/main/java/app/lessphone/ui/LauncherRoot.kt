@@ -75,6 +75,7 @@ import app.lessphone.core.distracting
 import app.lessphone.core.ownerOf
 import app.lessphone.core.pastLimit
 import app.lessphone.core.waitFor
+import app.lessphone.data.BackupRestore
 import app.lessphone.service.Held
 import app.lessphone.service.LessPhoneService
 import kotlinx.coroutines.flow.StateFlow
@@ -112,7 +113,7 @@ interface LauncherHost {
     fun today(): LocalDate
     fun spent(pkg: String): Spent?
     fun sessionLeft(pkg: String): Long?
-    fun startSession(pkg: String, seconds: Int, extra: Boolean = false)
+    fun startSession(pkg: String, seconds: Int, extra: Boolean = false): Boolean
     fun declined(pkg: String)
     fun review(): Review
     /** The week compared with the one before, on Sundays only. */
@@ -163,7 +164,7 @@ interface LauncherHost {
 
     /** Both report back with a message once the user has picked a file. */
     fun saveBackup(done: (Boolean) -> Unit)
-    fun restoreBackup(done: (Boolean) -> Unit)
+    fun restoreBackup(done: (BackupRestore?) -> Unit)
     fun report(): String
     fun shareReport()
 }
@@ -696,7 +697,16 @@ fun LauncherRoot(
                         SettingsTarget.Backup -> BackupPage(
                             backupMessage?.let { stringResource(it) },
                             { host.saveBackup { ok -> backupMessage = if (ok) R.string.backup_saved else R.string.backup_failed } },
-                            { host.restoreBackup { ok -> backupMessage = if (ok) R.string.backup_restored else R.string.backup_unreadable } }, ::back,
+                            {
+                                backupMessage = null
+                                host.restoreBackup { restore ->
+                                    if (restore == null) backupMessage = R.string.backup_unreadable
+                                    else {
+                                        val apply = { restore.apply(); backupMessage = R.string.backup_restored }
+                                        if (restore.needsWait) layers.add(Layer.WaitLoosen(apply)) else apply()
+                                    }
+                                }
+                            }, ::back,
                         )
                         SettingsTarget.Report -> ReportPage(remember { host.report() }, host::shareReport, ::back)
                         SettingsTarget.About -> AboutPage(::back)
@@ -750,15 +760,24 @@ fun LauncherRoot(
             CenterCard(asking, onDismiss = ::back) { ask ->
                 val pkg = ask.app.entry.place
                 PromptCard(
-                    ask.app.name, ask.prompt, waitFor(ask.prompt, ask.use.extended, prefs.rules, ask.use.opens), ask.use,
+                    ask.app.name, ask.prompt, waitFor(ask.prompt, ask.use, prefs.rules), ask.use,
                     prefs.lastMinutes[pkg], remember(ask) { host.leftToday(pkg) }, prefs.friction.longest,
                     onPick = { seconds ->
-                        if (ask.prompt is Prompt.Ask) host.update { it.copy(lastMinutes = it.lastMinutes + (pkg to seconds / 60)) }
-                        host.startSession(pkg, seconds, extra = ask.prompt.pastLimit)
-                        host.launch(ask.app.entry)
+                        // A long wait can outlast the reopening window. Honor the extension
+                        // they waited for, but recheck any new limit or closure.
+                        val current = host.promptBefore(pkg)
+                        val valid = current == ask.prompt || ask.prompt is Prompt.TimeUp && current is Prompt.Ask
+                        if (valid && host.startSession(pkg, seconds, extra = ask.prompt.pastLimit)) {
+                            if (ask.prompt is Prompt.Ask) host.update { it.copy(lastMinutes = it.lastMinutes + (pkg to seconds / 60)) }
+                            host.launch(ask.app.entry)
+                        } else {
+                            layers.remove(ask)
+                            open(ask.app)
+                        }
                     },
                     onClose = ::back,
                     dayStart = prefs.dayStart,
+                    extensions = prefs.extensions,
                 )
             }
             CenterCard(layers.lastOrNull().takeIf { it !is Layer.Ask } as? Layer.Panel, onDismiss = ::back) { panel ->

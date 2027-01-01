@@ -12,6 +12,7 @@ import app.lessphone.core.Rules
 import app.lessphone.core.SessionTracker
 import app.lessphone.core.Spent
 import app.lessphone.core.buildCatalog
+import app.lessphone.data.BackupRestore
 import app.lessphone.service.Held
 import app.lessphone.ui.HomeInfo
 import app.lessphone.ui.LauncherHost
@@ -43,6 +44,7 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     var at: LocalDateTime? = null
     var history = Review(listOf(Day("2026-12-25")), emptyList(), AppDay(), null)
     var running = false
+    var ranOut: Map<String, Long> = emptyMap()
     var endedAt: Map<String, Long> = emptyMap()
     var time: Spent? = null
     var access = true
@@ -85,7 +87,7 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
         }
     }
     override fun promptBefore(pkg: String): Prompt? =
-        SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt).opening(pkg, 0, Limits(prefs.value.rules, exempt, at) { use.ms })
+        SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt, ranOut).opening(pkg, 0, Limits(prefs.value.rules, exempt, at) { use.ms })
     override fun useToday(pkg: String) = use
     override fun shareLeft(pkg: String) = Limits(prefs.value.rules, exempt, at) { usageDay.value.msOf(it) }.shareLeft(pkg)
     override fun leftToday(pkg: String) = Limits(prefs.value.rules, exempt, at) { use.ms }.left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }
@@ -110,12 +112,16 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     override fun dotsChanged() { log += "dots" }
     override fun isProtected() = false
     override fun saveBackup(done: (Boolean) -> Unit) = done(true)
-    override fun restoreBackup(done: (Boolean) -> Unit) = done(false)
+    var restore: BackupRestore? = null
+    override fun restoreBackup(done: (BackupRestore?) -> Unit) = done(restore)
     override fun report() = "LessPhone test"
     override fun shareReport() { log += "share" }
 
     override fun launch(app: AppEntry) { log += "launch ${app.label}" }
-    override fun startSession(pkg: String, seconds: Int, extra: Boolean) { log += if (extra) "extra $pkg $seconds" else "session $pkg $seconds" }
+    override fun startSession(pkg: String, seconds: Int, extra: Boolean): Boolean {
+        log += if (extra) "extra $pkg $seconds" else "session $pkg $seconds"
+        return true
+    }
     override fun showInfo(app: AppEntry) { log += "info ${app.label}" }
     override fun uninstall(app: AppEntry) { log += "uninstall ${app.label}" }
     override fun openClock() { log += "clock" }

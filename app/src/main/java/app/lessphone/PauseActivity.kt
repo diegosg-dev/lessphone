@@ -3,6 +3,7 @@ package app.lessphone
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -17,6 +18,7 @@ import app.lessphone.core.Cap
 import app.lessphone.core.Prompt
 import app.lessphone.core.pastLimit
 import app.lessphone.core.waitFor
+import app.lessphone.service.LessPhoneService
 import app.lessphone.service.inCall
 import app.lessphone.service.leaveInside
 import app.lessphone.ui.PauseScreen
@@ -44,24 +46,38 @@ class PauseActivity : ComponentActivity() {
                         info = rememberHomeInfo(),
                         appName = model.catalog.collectAsState().value.nameFor(p.pkg),
                         prompt = p,
-                        waitSeconds = waitFor(p, use.extended, prefs.rules, use.opens),
+                        waitSeconds = waitFor(p, use, prefs.rules),
                         use = use,
                         lastMinutes = prefs.lastMinutes[p.pkg],
-                        onPick = { seconds ->
-                            if (p is Prompt.Ask) model.update { it.copy(lastMinutes = it.lastMinutes + (p.pkg to seconds / 60)) }
-                            // Out of the way first, so that the service sees the app itself in front again.
-                            visible = false
-                            model.startSession(p.pkg, seconds, extra = p.pastLimit)
-                            finish()
-                        },
+                        onPick = { seconds -> accept(p, seconds) },
                         onClose = ::leave,
                         leftToday = remember(p) { model.leftToday(p.pkg) },
                         longest = prefs.friction.longest,
                         dayStart = prefs.dayStart,
+                        extensions = prefs.extensions,
                     )
                 }
             }
         }
+    }
+
+    private fun accept(shown: Prompt, seconds: Int) {
+        // The day or blocked hours may have changed while the question was on screen.
+        model.catchUp()
+        model.settleUsage()
+        val current = model.promptInFront(SystemClock.elapsedRealtime())
+        if (current != null && current != shown) {
+            prompt = current
+            return
+        }
+        // Out of the way first, so that the service sees the app itself in front again.
+        visible = false
+        if (current == null) LessPhoneService.sessionChanged()
+        else {
+            if (shown is Prompt.Ask) model.update { it.copy(lastMinutes = it.lastMinutes + (shown.pkg to seconds / 60)) }
+            if (!model.startSession(shown.pkg, seconds, extra = shown.pastLimit)) LessPhoneService.sessionChanged()
+        }
+        finish()
     }
 
     override fun onNewIntent(intent: Intent) {

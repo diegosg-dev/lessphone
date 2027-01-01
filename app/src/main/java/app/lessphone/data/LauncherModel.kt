@@ -135,7 +135,7 @@ class LauncherModel(
     var onLimitsChanged: () -> Unit = {}
 
     private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
-    val sessions = sessionsFile.read()?.takeIf { it.boot == boot }.let { SessionTracker(it?.endsAt.orEmpty(), it?.ranOut.orEmpty()) }
+    val sessions = sessionsFile.read()?.takeIf { it.boot == boot }?.let(::SessionTracker) ?: SessionTracker()
 
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
     private var listedAt = 0L
@@ -253,7 +253,8 @@ class LauncherModel(
         if (current.slowToLoosen) return false
         val limits = limits()
         return (current.rules.limited - exempt).any { pkg ->
-            limits.rules.budget(pkg) != 0 && limits.cap(pkg) != null
+            limits.rules.budget(pkg) != 0 && limits.cap(pkg) != null ||
+                (limits.rules.extensions.daily ?: 0) > 0 && limits.extraMinutes(pkg) == 0
         }
     }
 
@@ -292,6 +293,7 @@ class LauncherModel(
 
     private fun limits(rules: Rules) = Limits(
         rules.on(day()), exempt, LocalDateTime.now(), { usage.of(it).opens }, usage::visiting,
+        extended = { usage.of(it).extended },
         // Nobody else would look again when a day without a limit is over.
         dayEndsIn = if (rules.weekend == Weekend()) null else Hours.DAY * 60_000L - sinceDayStart(),
     ) { usage.today.msOf(it) }
@@ -320,7 +322,7 @@ class LauncherModel(
         return sessions.prompt(now, limits()).also { if (sessions.ranOutSnapshot != before) saveSessions() }
     }
 
-    private fun saveSessions() = sessionsFile.save(SavedSessions(boot, sessions.snapshot, sessions.ranOutSnapshot))
+    private fun saveSessions() = sessionsFile.save(sessions.save(boot))
 
     /** Whether a player of [pkg] may no longer run, not even over other apps. */
     fun isOver(pkg: String): Boolean = sessions.isOver(pkg, SystemClock.elapsedRealtime(), limits())
@@ -489,37 +491,51 @@ class LauncherModel(
         emptySet()
     }
 
-    fun startSession(pkg: String, seconds: Int, extra: Boolean = false) {
-        val duration = seconds * 1_000L
-        val closes = if (extra) null else limits().closesIn(pkg)
-        sessions.startMs(pkg, SystemClock.elapsedRealtime(), minOf(duration, closes ?: duration))
+    fun startSession(pkg: String, seconds: Int, extra: Boolean = false): Boolean {
+        if (extra) settleUsage()
+        val limits = limits()
+        // Check the allowance again at acceptance, even if an old prompt is still visible.
+        val allowed = if (extra) minOf(seconds, limits.extraMinutes(pkg) * 60) else seconds
+        if (allowed <= 0) return false
+        val duration = allowed * 1_000L
+        val closes = limits.closesIn(pkg)
+        sessions.startMs(pkg, SystemClock.elapsedRealtime(), minOf(duration, closes ?: duration), if (extra) limits else null)
         saveSessions()
         if (extra) {
             usage.extended(pkg)
             saveUsage(false)
         }
         onLimitsChanged()
+        return true
     }
 
     // ---- Backup file ----
 
     fun export(): String = backupJson.encodeToString(PrefsFormat, _prefs.value)
 
-    /** False if [text] is not a LessPhone backup. Limits that are slow to loosen stay that way. */
+    /** Non-interactive imports cannot approve a change to an active block. */
     fun import(text: String): Boolean {
+        val restore = prepareImport(text)?.takeUnless { it.needsWait } ?: return false
+        restore.apply()
+        return true
+    }
+
+    /** Validate the entire file before asking for a wait. Nothing changes until the user accepts. */
+    fun prepareImport(text: String): BackupRestore? {
         val read = try {
-            val json = backupJson.parseToJsonElement(text) as? JsonObject ?: return false
+            val json = backupJson.parseToJsonElement(text) as? JsonObject ?: return null
             // Everything has a default, so any other JSON file would pass for a backup and wipe the setup.
-            if (Prefs.serializer().descriptor.elementNames.none { it in json }) return false
+            if (Prefs.serializer().descriptor.elementNames.none { it in json }) return null
             backupJson.decodeFromJsonElement(PrefsFormat, json).checked()
         } catch (_: IllegalArgumentException) {
-            return false
+            return null
         }
-        update { old ->
-            val next = old.withRules(wallNow()) { read.chosen }
-            read.with(next.rules).copy(wanted = next.wanted, wantedAt = next.wantedAt)
+        return BackupRestore(loosensActiveBlock { read.chosen }) {
+            update { old ->
+                val next = old.withRules(wallNow()) { read.chosen }
+                read.with(next.rules).copy(wanted = next.wanted, wantedAt = next.wantedAt)
+            }
         }
-        return true
     }
 
     fun spent(pkg: String): Spent? = usage.spent(pkg)
@@ -542,3 +558,5 @@ class LauncherModel(
         val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; prettyPrint = true }
     }
 }
+
+class BackupRestore(val needsWait: Boolean, val apply: () -> Unit)

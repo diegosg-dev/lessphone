@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import app.lessphone.core.Extensions
 import app.lessphone.core.AppDay
 import app.lessphone.core.Day
 import app.lessphone.core.review
@@ -580,4 +581,54 @@ class LauncherUiTest {
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertDoesNotExistOrHidden() = assertIsNotDisplayed()
+
+    @Test fun anOfferIsRecheckedWhenBlockedHoursBeginDuringTheWait() {
+        val pkg = entry("Spotify").pkg
+        host.update { it.copy(timed = setOf(pkg), hours = listOf(app.lessphone.core.Hours("night", apps = setOf(pkg)))) }
+        host.at = java.time.LocalDateTime.parse("2026-12-25T21:59")
+        start()
+        compose.onNodeWithText("Spotify").performClick()
+        compose.waitForIdle()
+        host.at = host.at!!.plusMinutes(1)
+        openFor(10).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Blocked until", substring = true).assertIsDisplayed()
+        assertTrue(host.log.isEmpty())
+        assertTrue(host.prefs.value.lastMinutes.isEmpty())
+    }
+
+    @Test fun aLongAdaptivePauseDoesNotAskTwiceWhenTheReopeningWindowEnds() {
+        val pkg = entry("Spotify").pkg
+        host.update { it.copy(timed = setOf(pkg), adaptive = true) }
+        host.use = AppDay(opens = 14)
+        host.endedAt = mapOf(pkg to -1_000L)
+        host.ranOut = host.endedAt
+        start()
+        compose.onNodeWithText("Spotify").performClick()
+        host.endedAt = mapOf(pkg to -90_000L)
+        host.ranOut = host.endedAt
+        compose.onNodeWithText("5 more minutes").performClick()
+        assertEquals(listOf("extra p.spotify 300", "launch Spotify"), host.log)
+    }
+
+    @Test fun aDailyLimitOffersOnlyTheConfiguredTime() {
+        val pkg = entry("Spotify").pkg
+        host.update { it.copy(budgets = mapOf(pkg to 5), extensions = Extensions(3, 1)) }
+        host.use = AppDay(ms = 300_000)
+        start()
+        compose.onNodeWithText("Spotify").performClick()
+        compose.onNodeWithText("3 more minutes").performClick()
+        assertEquals(listOf("extra p.spotify 180", "launch Spotify"), host.log)
+    }
+
+    @Test fun aUsedAllowanceLeavesOnlyTheExit() {
+        val pkg = entry("Spotify").pkg
+        host.update { it.copy(budgets = mapOf(pkg to 5), extensions = Extensions(3, 1)) }
+        host.use = AppDay(ms = 300_000, extended = 1)
+        start()
+        compose.onNodeWithText("Spotify").performClick()
+        compose.onNodeWithText("No extra time left today.").assertIsDisplayed()
+        compose.onNodeWithText("3 more minutes").assertDoesNotExist()
+        assertTrue(host.log.isEmpty())
+    }
 }

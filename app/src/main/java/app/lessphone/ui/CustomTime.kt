@@ -14,6 +14,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lessphone.R
+import app.lessphone.core.Extensions
+import app.lessphone.core.Friction
 
 private const val DAY = 24
 
@@ -21,8 +23,11 @@ private const val DAY = 24
 enum class Scale(val steps: List<Int>) {
     /** Seconds of waiting. */
     Seconds((1..60).toList()),
-    /** Minutes of one visit or one rest. */
+    /** Minutes of one visit, break or extension. */
     Minutes((1..60).toList()),
+    Rest((1..60) + (75..Friction.MAX_REST step 15)),
+    ExtraMinutes((1..Extensions.MAX_MINUTES).toList()),
+    ExtraCount((1..Extensions.MAX_COUNT).toList()),
     /** Minutes in a day. */
     Daily((5..60 step 5) + (75..240 step 15)),
     /** Hours of a block, up to a week. */
@@ -35,14 +40,15 @@ enum class Scale(val steps: List<Int>) {
 @Composable
 fun Scale.name(value: Int): String = when (this) {
     Scale.Seconds -> stringResource(R.string.sec_short, value)
-    Scale.Minutes, Scale.Daily -> if (value % 60 == 0) duration(value * 60_000L) else stringResource(R.string.min_short, value)
-    Scale.Visits -> "$value"
+    Scale.Minutes, Scale.Rest, Scale.ExtraMinutes, Scale.Daily -> if (value % 60 == 0) duration(value * 60_000L) else stringResource(R.string.min_short, value)
+    Scale.Visits, Scale.ExtraCount -> "$value"
     Scale.Hours -> if (value < DAY) stringResource(R.string.whole_hours, value) else (value / DAY).let { pluralStringResource(R.plurals.days, it, it) }
 }
 
 /** The same time in the middle of the dial: a number and what it counts. */
 @Composable
 private fun Scale.face(value: Int): Pair<String, String> = when {
+    this == Scale.ExtraCount -> "$value" to pluralStringResource(R.plurals.extensions_word, value)
     this == Scale.Visits -> "$value" to pluralStringResource(R.plurals.visits_word, value)
     this == Scale.Seconds -> "$value" to pluralStringResource(R.plurals.seconds_word, value)
     this == Scale.Hours && value >= DAY -> (value / DAY).let { "$it" to pluralStringResource(R.plurals.days_word, it) }
