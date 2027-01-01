@@ -17,7 +17,9 @@ import app.lessphone.service.Held
 import app.lessphone.ui.HomeInfo
 import app.lessphone.ui.LauncherHost
 import app.lessphone.ui.SystemPage
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 
 val christmas = HomeInfo("3:40", "Friday, 25th December", 58, monthDay = "25 December")
@@ -86,8 +88,13 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
             current.rules.budget(pkg) != 0 && limits.cap(pkg) != null
         }
     }
-    override fun promptBefore(pkg: String): Prompt? =
-        SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt, ranOut).opening(pkg, 0, Limits(prefs.value.rules, exempt, at) { use.ms })
+    override fun promptBefore(pkg: String) = opening(pkg, at)
+    override fun standing(pkg: String) = opening(pkg, at ?: LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()))
+
+    private fun opening(pkg: String, time: LocalDateTime?): Prompt? =
+        SessionTracker(if (running) mapOf(pkg to 1_000L) else endedAt, ranOut)
+            .opening(pkg, 0, Limits(prefs.value.rules, exempt, time) { use.ms })
+
     override fun useToday(pkg: String) = use
     override fun shareLeft(pkg: String) = Limits(prefs.value.rules, exempt, at) { usageDay.value.msOf(it) }.shareLeft(pkg)
     override fun leftToday(pkg: String) = Limits(prefs.value.rules, exempt, at) { use.ms }.left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }

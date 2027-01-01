@@ -545,4 +545,9 @@
         <item quantity="many">Chaque visite du jour ajoute %1$d secondes à la pause avant la suivante, jusqu’à une minute.</item>
         <item quantity="other">Chaque visite du jour ajoute %1$d secondes à la pause avant la suivante, jusqu’à une minute.</item>
     </plurals>
+    <string name="your_limits">Vos limites</string>
+    <string name="limit_any">Limiter une appli ou un site</string>
+    <string name="left_visit">Encore %1$d min pour cette visite</string>
+    <string name="pauses_first">Pause avant l’ouverture</string>
+    <string name="show_all">Tout afficher (%1$d)</string>
 </resources>

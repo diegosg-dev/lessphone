@@ -107,6 +107,34 @@ class ServiceTest {
         assertPrompt(timeUp = true)
     }
 
+    /** With another home screen in use, the recent apps are still drawn by the one the phone came with. */
+    @Test fun theRecentAppsOfTheBuiltInHomeScreenAreNotAnApp() {
+        val recents = shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName("com.builtin", "com.builtin.Recents"))
+        recents.applicationInfo.flags = recents.applicationInfo.flags or android.content.pm.ApplicationInfo.FLAG_SYSTEM
+        @Suppress("DEPRECATION")
+        shadowOf(app.packageManager).setResolveInfosForIntent(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            listOf(
+                android.content.pm.ResolveInfo().apply {
+                    activityInfo = shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName("com.other", "com.other.Home"))
+                    isDefault = true
+                },
+                android.content.pm.ResolveInfo().apply { activityInfo = recents },
+            ),
+        )
+        app.model.changeRules { it.toggledTimed("com.builtin") }
+        window("com.builtin", "com.builtin.Recents")
+        assertNull(shown())
+        app.model.startSession("com.builtin", 300)
+        window("com.builtin", "com.builtin.Recents")
+        val handler = ReflectionHelpers.getField<android.os.Handler>(controller.get(), "handler")
+        assertFalse(handler.hasCallbacks(ReflectionHelpers.getField<Runnable>(controller.get(), "warn")))
+        pass(6)
+        window("com.bank")
+        assertEquals(0L, app.model.useToday("com.builtin").ms)
+        assertNull(shown())
+    }
+
     /** Every way out of a question leads home: one in front of the home screen could never be left. */
     @Test fun anotherHomeScreenIsNeverPausedOrCounted() {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)

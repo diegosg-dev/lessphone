@@ -523,4 +523,9 @@
         <item quantity="one">Jeder Besuch heute verlängert die Pause vor dem nächsten um %1$d Sekunde, bis zu einer Minute.</item>
         <item quantity="other">Jeder Besuch heute verlängert die Pause vor dem nächsten um %1$d Sekunden, bis zu einer Minute.</item>
     </plurals>
+    <string name="your_limits">Deine Limits</string>
+    <string name="limit_any">App oder Website begrenzen</string>
+    <string name="left_visit">Noch %1$d Min. bei diesem Besuch</string>
+    <string name="pauses_first">Pause vor dem Öffnen</string>
+    <string name="show_all">Alle anzeigen (%1$d)</string>
 </resources>

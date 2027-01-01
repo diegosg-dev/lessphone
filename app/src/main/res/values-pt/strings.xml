@@ -545,4 +545,9 @@
         <item quantity="many">Cada visita de hoje soma %1$d segundos à pausa antes da próxima, até um minuto.</item>
         <item quantity="other">Cada visita de hoje soma %1$d segundos à pausa antes da próxima, até um minuto.</item>
     </plurals>
+    <string name="your_limits">Seus limites</string>
+    <string name="limit_any">Limitar um app ou site</string>
+    <string name="left_visit">Restam %1$d min nesta visita</string>
+    <string name="pauses_first">Faz uma pausa antes de abrir</string>
+    <string name="show_all">Mostrar tudo (%1$d)</string>
 </resources>

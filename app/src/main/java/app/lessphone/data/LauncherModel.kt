@@ -316,6 +316,9 @@ class LauncherModel(
         return sessions.opening(pkg, SystemClock.elapsedRealtime(), limits())
     }
 
+    /** What would stand in the way of [pkg] right now. Only for showing: nothing is counted or changed. */
+    fun standing(pkg: String): Prompt? = sessions.opening(pkg, SystemClock.elapsedRealtime(), limits())
+
     /** What to show over the app in front. A break that begins with it has to outlast a restart. */
     fun promptInFront(now: Long): Prompt? {
         val before = sessions.ranOutSnapshot

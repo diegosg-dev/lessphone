@@ -379,6 +379,50 @@ class ConfigUiTest {
         setup(SetupStep.Distracting)
     }
 
+    @Test fun besideAnotherHomeTheFirstPageShowsAndChangesWhatIsLimited() {
+        host.withYouTube()
+        host.default = false
+        host.update { Prefs(keepHome = true, timed = setOf("com.google.android.youtube")).atSetup(null) }
+        start()
+        compose.onNodeWithText("Pauses before it opens").assertIsDisplayed()
+        // Straight to its card, without looking for it in a list.
+        tap("YouTube"); compose.onNodeWithText("Block for…").assertExists()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle()
+        tap("Block all distracting apps")
+        compose.onNodeWithText("Block for ", substring = true).performClick(); compose.waitForIdle()
+        assertTrue("com.google.android.youtube" in host.prefs.value.blockedUntil)
+        compose.onNodeWithText("Blocked until", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun besideAnotherHomeTheDailyLimitCanEndBeforeTheVisit() {
+        host.default = false
+        host.running = true
+        host.update { Prefs(keepHome = true, timed = setOf("p.spotify"), budgets = mapOf("p.spotify" to 2)).atSetup(null) }
+        start()
+        compose.onNodeWithText("2 minutes left").assertIsDisplayed()
+        compose.onNodeWithText("6 min left in this visit").assertDoesNotExist()
+    }
+
+    @Test fun besideAnotherHomeAShortBlockDoesNotHideAnAlwaysBlockedApp() {
+        host.default = false
+        host.update {
+            Prefs(keepHome = true, budgets = mapOf("p.spotify" to 0),
+                blockedUntil = mapOf("p.spotify" to host.now + 60_000L)).atSetup(null)
+        }
+        start()
+        compose.onNodeWithText("You blocked this app").assertIsDisplayed()
+    }
+
+    @Test fun besideAnotherHomeAMissingPermissionIsSaidEvenWithNothingLimited() {
+        host.default = false; host.access = false
+        host.update { Prefs(keepHome = true).atSetup(null) }
+        start()
+        compose.onNodeWithText("Limits aren’t working. Tap to fix").assertIsDisplayed()
+        compose.onNodeWithText("Block all distracting apps").assertDoesNotExist()
+        tap("Limit an app or website")
+        compose.onNodeWithText("Daily limits").assertIsDisplayed()
+    }
+
     @Test fun keepingTheHomeScreenCanBeSwitchedOnAndOffLater() {
         start(); settings(); more()
         flip(keep)

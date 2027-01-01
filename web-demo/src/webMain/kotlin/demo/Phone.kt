@@ -140,6 +140,7 @@ class Phone(prefs: Prefs, fresh: Boolean) : LauncherHost {
         catchUp(); settle()
         return if (call == Call.Talking) null else sessions.opening(pkg, now(), limits())
     }
+    override fun standing(pkg: String): Prompt? = sessions.opening(pkg, now(), limits())
     override fun useToday(pkg: String) = usage.of(pkg).copy(ms = usage.today.msOf(pkg))
     override fun leftToday(pkg: String) = limits().left(pkg)?.let { ((it + 59_999) / 60_000).toInt() }
     override fun shareLeft(pkg: String) = limits().shareLeft(pkg)
@@ -190,8 +191,8 @@ class Phone(prefs: Prefs, fresh: Boolean) : LauncherHost {
         if (prompt != null) return covered()
         usage.settle(now(), day().toString(), sinceDayStart())
         // A call always gets through.
-        if (call == Call.Talking) return inFront()
-        val next = if (atHome) null else sessions.prompt(now(), limits())
+        if (atHome || call == Call.Talking) return inFront()
+        val next = sessions.prompt(now(), limits())
         if (next != null) {
             covered()
             if (next !is Prompt.Ask && ended && prefs.value.autoClose) {

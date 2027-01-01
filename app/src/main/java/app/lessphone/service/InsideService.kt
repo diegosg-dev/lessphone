@@ -3,10 +3,12 @@ package app.lessphone.service
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import app.lessphone.core.Feed
@@ -85,6 +87,19 @@ fun leaveInside(key: String, home: Boolean = true): Boolean = when {
 fun Context.homePackage(): String? = packageManager.resolveActivity(
     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
 )?.activityInfo?.packageName
+
+/**
+ * The home screens that came with the phone. While another one is in use, its recent apps are still
+ * drawn by one of these.
+ */
+fun Context.builtInHomes(): Set<String> {
+    val settings = packageManager.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
+    return packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+        .map { it.activityInfo }
+        .filter { (it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0 }
+        // Settings stands in as home while the phone starts up.
+        .mapTo(HashSet()) { it.packageName } - setOfNotNull(settings)
+}
 
 /**
  * Leads home without it counting as the user leaving. That is what makes Android shrink a video into a

@@ -148,7 +148,7 @@ fun PromptCard(
 }
 
 @Composable
-private fun stopTitle(prompt: Prompt, dayStart: Int): String = when (prompt) {
+fun stopTitle(prompt: Prompt, dayStart: Int): String = when (prompt) {
     // After midnight "tomorrow" would be a day too late if the new one only begins in the morning.
     is Prompt.Blocked -> (prompt.until ?: dayStart.takeIf { it > 0 })?.let { stringResource(R.string.closed_until, minuteTime(it)) } ?: stringResource(R.string.until_tomorrow)
     is Prompt.LimitUp -> stringResource(

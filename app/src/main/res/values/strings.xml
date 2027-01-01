@@ -526,4 +526,9 @@
         <item quantity="one">Every visit today adds %1$d second to the pause before the next one, up to a minute.</item>
         <item quantity="other">Every visit today adds %1$d seconds to the pause before the next one, up to a minute.</item>
     </plurals>
+    <string name="your_limits">Your limits</string>
+    <string name="limit_any">Limit an app or website</string>
+    <string name="left_visit">%1$d min left in this visit</string>
+    <string name="pauses_first">Pauses before it opens</string>
+    <string name="show_all">Show all (%1$d)</string>
 </resources>

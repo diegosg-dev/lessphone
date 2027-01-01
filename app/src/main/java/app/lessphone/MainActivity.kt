@@ -26,6 +26,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -51,6 +52,7 @@ import app.lessphone.ui.GOOGLE_APP
 import app.lessphone.ui.LauncherHost
 import app.lessphone.ui.LauncherRoot
 import app.lessphone.ui.SystemPage
+import app.lessphone.ui.rememberHomeInfo
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.time.DayOfWeek
@@ -127,7 +129,15 @@ class MainActivity : ComponentActivity(), LauncherHost {
                 }
             }
         }
-        setContent { LauncherRoot(this, homePresses) }
+        setContent {
+            val info = rememberHomeInfo()
+            // The overview can stay open across a block expiry or the start of a new usage day.
+            LaunchedEffect(info.date, info.time) {
+                model.catchUp()
+                if (usageDay.value.date != today().toString()) model.settleUsage()
+            }
+            LauncherRoot(this, homePresses, info)
+        }
     }
 
     /** Beside another home screen this is an app like any other: with a status bar, and among the recent ones. */
@@ -173,6 +183,7 @@ class MainActivity : ComponentActivity(), LauncherHost {
     override fun loosensActiveBlock(change: (Rules) -> Rules) = model.loosensActiveBlock(change)
     override fun hasActiveDailyLimit() = model.hasActiveDailyLimit()
     override fun promptBefore(pkg: String): Prompt? = model.promptBefore(pkg)
+    override fun standing(pkg: String) = model.standing(pkg)
     override fun useToday(pkg: String) = model.useToday(pkg)
     override fun leftToday(pkg: String) = model.leftToday(pkg)
     override fun shareLeft(pkg: String) = model.shareLeft(pkg)

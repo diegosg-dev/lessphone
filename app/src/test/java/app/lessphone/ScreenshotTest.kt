@@ -124,9 +124,11 @@ class ScreenshotTest {
     }
     @Test fun besideAnotherHome() {
         host.withYouTube(); host.default = false
-        host.update { Prefs(keepHome = true, timed = setOf("com.google.android.youtube")).atSetup(null) }
+        host.update {
+            Prefs(keepHome = true, timed = setOf("com.google.android.youtube"), budgets = mapOf("p.instagram" to 30, "p.reddit" to 15)).atSetup(null)
+        }
         host.usageDay.value = Day(host.today().toString(), mapOf("p.spotify" to AppDay(ms = 84 * 60_000L)))
-        start(); shot("beside-home"); tap("More settings"); shot("beside-home-more")
+        start(); shot("beside-home"); more(); shot("beside-home-more")
     }
     private fun browse() {
         start()

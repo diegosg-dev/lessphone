@@ -105,6 +105,8 @@ interface LauncherHost {
 
     /** What stands in the way of opening [pkg] right now. */
     fun promptBefore(pkg: String): Prompt?
+    /** Like [promptBefore], but only to show where things stand. */
+    fun standing(pkg: String): Prompt?
     fun useToday(pkg: String): AppDay
     /** Minutes left today before a limit by the day is reached. */
     fun leftToday(pkg: String): Int?
@@ -614,6 +616,22 @@ fun LauncherRoot(
                     Layer.Settings -> SettingsPage(
                         prefs, catalog, accessEnabled, quietAllowed, today?.ms,
                         open = ::go, change = changeLimits, onKeep = keepStrict, onBack = if (beside) null else ::back,
+                        // Without a home screen of its own, this page is where the limits are seen and reached.
+                        overview = if (!beside) null else ({
+                            val picks = prefs.slowed(slowable)
+                            BesideOverview(
+                                apps = remember(prefs.rules, catalog, host.exempt, info.time) { limitedApps(prefs.rules.current(host.now()), catalog, host.exempt) },
+                                state = { pkg -> remember(pkg, prefs.rules, usageDay, visits, info.time, info.date) { LimitState.of(host, prefs.rules, pkg) } },
+                                problems = listOfNotNull(
+                                    if (accessEnabled) null else Notice(stringResource(R.string.limits_off), ::needAccess),
+                                ) + off(),
+                                blockedAll = prefs.rules.blockEnd(picks, host.now())?.let { stringResource(R.string.until, momentText(it, host.now())) },
+                                onBlockAll = if (picks.isEmpty()) null else ({ layers.add(Layer.Block(null, picks)) }),
+                                onApp = { layers.add(Layer.LimitsOf(it)) },
+                                onAdd = { go(SettingsTarget.Limits) },
+                                dayStart = prefs.dayStart,
+                            )
+                        }),
                     )
                     Layer.Practice -> PracticePage(prefs, catalog::nameOf, ::back)
                     is Layer.Setup -> SetupPage(

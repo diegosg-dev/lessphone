@@ -30,6 +30,7 @@ class LessPhoneService : AccessibilityService() {
     /** Runs when something ends for the app in front, so what it finds has only just begun. */
     private val check = Runnable { evaluate(ended = true) }
     private val line = TimeLine(this)
+    private val builtInHomes by lazy { builtInHomes() }
     private val notice = Notice(this)
     private val warn = Runnable { notice.show(resources.getQuantityString(R.plurals.minutes_left, 1, 1)) }
     private val calls by lazy {
@@ -84,7 +85,7 @@ class LessPhoneService : AccessibilityService() {
         val back = pkg != browser
         val fromApp = back && browser != null && !atHome
         // Asks Android, so only when another app has come to the front.
-        if (back) atHome = pkg == packageName || pkg == homePackage()
+        if (back) atHome = pkg == packageName || pkg == homePackage() || pkg in builtInHomes
         browser = pkg
         model.cameToFront(pkg)
         // The website that was left open in a tab is not what is on the screen now, or perhaps not any more.
@@ -165,13 +166,12 @@ class LessPhoneService : AccessibilityService() {
 
         val now = SystemClock.elapsedRealtime()
         model.countUsage()
-        // A call always gets through. Its end brings us back here.
-        if (callScreen || calls.now()) {
+        // Neither home (including Recents) nor a call should get a prompt, timeline or warning.
+        if (atHome || callScreen || calls.now()) {
             inFront()
             return false
         }
-        // Every way out of a question leads home, so there must never be one in front of it.
-        val prompt = if (atHome) null else model.promptInFront(now)
+        val prompt = model.promptInFront(now)
         if (prompt != null) {
             covered()
             if (prompt !is Prompt.Ask) {

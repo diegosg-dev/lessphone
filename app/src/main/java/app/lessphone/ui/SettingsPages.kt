@@ -54,9 +54,12 @@ fun SettingsPage(
     onKeep: () -> Unit,
     /** Null where this is the first page, beside a home screen of the user's own. */
     onBack: (() -> Unit)?,
+    /** What there is to see and do beside another home screen, above the settings. */
+    overview: (@Composable () -> Unit)? = null,
 ) = ScrollPage(stringResource(if (onBack == null) R.string.app_name else R.string.settings), onBack) {
     val rules = prefs.chosen
-    if (rules.limited.isNotEmpty() && !accessEnabled) NavRow(stringResource(R.string.limits_off), note = stringResource(R.string.limits_off_hint)) { open(SettingsTarget.Access) }
+    overview?.invoke()
+    if (overview == null && rules.limited.isNotEmpty() && !accessEnabled) NavRow(stringResource(R.string.limits_off), note = stringResource(R.string.limits_off_hint)) { open(SettingsTarget.Access) }
 
     Section(stringResource(R.string.section_time))
     NavRow(stringResource(R.string.screen_time), screenTime?.let { stringResource(R.string.time_today, duration(it)) }, stringResource(R.string.screen_time_note)) { open(SettingsTarget.Today) }
