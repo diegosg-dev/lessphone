@@ -1,0 +1,7 @@
+@file:Suppress("PackageDirectoryMismatch")
+package android.os
+
+object Build {
+    object VERSION { const val SDK_INT = 36 }
+    object VERSION_CODES { const val P = 28 }
+}
