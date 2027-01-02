@@ -23,11 +23,16 @@
 <div id="notes" hidden>
 <h2 id="topic"></h2>
 <label class="field-label" for="tester">Your name (optional)</label>
-<input id="tester" type="text" autocomplete="name" placeholder="e.g. Alex">
+<input id="tester" type="text" maxlength="120" autocomplete="name" placeholder="e.g. Alex">
 <label id="question" for="comment"></label>
-<textarea id="comment" rows="4" placeholder="I expected…"></textarea>
+<textarea id="comment" rows="4" maxlength="8000" placeholder="I expected…"></textarea>
+<div class="note-meta">
+  <span class="soft" id="charCount">0 / 8,000</span>
+  <span class="soft">Autosaves to the beta server · <a href="https://lessphone.sgdev.es/privacy/" target="_blank" rel="noopener">Privacy policy</a></span>
+</div>
 <p class="soft" id="saved" role="status"></p>
 <button class="main" id="submit">Save &amp; submit feedback</button>
 <div class="row"><button id="share">Share copy</button><button id="copy">Copy all</button></div>
+<button id="clearNotes" class="danger">Clear &amp; delete my notes</button>
 <details><summary>Review all notes</summary><pre id="report"></pre></details>
 </div>

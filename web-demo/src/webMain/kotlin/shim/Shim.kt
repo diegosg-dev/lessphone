@@ -44,6 +44,7 @@ internal expect fun jsFont(): String
 expect fun jsListen(f: (String, String) -> Unit)
 expect fun jsTell(state: String)
 expect fun jsFailed(text: String)
+expect fun jsCopy(text: String)
 expect fun startViewport(content: @Composable () -> Unit)
 
 object Js {

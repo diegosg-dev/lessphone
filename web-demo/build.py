@@ -72,8 +72,10 @@ def resources():
     out += [f"        const val {n} = {i}" for i, n in enumerate(names)] + ["    }", "    object plurals {"]
     out += [f"        const val {n} = {i}" for i, n in enumerate(plurals)] + ["    }", "    object font { const val figtree = 0 }", "    object drawable {"]
     out += [f"        const val {p.stem} = {i}" for i, p in enumerate(icons)] + ["    }", "}", ""]
-    version = re.search(r"versionName=(.*)", (here.parent / "gradle.properties").read_text())[1]
-    out += [f'object BuildConfig {{ const val VERSION_NAME = "{version}" }}']
+    props = (here.parent / "gradle.properties").read_text()
+    version = re.search(r"lessphone\.versionName=(.*)", props)[1].strip()
+    version_code = int(re.search(r"lessphone\.versionCode=(\d+)", props)[1])
+    out += [f'object BuildConfig {{ const val VERSION_NAME = "{version}"; const val VERSION_CODE: Int = {version_code} }}']
     (gen / "R.kt").write_text("\n".join(out))
     out = ["package app.lessphone", ""]
     for lang, (strings, many) in langs.items():

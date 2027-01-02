@@ -39,3 +39,32 @@ jobs:
         with:
           name: reports-${{ strategy.job-index }}
           path: app/build/reports
+
+  server-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test web-demo/beta/server.test.mjs server/server.test.mjs
+      - run: node --check web-demo/beta/test.js web-demo/beta/server.mjs
+      - run: python3 -m py_compile web-demo/build.py web-demo/beta/build.py
+
+  web-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - working-directory: web-demo
+        run: python3 build.py
+      - working-directory: web-demo
+        run: ./gradlew jsBrowserDistribution --console=plain -q
+      - working-directory: web-demo
+        run: python3 beta/build.py

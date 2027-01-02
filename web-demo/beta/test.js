@@ -15,10 +15,14 @@ const appVersion = typeof globalThis.lessphoneVersion === 'string' ? globalThis.
 const buildSha = typeof globalThis.lessphoneBuildSha === 'string' ? globalThis.lessphoneBuildSha : ''
 const versionTag = appVersion ? (buildSha ? appVersion + ' (' + buildSha + ')' : appVersion) : buildSha
 if (appVersion && $('buildLabel')) $('buildLabel').textContent = 'Design test · v' + appVersion
+const MAX_TESTER_CHARS = 120
+const MAX_NOTE_CHARS = 8000
+const MAX_TOTAL_CHARS = 32000
+const AUTOSAVE_MS = 1800
 const sheet = $('sheet'), views = ['intro','review','notes','panel']
 let index=0, active=0, topic='', still=false, custom='', entries={}, persistent=true
 const key='lessphone-design-v1', idKey='lessphone-design-id-v1', tokenKey='lessphone-design-token-v1', nameKey='lessphone-design-name-v1'
-let sessionId='', editToken='', testerName='', saveTimer=0, saveStatus='', syncing=false, pendingSubmit=null
+let sessionId='', editToken='', testerName='', saveTimer=0, saveStatus='', saveIsError=false, syncing=false, pendingSubmit=null, sessionReset=false
 try {
   entries=JSON.parse(localStorage.getItem(key)||'{}')
   sessionId=localStorage.getItem(idKey)||''
@@ -148,7 +152,18 @@ function storeSession(id, token){
     }
   }catch{}
 }
-async function postFeedback(submitted, allowRetry){
+function totalEntryChars(){
+  return Object.entries(entries).reduce((sum,[k,v])=>sum+k.length+v.length,0)
+}
+function validateDraft(){
+  if(testerName.length>MAX_TESTER_CHARS) return 'Name is too long (max '+MAX_TESTER_CHARS+' characters).'
+  for(const [k,v] of Object.entries(entries)){
+    if(v.length>MAX_NOTE_CHARS) return 'Note for “'+k+'” is too long (max '+MAX_NOTE_CHARS.toLocaleString()+' characters).'
+  }
+  if(totalEntryChars()>MAX_TOTAL_CHARS) return 'All notes combined exceed the '+MAX_TOTAL_CHARS.toLocaleString()+'-character limit.'
+  return ''
+}
+async function postFeedback(submitted){
   const payload={
     tester:testerName,
     entries,
@@ -162,33 +177,84 @@ async function postFeedback(submitted, allowRetry){
     payload.id=sessionId
     payload.editToken=editToken
   }
-  const res=await fetch('/api/feedback',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(payload)
-  })
-  if(res.status===403 && payload.id && allowRetry){
-    storeSession('','')
-    return postFeedback(submitted,false)
+  let res
+  try{
+    res=await fetch('/api/feedback',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    })
+  }catch{
+    const err=new Error('network')
+    err.kind='network'
+    throw err
   }
-  if(!res.ok) throw new Error('HTTP '+res.status)
   const data=await res.json().catch(()=>({}))
+  if(!res.ok){
+    const err=new Error(data.error||('HTTP '+res.status))
+    err.kind='http'
+    err.status=res.status
+    err.serverError=typeof data.error==='string'?data.error:''
+    err.retryAfter=Number(res.headers.get('Retry-After'))||0
+    err.hadSession=Boolean(payload.id)
+    throw err
+  }
   if(data.id && data.editToken) storeSession(data.id,data.editToken)
+}
+function formatSyncError(err){
+  if(err?.kind==='network'){
+    return persistent
+      ?'Offline—could not reach the beta server. Your notes stay in this browser; try again when online or use Copy all.'
+      :'Offline—could not reach the beta server. Use Copy all to keep your notes.'
+  }
+  const status=err?.status||0
+  const msg=err?.serverError||''
+  if(status===403 && err?.hadSession){
+    storeSession('','')
+    sessionReset=true
+    return 'Your previous feedback session was removed or expired. Tap “Save & submit feedback” to start a new submission.'
+  }
+  if(status===429){
+    const wait=err.retryAfter>0?err.retryAfter:60
+    return 'Too many saves right now. Wait '+wait+'s and try again.'
+  }
+  if(status===400 || status===413){
+    return (msg||'Your notes exceed the allowed length.')+' Shorten your notes and try again.'
+  }
+  if(status===507 || (status===503 && /full/i.test(msg))){
+    return 'Beta feedback storage is full right now. Use Copy all to share your notes.'
+  }
+  if(status>=500){
+    return 'The beta feedback server had an error (HTTP '+status+'). Your notes stay in this browser—try again later or use Copy all.'
+  }
+  return 'Could not save feedback (HTTP '+status+'). Try again or use Copy all.'
 }
 async function syncFeedback(submitted=false){
   if(!Object.keys(entries).length && !submitted) return
+  if(sessionReset && !submitted) return
+  const problem=validateDraft()
+  if(problem){
+    saveStatus=problem
+    saveIsError=true
+    refresh()
+    return
+  }
+  if(submitted) sessionReset=false
   if(syncing){
     pendingSubmit=Boolean(pendingSubmit || submitted)
     return
   }
   syncing=true
-  saveStatus='Saving…'
+  saveStatus='Saving to beta server…'
+  saveIsError=false
   refresh()
   try{
-    await postFeedback(submitted,true)
-    saveStatus=submitted?'Feedback saved! Thanks for testing.':'Saved automatically.'
-  }catch{
-    saveStatus=persistent?'Saved on this device (offline).':'Could not save right now. Try Copy all.'
+    await postFeedback(submitted)
+    saveStatus=submitted?'Feedback saved! Thanks for testing.':'Saved automatically to beta server.'
+    saveIsError=false
+  }catch(err){
+    saveStatus=formatSyncError(err)
+    saveIsError=true
   }finally{
     syncing=false
     refresh()
@@ -199,15 +265,77 @@ async function syncFeedback(submitted=false){
     }
   }
 }
+async function deleteAllNotes(){
+  clearTimeout(saveTimer)
+  const hadServer=Boolean(sessionId && editToken)
+  if(hadServer){
+    saveStatus='Deleting your notes from the beta server…'
+    saveIsError=false
+    refresh()
+    let res
+    try{
+      res=await fetch('/api/feedback/'+encodeURIComponent(sessionId),{
+        method:'DELETE',
+        headers:{'X-Edit-Token':editToken}
+      })
+    }catch{
+      saveStatus='Offline—could not delete the server copy right now. Try again when online.'
+      saveIsError=true
+      refresh()
+      return
+    }
+    if(!res.ok && res.status!==403){
+      const data=await res.json().catch(()=>({}))
+      if(res.status===429){
+        const wait=Number(res.headers.get('Retry-After'))||60
+        saveStatus='Too many requests. Wait '+wait+'s before deleting.'
+      }else{
+        saveStatus=data.error||'Could not delete the server copy (HTTP '+res.status+'). Try again.'
+      }
+      saveIsError=true
+      refresh()
+      return
+    }
+    const alreadyGone=res.status===403
+    storeSession('','')
+    entries={}
+    sessionReset=false
+    try{localStorage.removeItem(key)}catch{}
+    $('comment').value=''
+    saveStatus=alreadyGone
+      ?'Local notes cleared (no active server copy was found).'
+      :'Your notes and beta server copy were deleted.'
+    saveIsError=false
+    refresh()
+    return
+  }
+  entries={}
+  sessionReset=false
+  try{localStorage.removeItem(key)}catch{}
+  $('comment').value=''
+  saveStatus='Local notes cleared.'
+  saveIsError=false
+  refresh()
+}
 function scheduleSave(){
   clearTimeout(saveTimer)
-  saveTimer=setTimeout(()=>syncFeedback(false),650)
+  if(sessionReset) return
+  saveTimer=setTimeout(()=>syncFeedback(false),AUTOSAVE_MS)
 }
 function refresh(){
   const count=Object.keys(entries).length
-  $('saved').textContent=saveStatus||(count?'Notes save automatically as you type.':'Write a note and it will be saved automatically.')
+  const noteLen=($('comment').value||'').length
+  const total=totalEntryChars()
+  const over=noteLen>MAX_NOTE_CHARS || total>MAX_TOTAL_CHARS
+  if($('charCount')){
+    $('charCount').textContent=noteLen.toLocaleString()+' / '+MAX_NOTE_CHARS.toLocaleString()
+    $('charCount').className=over?'soft warn':'soft'
+  }
+  $('saved').textContent=saveStatus||(count?'Notes autosave to the beta server after you pause typing.':'Write a note—it will autosave to the beta server.')
+  $('saved').className=saveIsError?'soft error':'soft'
   $('report').textContent=report()
-  $('submit').disabled=$('share').disabled=$('copy').disabled=!count
+  $('submit').disabled=$('share').disabled=$('copy').disabled=!count || over || syncing
+  if($('clearNotes')) $('clearNotes').disabled=(!count && !(sessionId && editToken)) || syncing
   $('note').textContent='Notes'+(count?' ('+count+')':'')
 }
 function notes(name){
@@ -224,7 +352,7 @@ $('note').onclick=()=>notes(custom && custom!=='End session'?custom:currentTasks
 $('tester').oninput=e=>{
   testerName=e.target.value.trim()
   try{localStorage.setItem(nameKey,testerName)}catch{}
-  if(Object.keys(entries).length) scheduleSave()
+  if(Object.keys(entries).length && !sessionReset) scheduleSave()
   refresh()
 }
 $('comment').oninput=e=>{
@@ -232,11 +360,32 @@ $('comment').oninput=e=>{
   if(value) entries[topic]=value
   else delete entries[topic]
   try{localStorage.setItem(key,JSON.stringify(entries))}catch{persistent=false}
-  saveStatus='Saving…'
+  const problem=validateDraft()
+  if(problem){
+    clearTimeout(saveTimer)
+    saveStatus=problem
+    saveIsError=true
+  }else if(sessionReset){
+    saveIsError=true
+  }else if(Object.keys(entries).length){
+    saveStatus='Unsaved changes…'
+    saveIsError=false
+    scheduleSave()
+  }else{
+    clearTimeout(saveTimer)
+    saveStatus=sessionId && editToken
+      ?'All note text cleared locally. Use “Clear & delete my notes” to delete the server copy too.'
+      :''
+    saveIsError=false
+  }
   refresh()
-  scheduleSave()
 }
 $('submit').onclick=()=>syncFeedback(true)
+if($('clearNotes')) $('clearNotes').onclick=()=>{
+  if(confirm('Clear all your notes from this browser and delete the saved copy on the beta server?')){
+    deleteAllNotes()
+  }
+}
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(report());$('saved').textContent='Copied. Paste your notes into a message.'}
   catch{$('report').parentElement.open=true;$('saved').textContent='Select and copy the notes below.'}

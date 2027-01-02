@@ -17,6 +17,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Picture-in-picture settings and playback pause requests | needs device testing |
 | Closed hours: weekly times when chosen apps stay shut | built |
 | Shorts and Reels with limits of their own, behind a separate optional access | built, untested on a real phone |
+| Websites in browser tabs with limits of their own, behind a separate optional access | built, browser-dependent — needs device testing across supported browsers |
 | Quiet deliveries, with calls, alarms and sign-in codes always let through | built |
 | Block all distracting apps at once, for a while | built |
 | Calls in a paused or blocked app get through | built, needs device testing |
@@ -29,7 +30,9 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Android 8 and later, tablets, foldables | built |
 | English, Spanish, Portuguese, German and French | built, translations need a native reader |
 | Pauses and limits beside another home screen | preview, needs device testing with other launchers |
-| Two weeks of daily use on real Samsung, Pixel and Xiaomi phones | open |
+| Hosted interactive web beta & secured feedback operations (`lessphone-beta`) | built, needs production verification & feedback triage |
+| Beta release readiness (signed APK, R8 mapping archive, upgrade & safety smoke gates) | in progress (see `docs/beta-plan.md`) |
+| Two weeks of daily use on real Samsung, Pixel and Xiaomi phones (plus Android 8/9 smoke test) | open |
 
 ## Later, if people ask
 
@@ -39,6 +42,6 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 ## Not planned
 
 - Anything that needs the internet permission: accounts, sync, analytics, ads
-- Reading text on the screen. The short video switch only checks whether a player is open, in two named apps
+- Reading general screen content, messages, or page text. The optional short video switch only checks whether the Shorts or Reels player view is open in YouTube or Instagram, and the optional website switch only reads the browser address bar in supported browsers while you limit a website (forgetting every other address immediately)
 - Making LessPhone hard to uninstall. Limits are the user's own, and so is the way out
 - Streaks, scores and reminders to use LessPhone

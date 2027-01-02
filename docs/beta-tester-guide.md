@@ -10,8 +10,9 @@ Thanks for testing the **LessPhone private Android beta** (`v1.0.0-beta.2`, buil
 
 LessPhone is a calm, text-only Android home screen and focus tool (Android 8+). It shows your chosen apps as plain words and adds gentle friction—pauses, time limits, blocked hours, and grouped notifications—to apps and feeds that steal your attention.
 
-- **Zero internet access:** LessPhone does **not** request Android's `INTERNET` permission (verified automatically at build time). It literally cannot send usage stats, settings, crash logs, or personal data off your device.
-- **No accounts, no ads, no analytics:** Everything stays locally on your phone.
+- **Zero internet access:** LessPhone does **not** request Android's `INTERNET` permission (verified automatically at build time). The app itself cannot send usage stats, settings, crash logs, or personal data off your device.
+- **No accounts, no ads, no analytics.**
+- **Local storage & Android backup:** Screen time history, active sessions, held notification hashes, and crash logs are stored in `noBackupFilesDir` and stay strictly on your phone (excluded from cloud backups). Your settings file (`prefs.json`—pinned apps, folders, gestures, limits, limited websites, schedules, and allowed contact names) can participate in Android's built-in Google cloud backup or device transfer if you have Android backup enabled, protected by your screen lock (`clientSideEncryption`). Reinstalling LessPhone may therefore restore your backed-up settings.
 - **Optional permissions:** Every permission is optional and off by default.
 - **Languages:** Bundled in English, Spanish, Portuguese, German, and French (note: non-English translations are still being reviewed by native speakers—feedback is very welcome).
 
@@ -35,12 +36,13 @@ LessPhone is a calm, text-only Android home screen and focus tool (Android 8+). 
    - Uses a separate, optional switch called **`LessPhone: short videos`** scoped only to YouTube and Instagram.
 3. **Websites in browser tabs**
    - Add websites under **Distracting apps → Add a website** or **Daily limits → Add a website** (e.g., `x.com`, `reddit.com`).
-   - Websites you installed to your home screen as apps (PWAs) work without extra permissions.
-   - For normal browser tabs, enable the separate **`LessPhone: websites`** switch.
-   - **Supported browsers:** **Chrome** (including Chrome Beta), **Samsung Internet**, **Microsoft Edge**, **Brave**, **Vivaldi**, **Opera**, and **DuckDuckGo**. Other browsers (such as Firefox) are not currently supported for tab-level website detection.
+   - Websites you installed to your home screen as apps (PWAs) work like normal apps without the extra websites switch (they still require main **Accessibility access** for pauses/limits from outside LessPhone).
+   - For normal browser tabs, website limits depend on both **enabled permissions** (main **Accessibility access** plus the separate **`LessPhone: websites`** switch) and **browser support**.
+   - **Supported browsers:** **Chrome** (including Chrome Beta), **Samsung Internet**, **Microsoft Edge**, **Brave**, **Vivaldi**, **Opera**, and **DuckDuckGo**. Other browsers (such as Firefox) are not currently supported for tab-level website detection, and a browser update can temporarily break address-bar detection until LessPhone is updated.
 4. **Grouped notifications (*Quiet deliveries*)**
    - Under **Settings → Grouped notifications** (requires **Notification access**).
-   - Holds non-urgent notifications until your scheduled arrival times, while letting calls, alarms, timers, navigation, and sign-in codes through immediately.
+   - Holds non-urgent notifications until your scheduled arrival times, while letting calls, alarms, timers, and navigation through immediately.
+   - **Sign-in / 2FA codes:** LessPhone also tries to let sign-in and verification codes through right away, but detection is **heuristic (best-effort across supported languages, not guaranteed for every message)**. If you are expecting a code, check **Waiting now** or set critical authenticator, banking, or messaging apps to **Right away**.
    - Also powers notification dots beside apps and pausing floating/picture-in-picture videos when time is up.
 
 ---
@@ -96,7 +98,7 @@ You are never locked into LessPhone. Your apps, icons, and phone data stay untou
   - Want to keep your old home screen *and* LessPhone's limits? Turn on **More settings → Keep my own home screen (preview)**.
 - **Uninstall completely:**
   - Uninstall LessPhone via **Android Settings → Apps → LessPhone → Uninstall**.
-  - Android immediately restores your default home screen, and all locally stored LessPhone settings and screen time records are deleted.
+  - Android immediately restores your default home screen, and all locally stored LessPhone settings, schedules, and screen time records are deleted. (If Android's built-in cloud backup is enabled on your phone, Google Backup may still retain your screen-lock-encrypted `prefs.json` settings copy until cleared or overwritten; screen time history is never backed up to the cloud.)
   - *(Optional)* Before reinstalling or resetting, you can save your settings to a local file via **More settings → Backup → Save to a file** (unencrypted JSON; excludes screen time history).
 
 ---
