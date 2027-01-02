@@ -168,8 +168,11 @@ interface LauncherHost {
     /** Both report back with a message once the user has picked a file. */
     fun saveBackup(done: (Boolean) -> Unit)
     fun restoreBackup(done: (BackupRestore?) -> Unit)
+    fun openPrivacy()
+    fun contactSupport()
     fun report(): String
     fun shareReport()
+    fun copyReport()
 }
 
 /** What is stacked on top of home and the app list. [depth] decides which way pages slide. */
@@ -220,6 +223,8 @@ private sealed interface Layer {
     data class HeldItem(val item: Held) : Panel
     /** Not a data class: each attempt to loosen an active limit starts a fresh wait. */
     class WaitLoosen(val apply: () -> Unit) : Panel
+    /** Confirms replacing the current setup before applying a backup that needs no wait. */
+    class ConfirmRestore(val apply: () -> Unit) : Panel
 }
 
 /** What a website is being added for. */
@@ -742,13 +747,14 @@ fun LauncherRoot(
                                     if (restore == null) backupMessage = R.string.backup_unreadable
                                     else {
                                         val apply = { restore.apply(); backupMessage = R.string.backup_restored }
-                                        if (restore.needsWait) layers.add(Layer.WaitLoosen(apply)) else apply()
+                                        if (restore.needsWait) layers.add(Layer.WaitLoosen(apply))
+                                        else layers.add(Layer.ConfirmRestore(apply))
                                     }
                                 }
                             }, ::back,
                         )
-                        SettingsTarget.Report -> ReportPage(remember { host.report() }, host::shareReport, ::back)
-                        SettingsTarget.About -> AboutPage(::back)
+                        SettingsTarget.Report -> ReportPage(remember(visits) { host.report() }, host::shareReport, host::copyReport, ::back)
+                        SettingsTarget.About -> AboutPage(host::openPrivacy, host::contactSupport, ::back)
                         SettingsTarget.DefaultHome, SettingsTarget.Access -> Unit
                     }
                     is Layer.FolderApps -> prefs.folder(shown.id)?.let { folder ->
@@ -932,6 +938,10 @@ fun LauncherRoot(
                     is Layer.WaitLoosen -> LoosenForm(
                         onAllow = { layers.remove(panel); panel.apply() },
                         onKeep = ::back,
+                    )
+                    is Layer.ConfirmRestore -> ConfirmRestoreForm(
+                        onRestore = { layers.remove(panel); panel.apply() },
+                        onCancel = ::back,
                     )
                 }
             }

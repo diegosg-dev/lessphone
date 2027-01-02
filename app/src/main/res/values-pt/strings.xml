@@ -91,6 +91,9 @@
     <string name="spent_today">Hoje</string>
     <string name="spent_week">Últimos 7 dias</string>
     <string name="about_body">Sem anúncios, sem contas, sem acesso à internet. Tudo o que o LessPhone sabe fica neste celular.</string>
+    <string name="about_beta_note">Versão beta para testes pessoais sob a licença PolyForm Strict. Não redistribua nem republique.</string>
+    <string name="privacy_policy">Política de privacidade</string>
+    <string name="support_contact">Suporte</string>
     <plurals name="open_for">
         <item quantity="one">Abrir por %1$d minuto</item>
         <item quantity="many">Abrir por %1$d minutos</item>
@@ -189,10 +192,14 @@
     <string name="phone_settings">Configurações do celular</string>
     <string name="phone_settings_note">Você também pode digitá-las na busca de apps.</string>
     <string name="backup">Backup</string>
-    <string name="backup_note">Um arquivo pequeno com seus apps, gestos e limites. Seu histórico não está nele.</string>
+    <string name="backup_note">Um arquivo JSON não criptografado com seus apps, gestos, limites, sites limitados e nomes de contatos permitidos. Seu histórico de tempo de tela não está nele.</string>
     <string name="backup_save">Salvar em um arquivo</string>
     <string name="backup_restore">Restaurar de um arquivo</string>
     <string name="backup_restore_hint">Substitui sua configuração atual</string>
+    <string name="backup_confirm_title">Substituir a configuração atual?</string>
+    <string name="backup_confirm_note">Restaurar este backup substitui seus apps, pastas, gestos e limites atuais.</string>
+    <string name="backup_confirm_replace">Substituir configuração</string>
+    <string name="backup_confirm_cancel">Manter a atual</string>
     <string name="backup_saved">Salvo.</string>
     <string name="backup_failed">Não foi possível salvar o arquivo. Tente outra pasta.</string>
     <string name="backup_restored">Restaurado.</string>
@@ -200,6 +207,8 @@
     <string name="report">Relatar um problema</string>
     <string name="report_note">O LessPhone não envia nada por conta própria. Isto é tudo o que o relatório contém.</string>
     <string name="report_share">Compartilhar relatório</string>
+    <string name="report_copy">Copiar relatório</string>
+    <string name="report_copied">Copiado para a área de transferência</string>
     <string name="act_torch">Lanterna</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wifi wi-fi dados móveis rede hotspot chip sim</string>

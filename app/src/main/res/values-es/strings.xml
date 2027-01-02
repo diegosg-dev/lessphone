@@ -90,6 +90,9 @@
     <string name="spent_today">Hoy</string>
     <string name="spent_week">Últimos 7 días</string>
     <string name="about_body">Sin anuncios, sin cuentas y sin acceso a internet. Todo lo que LessPhone sabe se queda en este teléfono.</string>
+    <string name="about_beta_note">Versión beta para pruebas personales bajo la licencia PolyForm Strict. No redistribuir ni volver a publicar.</string>
+    <string name="privacy_policy">Política de privacidad</string>
+    <string name="support_contact">Soporte</string>
     <plurals name="open_for">
         <item quantity="one">Abrir %1$d minuto</item>
         <item quantity="many">Abrir %1$d minutos</item>
@@ -188,10 +191,14 @@
     <string name="phone_settings">Ajustes del móvil</string>
     <string name="phone_settings_note">También puedes escribirlos en el buscador de apps.</string>
     <string name="backup">Copia de seguridad</string>
-    <string name="backup_note">Un archivo pequeño con tus apps, gestos y límites. Tu historial no se incluye.</string>
+    <string name="backup_note">Un archivo JSON sin cifrar con tus apps, gestos, límites, sitios web limitados y nombres de contactos permitidos. Tu historial de tiempo de pantalla no se incluye.</string>
     <string name="backup_save">Guardar en un archivo</string>
     <string name="backup_restore">Recuperar de un archivo</string>
     <string name="backup_restore_hint">Sustituye tu configuración actual</string>
+    <string name="backup_confirm_title">¿Sustituir la configuración actual?</string>
+    <string name="backup_confirm_note">Recuperar esta copia sobrescribe tus apps, carpetas, gestos y límites actuales.</string>
+    <string name="backup_confirm_replace">Sustituir configuración</string>
+    <string name="backup_confirm_cancel">Mantener la actual</string>
     <string name="backup_saved">Guardado.</string>
     <string name="backup_failed">No se pudo guardar el archivo. Prueba con otra carpeta.</string>
     <string name="backup_restored">Recuperado.</string>
@@ -199,6 +206,8 @@
     <string name="report">Informar de un problema</string>
     <string name="report_note">LessPhone no envía nada por su cuenta. Esto es todo lo que contiene el informe.</string>
     <string name="report_share">Compartir informe</string>
+    <string name="report_copy">Copiar informe</string>
+    <string name="report_copied">Copiado al portapapeles</string>
     <string name="act_torch">Linterna</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wifi wi-fi datos red móvil hotspot sim</string>

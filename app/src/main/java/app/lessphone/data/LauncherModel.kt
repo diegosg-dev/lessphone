@@ -383,13 +383,15 @@ class LauncherModel(
 
     private fun findExempt(): Set<String> = buildSet {
         add(context.packageName)
-        addAll(listOf("android", "com.android.systemui", "com.android.phone", "com.android.server.telecom", "com.android.emergency"))
+        addAll(ALWAYS_EXEMPT)
         fun handler(intent: Intent) = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
             ?.activityInfo?.packageName?.let(::add)
         handler(Intent(Settings.ACTION_SETTINGS))
         // Leaving an app leads there, also when it is not LessPhone.
         context.homePackage()?.let(::add)
         handler(Intent(Intent.ACTION_DIAL))
+        handler(Intent("com.android.phone.EmergencyDialer.DIAL"))
+        handler(Intent("android.telephony.action.EMERGENCY_ASSISTANCE"))
         runCatching { context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(::add) }
     }
 
@@ -556,9 +558,36 @@ class LauncherModel(
         false
     }
 
-    private companion object {
-        const val STALE_MS = 10 * 60_000L
-        val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; prettyPrint = true }
+    companion object {
+        private const val STALE_MS = 10 * 60_000L
+        private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true; prettyPrint = true }
+
+        /** System, emergency, safety, and OEM in-call packages that no limit may ever block. */
+        internal val ALWAYS_EXEMPT = setOf(
+            "android",
+            "com.android.systemui",
+            "com.android.phone",
+            "com.android.server.telecom",
+            "com.android.emergency",
+            "com.android.incallui",
+            "com.android.dialer",
+            "com.android.cellbroadcastreceiver",
+            "com.google.android.dialer",
+            "com.google.android.apps.safetyhub",
+            "com.google.android.cellbroadcastreceiver",
+            "com.samsung.android.incallui",
+            "com.samsung.android.dialer",
+            "com.samsung.android.emergency",
+            "com.samsung.android.cellbroadcastreceiver",
+            "com.sec.android.emergencymode.service",
+            "com.sec.android.emergencylauncher",
+            "com.oplus.incallui",
+            "com.oplus.sos",
+            "com.coloros.sos",
+            "com.oneplus.dialer",
+            "com.miui.sos",
+            "com.huawei.sos",
+        )
     }
 }
 

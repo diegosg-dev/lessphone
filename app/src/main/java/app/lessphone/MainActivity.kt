@@ -6,6 +6,8 @@ import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.SearchManager
 import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -30,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -51,6 +54,8 @@ import app.lessphone.service.SiteService
 import app.lessphone.ui.GOOGLE_APP
 import app.lessphone.ui.LauncherHost
 import app.lessphone.ui.LauncherRoot
+import app.lessphone.ui.PRIVACY_URL
+import app.lessphone.ui.SUPPORT_EMAIL
 import app.lessphone.ui.SystemPage
 import app.lessphone.ui.rememberHomeInfo
 import java.io.ByteArrayOutputStream
@@ -76,9 +81,17 @@ class MainActivity : ComponentActivity(), LauncherHost {
 
     private var backupDone: ((Boolean) -> Unit)? = null
     private val saveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) lifecycleScope.launch {
+        onSaveBackupResult(uri)
+    }
+
+    internal fun hasPendingBackupCallback(): Boolean = backupDone != null
+
+    internal fun onSaveBackupResult(uri: Uri?) {
+        val done = backupDone
+        backupDone = null
+        if (uri != null && done != null) lifecycleScope.launch {
             val text = model.export()
-            finished(onDisk { contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null } == true)
+            done(onDisk { contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.encodeToByteArray()) } != null } == true)
         }
     }
     private var restoreDone: ((BackupRestore?) -> Unit)? = null
@@ -94,11 +107,6 @@ class MainActivity : ComponentActivity(), LauncherHost {
 
     /** The file can be in an online folder, and waiting for one must not freeze home. Null if anything goes wrong. */
     private suspend fun <T> onDisk(work: () -> T?): T? = withContext(Dispatchers.IO) { runCatching(work).getOrNull() }
-
-    private fun finished(ok: Boolean) {
-        backupDone?.invoke(ok)
-        backupDone = null
-    }
 
     private fun InputStream.readNBytesCompat(max: Int): ByteArray? {
         val out = ByteArrayOutputStream()
@@ -331,7 +339,10 @@ class MainActivity : ComponentActivity(), LauncherHost {
 
     override fun saveBackup(done: (Boolean) -> Unit) {
         backupDone = done
-        runCatching { saveFile.launch("lessphone-backup.json") }.onFailure { finished(false) }
+        runCatching { saveFile.launch("lessphone-backup.json") }.onFailure {
+            backupDone = null
+            done(false)
+        }
     }
 
     override fun restoreBackup(done: (BackupRestore?) -> Unit) {
@@ -342,11 +353,31 @@ class MainActivity : ComponentActivity(), LauncherHost {
         }
     }
 
-    override fun report() = CrashLog.report(this)
+    override fun openPrivacy() {
+        model.open(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()))
+    }
+
+    override fun contactSupport() {
+        model.open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", SUPPORT_EMAIL, null)))
+    }
+
+    override fun report() = CrashLog.report(this, defaultHome = isDefaultHome(), keepHome = prefs.value.keepHome)
+
+    internal fun buildShareReportIntent(text: String): Intent = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_EMAIL, arrayOf(SUPPORT_EMAIL))
+        .putExtra(Intent.EXTRA_SUBJECT, "LessPhone ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) problem report")
+        .putExtra(Intent.EXTRA_TEXT, text)
 
     override fun shareReport() {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report())
-        model.open(Intent.createChooser(send, null))
+        model.open(Intent.createChooser(buildShareReportIntent(report()), null))
+    }
+
+    override fun copyReport() {
+        runCatching {
+            getSystemService(ClipboardManager::class.java)
+                ?.setPrimaryClip(ClipData.newPlainText("LessPhone report", report()))
+        }
     }
 
     private companion object {

@@ -90,6 +90,9 @@
     <string name="spent_today">Heute</string>
     <string name="spent_week">Letzte 7 Tage</string>
     <string name="about_body">Keine Werbung, keine Konten, kein Internetzugriff. Alles, was LessPhone weiß, bleibt auf diesem Handy.</string>
+    <string name="about_beta_note">Beta-Version für persönliche Tests unter der PolyForm Strict License. Nicht weitergeben oder erneut veröffentlichen.</string>
+    <string name="privacy_policy">Datenschutzerklärung</string>
+    <string name="support_contact">Support</string>
     <plurals name="open_for">
         <item quantity="one">Für %1$d Minute öffnen</item>
         <item quantity="other">Für %1$d Minuten öffnen</item>
@@ -182,10 +185,14 @@
     <string name="phone_settings">Handy-Einstellungen</string>
     <string name="phone_settings_note">Du kannst sie auch in die App-Suche eintippen.</string>
     <string name="backup">Sicherung</string>
-    <string name="backup_note">Eine kleine Datei mit deinen Apps, Gesten und Limits. Dein Verlauf ist nicht dabei.</string>
+    <string name="backup_note">Eine unverschlüsselte JSON-Datei mit deinen Apps, Gesten, Limits, begrenzten Websites und erlaubten Kontaktnamen. Dein Bildschirmzeit-Verlauf ist nicht dabei.</string>
     <string name="backup_save">In einer Datei speichern</string>
     <string name="backup_restore">Aus einer Datei wiederherstellen</string>
     <string name="backup_restore_hint">Ersetzt deine jetzige Einrichtung</string>
+    <string name="backup_confirm_title">Jetzige Einrichtung ersetzen?</string>
+    <string name="backup_confirm_note">Beim Wiederherstellen dieser Sicherung werden deine jetzigen Apps, Ordner, Gesten und Limits überschrieben.</string>
+    <string name="backup_confirm_replace">Einrichtung ersetzen</string>
+    <string name="backup_confirm_cancel">Jetzige behalten</string>
     <string name="backup_saved">Gespeichert.</string>
     <string name="backup_failed">Die Datei konnte nicht gespeichert werden. Versuche einen anderen Ordner.</string>
     <string name="backup_restored">Wiederhergestellt.</string>
@@ -193,6 +200,8 @@
     <string name="report">Ein Problem melden</string>
     <string name="report_note">LessPhone sendet nichts von selbst. Das ist alles, was der Bericht enthält.</string>
     <string name="report_share">Bericht teilen</string>
+    <string name="report_copy">Bericht kopieren</string>
+    <string name="report_copied">In die Zwischenablage kopiert</string>
     <string name="act_torch">Taschenlampe</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wlan wifi wi-fi mobile daten netzwerk hotspot sim</string>
