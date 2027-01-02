@@ -121,11 +121,16 @@ class FakeHost(initial: Prefs = Prefs()) : LauncherHost {
     override fun saveBackup(done: (Boolean) -> Unit) = done(true)
     var restore: BackupRestore? = null
     override fun restoreBackup(done: (BackupRestore?) -> Unit) = done(restore)
+    var reportText = "LessPhone test"
+    var copySucceeds = true
     override fun openPrivacy() { log += "privacy" }
     override fun contactSupport() { log += "support" }
-    override fun report() = "LessPhone test"
-    override fun shareReport() { log += "share" }
-    override fun copyReport() { log += "copy" }
+    override fun report() = reportText
+    override fun shareReport(report: String) { log += "share:$report" }
+    override fun copyReport(report: String): Boolean {
+        log += "copy:$report"
+        return copySucceeds
+    }
 
     override fun launch(app: AppEntry) { log += "launch ${app.label}" }
     override fun startSession(pkg: String, seconds: Int, extra: Boolean): Boolean {

@@ -192,6 +192,7 @@
     <string name="backup_restore_hint">Ersetzt deine jetzige Einrichtung</string>
     <string name="backup_confirm_title">Jetzige Einrichtung ersetzen?</string>
     <string name="backup_confirm_note">Beim Wiederherstellen dieser Sicherung werden deine jetzigen Apps, Ordner, Gesten und Limits überschrieben.</string>
+    <string name="backup_wait_note">Diese Sicherung lockert ein aktives Limit und überschreibt deine jetzigen Apps, Ordner, Gesten und Limits. Warte einen Moment, um deine Einrichtung zu ersetzen.</string>
     <string name="backup_confirm_replace">Einrichtung ersetzen</string>
     <string name="backup_confirm_cancel">Jetzige behalten</string>
     <string name="backup_saved">Gespeichert.</string>
@@ -203,6 +204,7 @@
     <string name="report_share">Bericht teilen</string>
     <string name="report_copy">Bericht kopieren</string>
     <string name="report_copied">In die Zwischenablage kopiert</string>
+    <string name="report_copy_failed">Konnte nicht in die Zwischenablage kopiert werden. Du kannst den Text unten markieren und kopieren.</string>
     <string name="act_torch">Taschenlampe</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wlan wifi wi-fi mobile daten netzwerk hotspot sim</string>

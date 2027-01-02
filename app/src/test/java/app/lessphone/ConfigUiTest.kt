@@ -521,27 +521,41 @@ class ConfigUiTest {
     @Test fun withoutDistractingAppsOrLimitsTheFirstStartSkipsAccess() {
         host.update { Prefs(setup = SetupStep.Distracting.ordinal) }
         start()
+        compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
         tap("Continue without apps")
         setup(SetupStep.DefaultHome)
+        compose.onNodeWithText("Step 3 of 4").assertIsDisplayed()
         back(); setup(SetupStep.Distracting)
         tap("Continue without apps")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle()
         setup(SetupStep.Distracting)
-        tap("AliExpress"); tap("Continue"); tap("No limits for now"); tap("Continue")
+        tap("AliExpress")
+        compose.onNodeWithText("Step 2 of 6").assertIsDisplayed()
+        tap("Continue")
+        compose.onNodeWithText("Step 3 of 6").assertIsDisplayed()
+        tap("No limits for now")
+        compose.onNodeWithText("Step 3 of 5").assertIsDisplayed()
+        tap("Continue")
         assertTrue(host.prefs.value.timed.isEmpty())
         assertEquals("kept for later", setOf(entry("AliExpress").pkg), host.prefs.value.picked)
         setup(SetupStep.DefaultHome)
+        compose.onNodeWithText("Step 4 of 5").assertIsDisplayed()
         back(); setup(SetupStep.Level)
     }
 
     @Test fun keepingHomeAndOptingOutOfLimitsSkipsAccessToFinish() {
         host.update { Prefs(keepHome = true, setup = SetupStep.Distracting.ordinal) }
         start()
+        compose.onNodeWithText("Step 1 of 2").assertIsDisplayed()
         tap("Continue without apps")
         setup(SetupStep.Finish)
+        compose.onNodeWithText("Step 2 of 2").assertIsDisplayed()
         back(); setup(SetupStep.Distracting)
-        tap("AliExpress"); tap("Continue"); tap("No limits for now"); tap("Continue")
+        tap("AliExpress"); tap("Continue"); tap("No limits for now")
+        compose.onNodeWithText("Step 2 of 3").assertIsDisplayed()
+        tap("Continue")
         setup(SetupStep.Finish)
+        compose.onNodeWithText("Step 3 of 3").assertIsDisplayed()
         back(); setup(SetupStep.Level)
     }
 
@@ -1120,15 +1134,17 @@ class ConfigUiTest {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Restore from a file").performClick()
         compose.mainClock.advanceTimeBy(5_000)
-        compose.onNodeWithText("Change limit").assertDoesNotExist()
-        compose.onNodeWithText("Keep current limit").performClick()
+        compose.onNodeWithText("Replace current setup?").assertIsDisplayed()
+        compose.onNodeWithText("overwrites your current apps, folders, gestures and limits", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Replace setup").assertDoesNotExist()
+        compose.onNodeWithText("Keep current setup").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         assertFalse(applied)
         compose.onNodeWithText("Restore from a file").performClick()
         compose.mainClock.advanceTimeBy(31_000)
         compose.mainClock.autoAdvance = true
         assertFalse(applied)
-        tap("Change limit")
+        tap("Replace setup")
         assertTrue(applied)
         compose.onNodeWithText("Restored.").assertIsDisplayed()
     }
@@ -1162,14 +1178,31 @@ class ConfigUiTest {
         assertEquals(listOf("privacy", "support"), host.log)
     }
 
-    @Test fun reportPageSupportsShareAndClipboardCopy() {
+    @Test fun reportPageSupportsShareAndClipboardCopyWithDisplayedSnapshot() {
+        host.reportText = "Displayed snapshot v1"
         start(); settings(); more()
         compose.onNodeWithText("Report a problem").performScrollTo()
         tap("Report a problem")
+        compose.onNodeWithText("Displayed snapshot v1").assertIsDisplayed()
+        // Mutating host.report() after opening must not alter what Share or Copy sends.
+        host.reportText = "Changed report v2"
         tap("Share report")
         tap("Copy report")
         compose.onNodeWithText("Copied to clipboard").assertIsDisplayed()
-        assertEquals(listOf("share", "copy"), host.log)
+        assertEquals(listOf("share:Displayed snapshot v1", "copy:Displayed snapshot v1"), host.log)
+    }
+
+    @Test fun reportPageDoesNotShowCopiedWhenClipboardCopyFails() {
+        host.reportText = "Displayed snapshot v1"
+        host.copySucceeds = false
+        start(); settings(); more()
+        compose.onNodeWithText("Report a problem").performScrollTo()
+        tap("Report a problem")
+        tap("Copy report")
+        compose.onNodeWithText("Copied to clipboard").assertDoesNotExist()
+        compose.onNodeWithText("Copy report").assertIsDisplayed()
+        compose.onNodeWithText("Couldn’t copy to clipboard", substring = true).assertIsDisplayed()
+        assertEquals(listOf("copy:Displayed snapshot v1"), host.log)
     }
 
     @Test fun adaptiveAndExtraTimeCanBeTunedWithoutChangingTheLevel() {

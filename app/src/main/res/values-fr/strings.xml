@@ -199,6 +199,7 @@
     <string name="backup_restore_hint">Remplace votre configuration actuelle</string>
     <string name="backup_confirm_title">Remplacer la configuration actuelle ?</string>
     <string name="backup_confirm_note">Restaurer cette sauvegarde remplace vos applis, dossiers, gestes et limites actuels.</string>
+    <string name="backup_wait_note">Cette sauvegarde assouplit une limite active et remplace vos applis, dossiers, gestes et limites actuels. Attendez un instant pour remplacer votre configuration.</string>
     <string name="backup_confirm_replace">Remplacer la configuration</string>
     <string name="backup_confirm_cancel">Garder l’actuelle</string>
     <string name="backup_saved">Enregistré.</string>
@@ -210,6 +211,7 @@
     <string name="report_share">Partager le rapport</string>
     <string name="report_copy">Copier le rapport</string>
     <string name="report_copied">Copié dans le presse-papiers</string>
+    <string name="report_copy_failed">Impossible de copier dans le presse-papiers. Vous pouvez sélectionner et copier le texte ci-dessous.</string>
     <string name="act_torch">Lampe torche</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wifi wi-fi données mobiles réseau partage de connexion sim</string>

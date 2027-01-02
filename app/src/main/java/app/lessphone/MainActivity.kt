@@ -376,16 +376,15 @@ class MainActivity : ComponentActivity(), LauncherHost {
         .putExtra(Intent.EXTRA_SUBJECT, "LessPhone ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) problem report")
         .putExtra(Intent.EXTRA_TEXT, text)
 
-    override fun shareReport() {
-        model.open(Intent.createChooser(buildShareReportIntent(report()), null))
+    override fun shareReport(report: String) {
+        model.open(Intent.createChooser(buildShareReportIntent(report), null))
     }
 
-    override fun copyReport() {
-        runCatching {
-            getSystemService(ClipboardManager::class.java)
-                ?.setPrimaryClip(ClipData.newPlainText("LessPhone report", report()))
-        }
-    }
+    override fun copyReport(report: String): Boolean = runCatching {
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
+        clipboard.setPrimaryClip(ClipData.newPlainText("LessPhone report", report))
+        true
+    }.getOrDefault(false)
 
     private companion object {
         const val MAX_BACKUP = 1_000_000

@@ -12,6 +12,8 @@ import app.lessphone.service.ShortsService
 import app.lessphone.service.SiteService
 import java.io.File
 import java.time.LocalDateTime
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /** Safe, non-PII diagnostic state attached to a problem report. */
 data class Diagnostics(
@@ -32,15 +34,84 @@ data class Diagnostics(
 
 /** Keeps the last crash on the phone, where the user can read it and decide whether to send it. */
 object CrashLog {
+    private const val MAX_CRASH_CHARS = 12_000
+    private val TIMESTAMP = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$""")
+    private val STACK_FRAME = Regex("""^(\s+)at ([A-Za-z0-9_$.<>/-]+)\(([A-Za-z0-9_.$ -]+(?::\d+)?)\)$""")
+    private val ELIDED_FRAMES = Regex("""^(\s*)\.\.\. (\d+) more$""")
+    private val EXCEPTION_HEADER = Regex(
+        """^(\s*)(Caused by: |Suppressed: )?([A-Za-z_${'$'}][A-Za-z0-9_${'$'}]*(?:\.[A-Za-z_${'$'}][A-Za-z0-9_${'$'}]*)+|[A-Za-z_${'$'}][A-Za-z0-9_${'$'}]*(?:Exception|Error|Throwable))(?::.*)?$""",
+    )
+    private val CIRCULAR_HEADER = Regex(
+        """^(\s*)(Caused by: |Suppressed: )?\[CIRCULAR REFERENCE:\s*([A-Za-z_${'$'}][A-Za-z0-9_${'$'}]*(?:\.[A-Za-z_${'$'}][A-Za-z0-9_${'$'}]*)+|[A-Za-z_${'$'}][A-Za-z0-9_${'$'}]*(?:Exception|Error|Throwable))(?::[^\]]*)?\]$""",
+    )
+
     private fun file(context: Context) = File(context.noBackupFilesDir, "crash.txt")
 
     fun install(context: Context) {
         val app = context.applicationContext
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { file(app).writeText("${LocalDateTime.now()}\n${error.stackTraceToString().take(12_000)}") }
+            runCatching { file(app).writeText("${LocalDateTime.now()}\n${sanitize(error)}") }
             next?.uncaughtException(thread, error)
         }
+    }
+
+    /** Formats [error] keeping only exception class names and stack frames (never arbitrary message text). */
+    fun sanitize(error: Throwable, maxChars: Int = MAX_CRASH_CHARS): String {
+        val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+        val out = StringBuilder()
+
+        fun appendThrowable(t: Throwable, indent: String, prefix: String) {
+            if (out.length >= maxChars) return
+            if (!seen.add(t)) {
+                out.append(indent).append(prefix).append("[CIRCULAR REFERENCE: ").append(t.javaClass.name).append("]\n")
+                return
+            }
+            out.append(indent).append(prefix).append(t.javaClass.name).append('\n')
+            for (frame in t.stackTrace) {
+                if (out.length >= maxChars) return
+                out.append(indent).append("\tat ").append(frame.toString()).append('\n')
+            }
+            for (suppressed in t.suppressed) {
+                if (out.length >= maxChars) return
+                appendThrowable(suppressed, "$indent\t", "Suppressed: ")
+            }
+            val cause = t.cause
+            if (cause != null && out.length < maxChars) {
+                appendThrowable(cause, indent, "Caused by: ")
+            }
+        }
+
+        appendThrowable(error, "", "")
+        return out.toString().trimEnd().take(maxChars)
+    }
+
+    /** Sanitizes stored/legacy crash text so only timestamps, exception class names, and stack frames remain. */
+    fun sanitizeTrace(raw: String, maxChars: Int = MAX_CRASH_CHARS): String {
+        val out = StringBuilder()
+        for (rawLine in raw.lineSequence()) {
+            if (out.length >= maxChars) break
+            val line = rawLine.trimEnd('\r')
+            val safe = when {
+                TIMESTAMP.matches(line) -> line
+                STACK_FRAME.matches(line) -> line
+                ELIDED_FRAMES.matches(line) -> line
+                else -> {
+                    val circular = CIRCULAR_HEADER.matchEntire(line)
+                    val header = if (circular == null) EXCEPTION_HEADER.matchEntire(line) else null
+                    when {
+                        circular != null -> "${circular.groupValues[1]}${circular.groupValues[2]}[CIRCULAR REFERENCE: ${circular.groupValues[3]}]"
+                        header != null -> "${header.groupValues[1]}${header.groupValues[2]}${header.groupValues[3]}"
+                        else -> null
+                    }
+                }
+            }
+            if (safe != null) {
+                if (out.isNotEmpty()) out.append('\n')
+                out.append(safe)
+            }
+        }
+        return out.toString().take(maxChars)
     }
 
     fun collect(
@@ -89,7 +160,8 @@ object CrashLog {
         }
         appendLine("Battery optimization: $battery")
         appendLine()
-        append(crash?.takeIf { it.isNotBlank() } ?: "No crash recorded.")
+        val safeCrash = crash?.let(::sanitizeTrace)?.takeIf { it.isNotBlank() }
+        append(safeCrash ?: "No crash recorded.")
     }
 
     fun report(

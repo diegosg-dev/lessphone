@@ -198,6 +198,7 @@
     <string name="backup_restore_hint">Sustituye tu configuración actual</string>
     <string name="backup_confirm_title">¿Sustituir la configuración actual?</string>
     <string name="backup_confirm_note">Recuperar esta copia sobrescribe tus apps, carpetas, gestos y límites actuales.</string>
+    <string name="backup_wait_note">Esta copia afloja un límite activo y sobrescribe tus apps, carpetas, gestos y límites actuales. Espera un momento para reemplazar tu configuración.</string>
     <string name="backup_confirm_replace">Sustituir configuración</string>
     <string name="backup_confirm_cancel">Mantener la actual</string>
     <string name="backup_saved">Guardado.</string>
@@ -209,6 +210,7 @@
     <string name="report_share">Compartir informe</string>
     <string name="report_copy">Copiar informe</string>
     <string name="report_copied">Copiado al portapapeles</string>
+    <string name="report_copy_failed">No se pudo copiar al portapapeles. Puedes seleccionar y copiar el texto de abajo.</string>
     <string name="act_torch">Linterna</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wifi wi-fi datos red móvil hotspot sim</string>

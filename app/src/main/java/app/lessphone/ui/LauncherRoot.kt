@@ -174,8 +174,8 @@ interface LauncherHost {
     fun openPrivacy()
     fun contactSupport()
     fun report(): String
-    fun shareReport()
-    fun copyReport()
+    fun shareReport(report: String)
+    fun copyReport(report: String): Boolean
 }
 
 /** What is stacked on top of home and the app list. [depth] decides which way pages slide. */
@@ -225,7 +225,7 @@ private sealed interface Layer {
     data class ArrivalOf(val app: AppItem) : Panel
     data class HeldItem(val item: Held) : Panel
     /** Not a data class: each attempt to loosen an active limit starts a fresh wait. */
-    class WaitLoosen(val apply: () -> Unit) : Panel
+    class WaitLoosen(val replacesSetup: Boolean = false, val apply: () -> Unit) : Panel
     /** Confirms replacing the current setup before applying a backup that needs no wait. */
     class ConfirmRestore(val apply: () -> Unit) : Panel
 }
@@ -716,7 +716,7 @@ fun LauncherRoot(
                             remember(visits, info.time) { host.review() }, catalog, accessEnabled, prefs.slowToLoosen && prefs.rules.hasBudgets, ::needAccess,
                             onClear = {
                                 val clear: () -> Unit = { host.clearUsage(); visits++ }
-                                if (host.hasActiveDailyLimit()) layers.add(Layer.WaitLoosen(clear)) else clear()
+                                if (host.hasActiveDailyLimit()) layers.add(Layer.WaitLoosen(apply = clear)) else clear()
                             },
                             onWeek = { go(SettingsTarget.Week) }, ::back,
                         )
@@ -759,13 +759,16 @@ fun LauncherRoot(
                                     if (restore == null) backupMessage = R.string.backup_unreadable
                                     else {
                                         val apply = { restore.apply(); backupMessage = R.string.backup_restored }
-                                        if (restore.needsWait) layers.add(Layer.WaitLoosen(apply))
+                                        if (restore.needsWait) layers.add(Layer.WaitLoosen(replacesSetup = true, apply = apply))
                                         else layers.add(Layer.ConfirmRestore(apply))
                                     }
                                 }
                             }, ::back,
                         )
-                        SettingsTarget.Report -> ReportPage(remember(visits) { host.report() }, host::shareReport, host::copyReport, ::back)
+                        SettingsTarget.Report -> {
+                            val snapshot = remember(visits) { host.report() }
+                            ReportPage(snapshot, { host.shareReport(snapshot) }, { host.copyReport(snapshot) }, ::back)
+                        }
                         SettingsTarget.About -> AboutPage(host::openPrivacy, host::contactSupport, ::back)
                         SettingsTarget.DefaultHome, SettingsTarget.Access -> Unit
                     }
@@ -955,6 +958,7 @@ fun LauncherRoot(
                         onApp = { layers.remove(panel); changeQuiet { it.withArrival(panel.item.pkg, Arrival.Now) } },
                     )
                     is Layer.WaitLoosen -> LoosenForm(
+                        replacesSetup = panel.replacesSetup,
                         onAllow = { layers.remove(panel); panel.apply() },
                         onKeep = ::back,
                     )

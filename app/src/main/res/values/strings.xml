@@ -195,6 +195,7 @@
     <string name="backup_restore_hint">Replaces your current setup</string>
     <string name="backup_confirm_title">Replace current setup?</string>
     <string name="backup_confirm_note">Restoring this backup overwrites your current apps, folders, gestures and limits.</string>
+    <string name="backup_wait_note">This backup loosens an active limit and overwrites your current apps, folders, gestures and limits. Wait a moment to replace your setup.</string>
     <string name="backup_confirm_replace">Replace setup</string>
     <string name="backup_confirm_cancel">Keep current setup</string>
     <string name="backup_saved">Saved.</string>
@@ -206,6 +207,7 @@
     <string name="report_share">Share report</string>
     <string name="report_copy">Copy report</string>
     <string name="report_copied">Copied to clipboard</string>
+    <string name="report_copy_failed">Couldn’t copy to clipboard. You can select and copy the text below.</string>
     <string name="act_torch">Torch</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wifi wi-fi mobile data network hotspot sim</string>

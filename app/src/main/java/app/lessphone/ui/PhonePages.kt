@@ -3,6 +3,7 @@ package app.lessphone.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,16 +62,18 @@ fun ConfirmRestoreForm(onRestore: () -> Unit, onCancel: () -> Unit) = Column(Mod
 }
 
 @Composable
-fun ReportPage(report: String, onShare: () -> Unit, onCopy: () -> Unit, onBack: () -> Unit) = ScrollPage(stringResource(R.string.report), onBack) {
-    var copied by remember { mutableStateOf(false) }
+fun ReportPage(report: String, onShare: () -> Unit, onCopy: () -> Boolean, onBack: () -> Unit) = ScrollPage(stringResource(R.string.report), onBack) {
+    var copyState by remember(report) { mutableStateOf<Boolean?>(null) }
     Note(stringResource(R.string.report_note))
     PillButton(stringResource(R.string.report_share), Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 14.dp), onClick = onShare)
     OutlineButton(
-        stringResource(if (copied) R.string.report_copied else R.string.report_copy),
+        stringResource(if (copyState == true) R.string.report_copied else R.string.report_copy),
         Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 10.dp),
     ) {
-        onCopy()
-        copied = true
+        copyState = onCopy()
     }
-    Label(report, Modifier.padding(horizontal = Grid.edge).padding(top = 4.dp), size = 12.sp, color = Ink.dim, maxLines = Int.MAX_VALUE, lineHeight = 17.sp)
+    if (copyState == false) Note(stringResource(R.string.report_copy_failed))
+    SelectionContainer {
+        Label(report, Modifier.padding(horizontal = Grid.edge).padding(top = 4.dp), size = 12.sp, color = Ink.dim, maxLines = Int.MAX_VALUE, lineHeight = 17.sp)
+    }
 }

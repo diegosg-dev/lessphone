@@ -77,7 +77,8 @@ class SetupActions(
 @Composable
 fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<String>, access: Boolean, isHome: Boolean, protected: Boolean, act: SetupActions) {
     val slowed = prefs.slowed(slowable)
-    val at = Progress(prefs.setupSteps.indexOf(step), prefs.setupSteps.size - 1)
+    val route = prefs.setupRoute(step, slowed.isNotEmpty())
+    val at = Progress(route.indexOf(step), route.size - 1)
     val before = { act.go(prefs.setupBefore(step, slowed.isNotEmpty())) }
     when (step) {
         SetupStep.Welcome -> Frame(
@@ -137,8 +138,10 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
             var picked by remember { mutableStateOf(false) }
             // Its numbers open below it, so they are brought into view.
             LaunchedEffect(picked, choice) { if (picked && choice == Strictness.Custom) list.animateScrollToItem(HEADER + choice.ordinal) }
+            val levelRoute = prefs.setupRoute(step, slowed.isNotEmpty(), asksAccess = choice != Strictness.None)
+            val levelAt = Progress(levelRoute.indexOf(step), levelRoute.size - 1)
             Frame(
-                at, stringResource(R.string.setup_level), stringResource(R.string.setup_level_note, slowedNames(catalog, slowed)),
+                levelAt, stringResource(R.string.setup_level), stringResource(R.string.setup_level_note, slowedNames(catalog, slowed)),
                 before, stringResource(R.string.setup_next),
                 {
                     val level = choice.level
