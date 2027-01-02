@@ -33,6 +33,16 @@ the contents of `build/beta/` at the root of the `lessphone-design-test` branch.
 runs it as `lessphone-beta` with persistent `/data` storage. Rebuild that app after
 updating the deployment branch (including with every LessPhone release).
 
-The site is public and requests no indexing. Notes auto-save to the server (`/api/feedback`)
-and are persisted in `/data/feedback.json`; review them at `/feedback`. Local storage and
-share/copy remain available as a fallback.
+The site is public and requests no indexing. Notes auto-save to the server (`POST /api/feedback`)
+and are persisted in `/data/feedback.json` with server-issued IDs, per-submission edit tokens,
+entry caps, and per-IP rate limiting. Local storage and share/copy remain available as a fallback.
+
+### Admin authentication (required on VPSAgent)
+
+Set `FEEDBACK_ADMIN_TOKEN` on the `lessphone-beta` VPSAgent app before deploying:
+
+- `FEEDBACK_ADMIN_TOKEN` (**required**): secret token protecting `GET /feedback`, `GET /api/feedback`,
+  and `DELETE /api/feedback/:id`. Accepted as HTTP Basic Auth password (any username, e.g. `admin`)
+  or `Authorization: Bearer <token>`. When unset or empty, admin endpoints fail closed with `503`.
+- Optional limits: `FEEDBACK_MAX_ENTRIES` (default `500`), `FEEDBACK_RATE_MAX` (default `60`),
+  `FEEDBACK_RATE_WINDOW_MS` (default `900000`), `FEEDBACK_RATE_MAX_KEYS` (default `10000`).

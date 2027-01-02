@@ -9,19 +9,23 @@ const tasks = [
 ]
 const sheet = $('sheet'), views = ['intro','review','notes','panel']
 let index=0, active=0, topic='', still=false, custom='', entries={}, persistent=true
-const key='lessphone-design-v1', idKey='lessphone-design-id-v1', nameKey='lessphone-design-name-v1'
-let sessionId='', testerName='', saveTimer=0, saveStatus=''
+const key='lessphone-design-v1', idKey='lessphone-design-id-v1', tokenKey='lessphone-design-token-v1', nameKey='lessphone-design-name-v1'
+let sessionId='', editToken='', testerName='', saveTimer=0, saveStatus='', syncing=false, pendingSubmit=null
 try {
   entries=JSON.parse(localStorage.getItem(key)||'{}')
   sessionId=localStorage.getItem(idKey)||''
-  if(!sessionId){
-    sessionId=(globalThis.crypto?.randomUUID?.()||('t-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)))
-    localStorage.setItem(idKey,sessionId)
+  editToken=localStorage.getItem(tokenKey)||''
+  if(!sessionId || !editToken){
+    sessionId=''
+    editToken=''
+    localStorage.removeItem(idKey)
+    localStorage.removeItem(tokenKey)
   }
   testerName=localStorage.getItem(nameKey)||''
 } catch {
   persistent=false
-  sessionId='t-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)
+  sessionId=''
+  editToken=''
 }
 const display = id => {
   for (const view of views) $(view).hidden=view!==id
@@ -115,29 +119,67 @@ const report=()=>{
   const head=testerName?'LessPhone · Design test ('+testerName+')':'LessPhone · Design test'
   return [head,...Object.entries(entries).map(([name,value])=>name+'\n'+value)].join('\n\n')
 }
+function storeSession(id, token){
+  sessionId=id||''
+  editToken=token||''
+  try{
+    if(sessionId && editToken){
+      localStorage.setItem(idKey,sessionId)
+      localStorage.setItem(tokenKey,editToken)
+    }else{
+      localStorage.removeItem(idKey)
+      localStorage.removeItem(tokenKey)
+    }
+  }catch{}
+}
+async function postFeedback(submitted, allowRetry){
+  const payload={
+    tester:testerName,
+    entries,
+    submitted,
+    engine:still?'screenshots':(globalThis.lessphoneEngine||'unknown'),
+    screen:window.innerWidth+'x'+window.innerHeight
+  }
+  if(sessionId && editToken){
+    payload.id=sessionId
+    payload.editToken=editToken
+  }
+  const res=await fetch('/api/feedback',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  })
+  if(res.status===403 && payload.id && allowRetry){
+    storeSession('','')
+    return postFeedback(submitted,false)
+  }
+  if(!res.ok) throw new Error('HTTP '+res.status)
+  const data=await res.json().catch(()=>({}))
+  if(data.id && data.editToken) storeSession(data.id,data.editToken)
+}
 async function syncFeedback(submitted=false){
   if(!Object.keys(entries).length && !submitted) return
+  if(syncing){
+    pendingSubmit=Boolean(pendingSubmit || submitted)
+    return
+  }
+  syncing=true
   saveStatus='Saving…'
   refresh()
   try{
-    const res=await fetch('/api/feedback',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        id:sessionId,
-        tester:testerName,
-        entries,
-        submitted,
-        engine:still?'screenshots':(globalThis.lessphoneEngine||'unknown'),
-        screen:window.innerWidth+'x'+window.innerHeight
-      })
-    })
-    if(!res.ok) throw new Error('HTTP '+res.status)
+    await postFeedback(submitted,true)
     saveStatus=submitted?'Feedback saved! Thanks for testing.':'Saved automatically.'
   }catch{
     saveStatus=persistent?'Saved on this device (offline).':'Could not save right now. Try Copy all.'
+  }finally{
+    syncing=false
+    refresh()
+    if(pendingSubmit!==null){
+      const next=pendingSubmit
+      pendingSubmit=null
+      syncFeedback(next)
+    }
   }
-  refresh()
 }
 function scheduleSave(){
   clearTimeout(saveTimer)
