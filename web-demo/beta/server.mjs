@@ -92,6 +92,9 @@ function renderFeedbackPage(items) {
         ).join('')
         const meta = [
           item.updatedAt ? new Date(item.updatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '',
+          item.appVersion
+            ? `Version: ${item.appVersion}${item.buildSha ? ` (${item.buildSha})` : ''}`
+            : (item.buildSha ? `Build: ${item.buildSha}` : ''),
           item.engine ? `Engine: ${item.engine}` : '',
           item.screen ? `Screen: ${item.screen}` : '',
           item.submitted ? 'Submitted' : 'Auto-saved draft',
@@ -174,6 +177,10 @@ export function createServer(options = {}) {
   const MAX_ENTRIES = parsePositiveInt(options.maxEntries ?? process.env.FEEDBACK_MAX_ENTRIES, 500)
   const MAX_BODY_BYTES = parsePositiveInt(options.maxBodyBytes, 65536)
   const MAX_ENTRY_KEYS = parsePositiveInt(options.maxEntryKeys, 30)
+  const MAX_TESTER_CHARS = parsePositiveInt(options.maxTesterChars, 120)
+  const MAX_TOPIC_CHARS = parsePositiveInt(options.maxTopicChars, 120)
+  const MAX_NOTE_CHARS = parsePositiveInt(options.maxNoteChars, 8000)
+  const MAX_META_CHARS = parsePositiveInt(options.maxMetaChars, 64)
   const MAX_TOTAL_ENTRY_CHARS = parsePositiveInt(options.maxTotalEntryChars, 32000)
   const RATE_LIMIT_MAX = parsePositiveInt(options.rateLimitMax ?? process.env.FEEDBACK_RATE_MAX, 60)
   const RATE_LIMIT_WINDOW_MS = parsePositiveInt(options.rateLimitWindowMs ?? process.env.FEEDBACK_RATE_WINDOW_MS, 15 * 60 * 1000)
@@ -193,13 +200,31 @@ export function createServer(options = {}) {
   }
 
   async function readFeedback() {
+    let raw
     try {
-      const raw = await fsp.readFile(DB_FILE, 'utf8')
-      const data = JSON.parse(raw)
-      return Array.isArray(data) ? data : []
-    } catch {
-      return []
+      raw = await fsp.readFile(DB_FILE, 'utf8')
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return []
+      const storageErr = new Error(`Failed to read feedback storage: ${err?.message || err}`)
+      storageErr.statusCode = 503
+      storageErr.cause = err
+      throw storageErr
     }
+    let data
+    try {
+      data = JSON.parse(raw)
+    } catch (err) {
+      const parseErr = new Error('Feedback storage contains malformed JSON')
+      parseErr.statusCode = 500
+      parseErr.cause = err
+      throw parseErr
+    }
+    if (!Array.isArray(data)) {
+      const shapeErr = new Error('Feedback storage root must be a JSON array')
+      shapeErr.statusCode = 500
+      throw shapeErr
+    }
+    return data
   }
 
   async function writeFeedbackFile(list) {
@@ -377,7 +402,7 @@ export function createServer(options = {}) {
       return { ok: false, error: 'Request body must be a JSON object' }
     }
 
-    for (const field of ['id', 'editToken', 'tester', 'engine', 'screen']) {
+    for (const field of ['id', 'editToken', 'tester', 'engine', 'screen', 'appVersion', 'buildSha']) {
       if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
         return { ok: false, error: `Invalid ${field}` }
       }
@@ -389,24 +414,57 @@ export function createServer(options = {}) {
       return { ok: false, error: 'Invalid entries' }
     }
 
+    const id = typeof body.id === 'string' ? body.id.trim() : ''
+    const editToken = typeof body.editToken === 'string' ? body.editToken.trim() : ''
+    if (id.length > 128) return { ok: false, status: 400, error: 'Invalid id: too long' }
+    if (editToken.length > 128) return { ok: false, status: 400, error: 'Invalid editToken: too long' }
+
+    const tester = typeof body.tester === 'string' ? body.tester.trim() : ''
+    if (tester.length > MAX_TESTER_CHARS) {
+      return { ok: false, status: 400, error: `Name is too long (max ${MAX_TESTER_CHARS} characters).` }
+    }
+
+    const metaFields = {}
+    for (const field of ['engine', 'screen', 'appVersion', 'buildSha']) {
+      const val = typeof body[field] === 'string' ? body[field].trim() : ''
+      if (val.length > MAX_META_CHARS) {
+        return { ok: false, status: 400, error: `Invalid ${field}: too long (max ${MAX_META_CHARS} characters).` }
+      }
+      metaFields[field] = val
+    }
+
     const entries = {}
     if (body.entries) {
       const pairs = Object.entries(body.entries)
       if (pairs.length > MAX_ENTRY_KEYS) {
-        return { ok: false, error: 'Too many feedback entries' }
+        return { ok: false, status: 400, error: 'Too many feedback entries' }
       }
       let totalChars = 0
       for (const [k, v] of pairs) {
         if (typeof v !== 'string') {
-          return { ok: false, error: 'Entry values must be strings' }
+          return { ok: false, status: 400, error: 'Entry values must be strings' }
         }
-        const key = k.trim().slice(0, 120)
+        const key = k.trim()
         if (!key || FORBIDDEN_ENTRY_KEYS.has(key)) continue
-        const val = v.trim().slice(0, 8000)
+        if (key.length > MAX_TOPIC_CHARS) {
+          return { ok: false, status: 400, error: `Topic name is too long (max ${MAX_TOPIC_CHARS} characters).` }
+        }
+        const val = v.trim()
         if (!val) continue
+        if (val.length > MAX_NOTE_CHARS) {
+          return {
+            ok: false,
+            status: 400,
+            error: `Note for "${key}" is too long (max ${MAX_NOTE_CHARS} characters).`,
+          }
+        }
         totalChars += key.length + val.length
         if (totalChars > MAX_TOTAL_ENTRY_CHARS) {
-          return { ok: false, error: 'Feedback content too large' }
+          return {
+            ok: false,
+            status: 413,
+            error: `Total notes exceed the ${MAX_TOTAL_ENTRY_CHARS}-character limit.`,
+          }
         }
         entries[key] = val
       }
@@ -415,14 +473,18 @@ export function createServer(options = {}) {
     return {
       ok: true,
       data: {
-        id: typeof body.id === 'string' ? body.id.trim().slice(0, 128) : '',
-        editToken: typeof body.editToken === 'string' ? body.editToken.trim().slice(0, 128) : '',
+        id,
+        editToken,
         hasTester: body.tester !== undefined,
-        tester: typeof body.tester === 'string' ? body.tester.trim().slice(0, 120) : '',
+        tester,
         hasEngine: body.engine !== undefined,
-        engine: typeof body.engine === 'string' ? body.engine.trim().slice(0, 40) : '',
+        engine: metaFields.engine,
         hasScreen: body.screen !== undefined,
-        screen: typeof body.screen === 'string' ? body.screen.trim().slice(0, 40) : '',
+        screen: metaFields.screen,
+        hasAppVersion: body.appVersion !== undefined,
+        appVersion: metaFields.appVersion,
+        hasBuildSha: body.buildSha !== undefined,
+        buildSha: metaFields.buildSha,
         submitted: Boolean(body.submitted),
         entries,
       },
@@ -503,12 +565,13 @@ export function createServer(options = {}) {
     }
 
     const sendPath = useGz ? gzPath : realTarget
+    const isVolatile = ext === '.html' || ext === '.js' || ext === '.mjs' || ext === '.css'
     const headers = {
       ...SAFE_HEADERS,
       'Content-Type': contentType,
       'Content-Length': stat.size,
       'Vary': 'Accept-Encoding',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'Cache-Control': isVolatile ? 'no-cache' : 'public, max-age=3600',
     }
     if (useGz) headers['Content-Encoding'] = 'gzip'
 
@@ -553,7 +616,7 @@ export function createServer(options = {}) {
 
         const parsed = parseSubmission(raw)
         if (!parsed.ok) {
-          return sendJson(res, 400, { error: parsed.error })
+          return sendJson(res, parsed.status || 400, { error: parsed.error })
         }
 
         const input = parsed.data
@@ -579,6 +642,8 @@ export function createServer(options = {}) {
               userAgent,
               engine: input.hasEngine ? input.engine : String(prev.engine || ''),
               screen: input.hasScreen ? input.screen : String(prev.screen || ''),
+              appVersion: input.hasAppVersion ? input.appVersion : String(prev.appVersion || ''),
+              buildSha: input.hasBuildSha ? input.buildSha : String(prev.buildSha || ''),
               submitted: Boolean(input.submitted || prev.submitted),
               entries: input.entries,
             }
@@ -608,6 +673,8 @@ export function createServer(options = {}) {
             userAgent,
             engine: input.engine,
             screen: input.screen,
+            appVersion: input.appVersion,
+            buildSha: input.buildSha,
             submitted: input.submitted,
             entries: input.entries,
           }
@@ -631,6 +698,46 @@ export function createServer(options = {}) {
       }
 
       if (p.startsWith('/api/feedback/') && req.method === 'DELETE') {
+        const rawEditToken = req.headers['x-edit-token']
+        const editToken = typeof rawEditToken === 'string' ? rawEditToken.trim() : ''
+
+        if (editToken) {
+          const rl = checkRateLimit(req)
+          if (!rl.allowed) {
+            return sendJson(
+              res,
+              429,
+              { error: 'Too many requests. Please try again shortly.' },
+              { 'Retry-After': String(rl.retryAfterSec) }
+            )
+          }
+          if (editToken.length > 128) {
+            return sendJson(res, 400, { error: 'Invalid edit token' })
+          }
+          let id
+          try {
+            id = decodeURIComponent(p.slice('/api/feedback/'.length))
+          } catch {
+            return sendJson(res, 400, { error: 'Invalid feedback id' })
+          }
+          if (!id) {
+            return sendJson(res, 400, { error: 'Missing feedback id' })
+          }
+          const outcome = await mutateFeedback(list => {
+            const idx = list.findIndex(x => x.id === id)
+            if (idx < 0) {
+              return { write: false, value: { status: 403, body: { error: 'Forbidden' } } }
+            }
+            const prev = list[idx]
+            if (!prev.editTokenHash || !hashesEqual(prev.editTokenHash, sha256Hex(editToken))) {
+              return { write: false, value: { status: 403, body: { error: 'Forbidden' } } }
+            }
+            const next = list.slice(0, idx).concat(list.slice(idx + 1))
+            return { write: true, list: next, value: { status: 200, body: { ok: true, deleted: true } } }
+          })
+          return sendJson(res, outcome.status, outcome.body)
+        }
+
         if (!requireAdmin(req, res)) return
         let id
         try {
@@ -677,7 +784,9 @@ export function createServer(options = {}) {
     } catch (err) {
       console.error(err)
       if (!res.headersSent) {
-        sendJson(res, 500, { error: 'Internal server error' })
+        const status = err?.statusCode === 503 ? 503 : 500
+        const msg = status === 503 ? 'Feedback storage unavailable' : 'Internal server error'
+        sendJson(res, status, { error: msg })
       }
     }
   })

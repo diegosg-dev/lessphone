@@ -12,6 +12,8 @@ import app.lessphone.data.PrefsFormat
 import app.lessphone.service.Held
 import app.lessphone.ui.HomeInfo
 import app.lessphone.ui.LauncherHost
+import app.lessphone.ui.PRIVACY_URL
+import app.lessphone.ui.SUPPORT_EMAIL
 import app.lessphone.ui.SystemPage
 import app.lessphone.ui.clockTimeOf
 import app.lessphone.ui.readInfo
@@ -487,8 +489,21 @@ class Phone(prefs: Prefs, fresh: Boolean) : LauncherHost {
             }
         })
     }
-    override fun report() = "LessPhone ${BuildConfig.VERSION_NAME}, in a browser\nNo crash was recorded."
+    override fun openPrivacy() {
+        launch(entryOf(CHROME), "lessphone.sgdev.es/privacy")
+        log("Privacy policy: $PRIVACY_URL")
+    }
+    override fun contactSupport() {
+        system("Email")
+        log("Support: $SUPPORT_EMAIL")
+    }
+    override fun report() = "LessPhone ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), in a browser\nNo crash was recorded."
     override fun shareReport() = system("Share")
+    override fun copyReport() {
+        shim.jsCopy(report())
+        show(Words.string(R.string.report_copied))
+        log("Copied report to clipboard.")
+    }
 
     private companion object { val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true } }
 }

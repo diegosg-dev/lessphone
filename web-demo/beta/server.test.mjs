@@ -493,3 +493,314 @@ test('blocks static file path traversal, sibling prefix escape, and symlink esca
     await env.cleanup()
   }
 })
+
+test('stores, preserves, updates, and validates appVersion and buildSha tags', async () => {
+  const env = await makeTempEnv()
+  const token = 'admin-token'
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: token,
+  })
+  try {
+    // Reject non-string appVersion / buildSha
+    const badVersion = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { appVersion: 123, entries: { Home: 'ok' } },
+    })
+    assert.equal(badVersion.status, 400)
+
+    const badSha = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { buildSha: { sha: 'abc' }, entries: { Home: 'ok' } },
+    })
+    assert.equal(badSha.status, 400)
+
+    // Create with appVersion and buildSha
+    const created = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        tester: 'Jordan',
+        entries: { Home: 'Clean home screen' },
+        appVersion: '1.0.0-beta.2',
+        buildSha: 'a1b2c3d',
+      },
+    })
+    assert.equal(created.status, 201)
+
+    // Verify stored in JSON API and rendered in HTML viewer
+    const list1 = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list1.status, 200)
+    assert.equal(list1.json[0].appVersion, '1.0.0-beta.2')
+    assert.equal(list1.json[0].buildSha, 'a1b2c3d')
+
+    const html1 = await rawRequest(port, {
+      path: '/feedback',
+      headers: { Authorization: basicAuth('admin', token) },
+    })
+    assert.equal(html1.status, 200)
+    assert.match(html1.text, /Version: 1\.0\.0-beta\.2 \(a1b2c3d\)/)
+
+    // Update without appVersion/buildSha preserves existing values
+    const updated1 = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        id: created.json.id,
+        editToken: created.json.editToken,
+        entries: { Home: 'Still clean', 'Short videos': 'Worked great' },
+      },
+    })
+    assert.equal(updated1.status, 200)
+
+    const list2 = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list2.json[0].appVersion, '1.0.0-beta.2')
+    assert.equal(list2.json[0].buildSha, 'a1b2c3d')
+
+    // Update with new appVersion/buildSha updates them
+    const updated2 = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        id: created.json.id,
+        editToken: created.json.editToken,
+        entries: { Home: 'Retested' },
+        appVersion: '1.0.0-beta.3',
+        buildSha: 'd4e5f6a',
+      },
+    })
+    assert.equal(updated2.status, 200)
+
+    const list3 = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list3.json[0].appVersion, '1.0.0-beta.3')
+    assert.equal(list3.json[0].buildSha, 'd4e5f6a')
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
+
+test('fails closed on corrupt or unreadable feedback storage and preserves exact file bytes on disk', async () => {
+  const env = await makeTempEnv()
+  const token = 'admin-token'
+  const dbPath = path.join(env.dataDir, 'feedback.json')
+  const corruptBytes = '{"not": "an array", broken'
+  await fsp.writeFile(dbPath, corruptBytes, 'utf8')
+
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: token,
+  })
+  try {
+    // GET /api/feedback fails with 500
+    const rGet = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(rGet.status, 500)
+
+    // POST /api/feedback fails with 500 and NEVER overwrites corrupt file
+    const rPost = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { tester: 'Alice', entries: { Home: 'Do not wipe disk' } },
+    })
+    assert.equal(rPost.status, 500)
+    assert.equal(await fsp.readFile(dbPath, 'utf8'), corruptBytes)
+
+    // DELETE fails with 500 and preserves corrupt file
+    const rDel = await rawRequest(port, {
+      method: 'DELETE',
+      path: '/api/feedback/any-id',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(rDel.status, 500)
+    assert.equal(await fsp.readFile(dbPath, 'utf8'), corruptBytes)
+
+    // Non-array JSON root also fails closed and preserves file
+    const nonArrayBytes = '{"unexpected": true}'
+    await fsp.writeFile(dbPath, nonArrayBytes, 'utf8')
+    const rPostNonArr = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { tester: 'Bob', entries: { Home: 'Still do not wipe' } },
+    })
+    assert.equal(rPostNonArr.status, 500)
+    assert.equal(await fsp.readFile(dbPath, 'utf8'), nonArrayBytes)
+
+    // Unreadable file (directory at DB_FILE path -> EISDIR) fails closed with 503
+    await fsp.rm(dbPath, { force: true })
+    await fsp.mkdir(dbPath)
+    const rDir = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { tester: 'Cara', entries: { Home: 'Unreadable path' } },
+    })
+    assert.equal(rDir.status, 503)
+    assert.equal((await fsp.stat(dbPath)).isDirectory(), true)
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
+
+test('rejects oversized notes and fields instead of silently truncating', async () => {
+  const env = await makeTempEnv()
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: 'admin-token',
+    maxNoteChars: 50,
+    maxTesterChars: 10,
+    maxTotalEntryChars: 80,
+  })
+  try {
+    // Oversized note -> 400 with actionable error
+    const longNote = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { entries: { Home: 'a'.repeat(51) } },
+    })
+    assert.equal(longNote.status, 400)
+    assert.match(longNote.json.error, /max 50 characters/i)
+
+    // Oversized tester name -> 400
+    const longName = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { tester: 'x'.repeat(11), entries: { Home: 'short' } },
+    })
+    assert.equal(longName.status, 400)
+    assert.match(longName.json.error, /max 10 characters/i)
+
+    // Combined entries exceeding maxTotalEntryChars -> 413
+    const tooMuchTotal = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { entries: { Home: 'a'.repeat(45), Websites: 'b'.repeat(45) } },
+    })
+    assert.equal(tooMuchTotal.status, 413)
+    assert.match(tooMuchTotal.json.error, /80-character limit/i)
+
+    // Exact boundary succeeds
+    const exact = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { tester: '1234567890', entries: { Home: 'a'.repeat(50) } },
+    })
+    assert.equal(exact.status, 201)
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
+
+test('supports tester self-delete via X-Edit-Token and rejects invalid tokens', async () => {
+  const env = await makeTempEnv()
+  const token = 'admin-token'
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: token,
+  })
+  try {
+    const created = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { tester: 'Casey', entries: { Home: 'Temporary draft' } },
+    })
+    assert.equal(created.status, 201)
+
+    // Wrong X-Edit-Token -> 403
+    const wrongTok = await rawRequest(port, {
+      method: 'DELETE',
+      path: '/api/feedback/' + encodeURIComponent(created.json.id),
+      headers: { 'X-Edit-Token': 'wrong-token' },
+    })
+    assert.equal(wrongTok.status, 403)
+
+    // Valid X-Edit-Token -> 200 and actually removed from storage
+    const okDel = await rawRequest(port, {
+      method: 'DELETE',
+      path: '/api/feedback/' + encodeURIComponent(created.json.id),
+      headers: { 'X-Edit-Token': created.json.editToken },
+    })
+    assert.equal(okDel.status, 200)
+    assert.equal(okDel.json.deleted, true)
+
+    const list = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list.json.length, 0)
+
+    // Re-deleting with same token -> 403
+    const delAgain = await rawRequest(port, {
+      method: 'DELETE',
+      path: '/api/feedback/' + encodeURIComponent(created.json.id),
+      headers: { 'X-Edit-Token': created.json.editToken },
+    })
+    assert.equal(delAgain.status, 403)
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
+
+test('serves HTML and JS bundles with Cache-Control: no-cache to prevent stale client bundles', async () => {
+  const env = await makeTempEnv()
+  await fsp.writeFile(path.join(env.publicDir, 'lessphone.js'), 'console.log("ok")', 'utf8')
+  await fsp.writeFile(path.join(env.publicDir, 'font.js'), 'globalThis.lessphoneFont=""', 'utf8')
+  await fsp.writeFile(path.join(env.publicDir, 'icon.svg'), '<svg/>', 'utf8')
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: 'admin-token',
+  })
+  try {
+    const rHtml = await rawRequest(port, { path: '/' })
+    assert.equal(rHtml.status, 200)
+    assert.equal(rHtml.headers['cache-control'], 'no-cache')
+
+    const rJs = await rawRequest(port, { path: '/lessphone.js?v=1.0.0-beta.2' })
+    assert.equal(rJs.status, 200)
+    assert.equal(rJs.headers['cache-control'], 'no-cache')
+
+    const rFontJs = await rawRequest(port, { path: '/font.js?v=1.0.0-beta.2' })
+    assert.equal(rFontJs.status, 200)
+    assert.equal(rFontJs.headers['cache-control'], 'no-cache')
+
+    const rSvg = await rawRequest(port, { path: '/icon.svg' })
+    assert.equal(rSvg.status, 200)
+    assert.equal(rSvg.headers['cache-control'], 'public, max-age=3600')
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})

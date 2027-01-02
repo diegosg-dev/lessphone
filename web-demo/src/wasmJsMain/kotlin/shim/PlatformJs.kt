@@ -21,6 +21,7 @@ internal actual fun jsFont(): String = js("globalThis.lessphoneFont")
 actual fun jsListen(f: (String, String) -> Unit): Unit = js("{ globalThis.lessphoneSend = f; }")
 actual fun jsTell(state: String): Unit = js("globalThis.lessphoneState(state)")
 actual fun jsFailed(text: String): Unit = js("console.error(text)")
+actual fun jsCopy(text: String): Unit = js("{ try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function(){}); } catch (e) {} }")
 
 @OptIn(ExperimentalComposeUiApi::class)
 actual fun startViewport(content: @Composable () -> Unit) {
