@@ -498,11 +498,19 @@ class Phone(prefs: Prefs, fresh: Boolean) : LauncherHost {
         log("Support: $SUPPORT_EMAIL")
     }
     override fun report() = "LessPhone ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), in a browser\nNo crash was recorded."
-    override fun shareReport() = system("Share")
-    override fun copyReport() {
-        shim.jsCopy(report())
-        show(Words.string(R.string.report_copied))
-        log("Copied report to clipboard.")
+    override fun shareReport(report: String) {
+        system("Share")
+        log("Prepared problem report for sharing.")
+    }
+    override fun copyReport(report: String): Boolean {
+        val copied = shim.jsCopy(report)
+        if (copied) {
+            show(Words.string(R.string.report_copied))
+            log("Copied report to clipboard.")
+        } else {
+            log("Clipboard unavailable in this browser.")
+        }
+        return copied
     }
 
     private companion object { val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true } }

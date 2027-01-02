@@ -21,7 +21,7 @@ internal actual fun jsFont(): String = js("globalThis.lessphoneFont")
 actual fun jsListen(f: (String, String) -> Unit): Unit = js("{ globalThis.lessphoneSend = f; }")
 actual fun jsTell(state: String): Unit = js("globalThis.lessphoneState(state)")
 actual fun jsFailed(text: String): Unit = js("console.error(text)")
-actual fun jsCopy(text: String): Unit = js("{ try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function(){}); } catch (e) {} }")
+actual fun jsCopy(text: String): Boolean = js("{ try { if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { navigator.clipboard.writeText(text).catch(function(){}); return true; } if (typeof document !== 'undefined' && document.body && typeof document.execCommand === 'function') { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); try { ta.select(); return !!document.execCommand('copy'); } finally { document.body.removeChild(ta); } } return false; } catch (e) { return false; } }")
 
 @OptIn(ExperimentalComposeUiApi::class)
 actual fun startViewport(content: @Composable () -> Unit) {

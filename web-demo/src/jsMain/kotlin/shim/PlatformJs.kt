@@ -21,7 +21,7 @@ private val _jsFont: () -> String = js("(function(){ return globalThis.lessphone
 private val _jsListen: ((String, String) -> Unit) -> Unit = js("(function(f){ globalThis.lessphoneSend = f; })")
 private val _jsTell: (String) -> Unit = js("(function(state){ globalThis.lessphoneState(state); })")
 private val _jsFailed: (String) -> Unit = js("(function(text){ console.error(text); })")
-private val _jsCopy: (String) -> Unit = js("(function(text){ try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function(){}); } catch (e) {} })")
+private val _jsCopy: (String) -> Boolean = js("(function(text){ try { if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { navigator.clipboard.writeText(text).catch(function(){}); return true; } if (typeof document !== 'undefined' && document.body && typeof document.execCommand === 'function') { var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); try { ta.select(); return !!document.execCommand('copy'); } finally { document.body.removeChild(ta); } } return false; } catch (e) { return false; } })")
 
 internal actual fun jsNow(): Double = _jsNow()
 internal actual fun jsIso(ms: Double): String = _jsIso(ms)
@@ -37,7 +37,7 @@ internal actual fun jsFont(): String = _jsFont()
 actual fun jsListen(f: (String, String) -> Unit) = _jsListen(f)
 actual fun jsTell(state: String) = _jsTell(state)
 actual fun jsFailed(text: String) = _jsFailed(text)
-actual fun jsCopy(text: String) = _jsCopy(text)
+actual fun jsCopy(text: String): Boolean = _jsCopy(text)
 
 @OptIn(ExperimentalComposeUiApi::class)
 actual fun startViewport(content: @Composable () -> Unit) {
