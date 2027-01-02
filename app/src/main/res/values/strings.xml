@@ -92,6 +92,9 @@
     <string name="spent_today">Today</string>
     <string name="spent_week">Last 7 days</string>
     <string name="about_body">No ads, no accounts, no internet access. Everything LessPhone knows stays on this phone.</string>
+    <string name="about_beta_note">Beta build for personal testing under the PolyForm Strict License. Do not redistribute or republish.</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="support_contact">Support</string>
     <plurals name="open_for">
         <item quantity="one">Open for %1$d minute</item>
         <item quantity="other">Open for %1$d minutes</item>
@@ -185,10 +188,14 @@
     <string name="phone_settings">Phone settings</string>
     <string name="phone_settings_note">You can also type these into the app search.</string>
     <string name="backup">Backup</string>
-    <string name="backup_note">A small file with your apps, gestures and limits. Your history is not in it.</string>
+    <string name="backup_note">An unencrypted JSON file with your apps, gestures, limits, limited websites and allowed contact names. Your screen time history is not in it.</string>
     <string name="backup_save">Save to a file</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_restore_hint">Replaces your current setup</string>
+    <string name="backup_confirm_title">Replace current setup?</string>
+    <string name="backup_confirm_note">Restoring this backup overwrites your current apps, folders, gestures and limits.</string>
+    <string name="backup_confirm_replace">Replace setup</string>
+    <string name="backup_confirm_cancel">Keep current setup</string>
     <string name="backup_saved">Saved.</string>
     <string name="backup_failed">The file could not be saved. Try another folder.</string>
     <string name="backup_restored">Restored.</string>
@@ -196,6 +203,8 @@
     <string name="report">Report a problem</string>
     <string name="report_note">LessPhone sends nothing by itself. This is everything the report contains.</string>
     <string name="report_share">Share report</string>
+    <string name="report_copy">Copy report</string>
+    <string name="report_copied">Copied to clipboard</string>
     <string name="act_torch">Torch</string>
     <string name="sys_internet">Internet</string>
     <string name="sys_internet_words">wifi wi-fi mobile data network hotspot sim</string>

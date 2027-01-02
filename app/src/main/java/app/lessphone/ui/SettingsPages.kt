@@ -360,16 +360,25 @@ fun InsidePage(title: Int, body: Int, service: Int, onOpen: () -> Unit, onAppInf
 fun ShortsAccessPage(onOpen: () -> Unit, onAppInfo: () -> Unit, onBack: () -> Unit) =
     InsidePage(R.string.shorts_title, R.string.shorts_body, R.string.shorts_service, onOpen, onAppInfo, onBack)
 
+const val PRIVACY_URL = "https://lessphone.sgdev.es/privacy/"
+const val SUPPORT_EMAIL = "support@lessphone.app"
+
 @Composable
-fun AboutPage(onBack: () -> Unit) = ScrollPage(stringResource(R.string.about), onBack) {
+fun AboutPage(onPrivacy: () -> Unit, onSupport: () -> Unit, onBack: () -> Unit) = ScrollPage(stringResource(R.string.about), onBack) {
     Label(
-        "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}",
+        "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         Modifier.padding(horizontal = Grid.edge).padding(top = 14.dp), size = Type.title,
     )
     Label(
         stringResource(R.string.about_body), Modifier.padding(horizontal = Grid.edge).padding(top = 10.dp),
         size = Type.note, color = Ink.dim, maxLines = 12, lineHeight = 22.sp,
     )
+    Label(
+        stringResource(R.string.about_beta_note), Modifier.padding(horizontal = Grid.edge).padding(top = 10.dp, bottom = 8.dp),
+        size = 14.sp, color = Ink.dim, maxLines = 12, lineHeight = 20.sp,
+    )
+    NavRow(stringResource(R.string.privacy_policy), note = PRIVACY_URL, onClick = onPrivacy)
+    NavRow(stringResource(R.string.support_contact), note = SUPPORT_EMAIL, onClick = onSupport)
     Section(stringResource(R.string.typeface))
     var shown by remember { mutableStateOf(false) }
     val assets = LocalContext.current.assets

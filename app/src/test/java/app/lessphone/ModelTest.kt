@@ -1,7 +1,10 @@
 package app.lessphone
 
 import androidx.test.core.app.ApplicationProvider
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.os.Looper
 import android.os.SystemClock
 import app.lessphone.core.Extensions
@@ -259,5 +262,40 @@ class ModelTest {
         model.update { Prefs() }
         assertTrue(model.import(text))
         assertEquals(Extensions(daily = 0), model.prefs.value.extensions)
+    }
+
+    @Test fun oemEmergencySafetyAndInCallPackagesAreAlwaysExempt() {
+        val emergencyHandler = shadowOf(context.packageManager)
+            .addActivityIfNotPresent(ComponentName("com.vendor.emergencydialer", "com.vendor.emergencydialer.Dial"))
+        @Suppress("DEPRECATION")
+        shadowOf(context.packageManager).setResolveInfosForIntent(
+            Intent("com.android.phone.EmergencyDialer.DIAL"),
+            listOf(ResolveInfo().apply { activityInfo = emergencyHandler }),
+        )
+        val freshModel = fresh()
+        val expected = listOf(
+            "com.google.android.apps.safetyhub",
+            "com.samsung.android.incallui",
+            "com.android.incallui",
+            "com.google.android.dialer",
+            "com.samsung.android.dialer",
+            "com.samsung.android.emergency",
+            "com.android.emergency",
+            "com.android.cellbroadcastreceiver",
+            "com.google.android.cellbroadcastreceiver",
+            "com.samsung.android.cellbroadcastreceiver",
+            "com.oplus.sos",
+            "com.miui.sos",
+            "com.vendor.emergencydialer",
+        )
+        for (pkg in expected) {
+            assertTrue("$pkg should be exempt", pkg in freshModel.exempt)
+        }
+        freshModel.changeRules { rules ->
+            expected.fold(rules) { r, pkg -> r.toggledTimed(pkg).withBudget(pkg, 0) }
+        }
+        for (pkg in expected) {
+            assertNull("$pkg must never be prompted or blocked", freshModel.promptBefore(pkg))
+        }
     }
 }

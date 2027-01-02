@@ -1090,6 +1090,45 @@ class ConfigUiTest {
         compose.onNodeWithText("Restored.").assertIsDisplayed()
     }
 
+    @Test fun restoringWithoutAnActiveBlockAsksForConfirmation() {
+        var applied = false
+        host.restore = app.lessphone.data.BackupRestore(needsWait = false) { applied = true }
+        start(); settings(); more()
+        compose.onNodeWithText("Backup").performScrollTo()
+        tap("Backup")
+        tap("Restore from a file")
+        compose.onNodeWithText("Replace current setup?").assertIsDisplayed()
+        assertFalse(applied)
+        tap("Keep current setup")
+        assertFalse(applied)
+        compose.onNodeWithText("Restored.").assertDoesNotExist()
+        tap("Restore from a file")
+        tap("Replace setup")
+        assertTrue(applied)
+        compose.onNodeWithText("Restored.").assertIsDisplayed()
+    }
+
+    @Test fun aboutPageShowsBetaInfoPrivacyAndSupportLinks() {
+        start(); settings(); more()
+        compose.onNodeWithText("About").performScrollTo()
+        tap("About")
+        compose.onNodeWithText("LessPhone ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").assertIsDisplayed()
+        compose.onNodeWithText("PolyForm Strict", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Privacy policy").performScrollTo(); tap("Privacy policy")
+        compose.onNodeWithText("Support").performScrollTo(); tap("Support")
+        assertEquals(listOf("privacy", "support"), host.log)
+    }
+
+    @Test fun reportPageSupportsShareAndClipboardCopy() {
+        start(); settings(); more()
+        compose.onNodeWithText("Report a problem").performScrollTo()
+        tap("Report a problem")
+        tap("Share report")
+        tap("Copy report")
+        compose.onNodeWithText("Copied to clipboard").assertIsDisplayed()
+        assertEquals(listOf("share", "copy"), host.log)
+    }
+
     @Test fun adaptiveAndExtraTimeCanBeTunedWithoutChangingTheLevel() {
         host.withYouTube()
         openSetting("Distracting apps")

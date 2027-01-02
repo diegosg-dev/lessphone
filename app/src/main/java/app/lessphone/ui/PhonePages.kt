@@ -1,8 +1,13 @@
 package app.lessphone.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,9 +47,30 @@ fun BackupPage(message: String?, onSave: () -> Unit, onRestore: () -> Unit, onBa
     if (message != null) Label(message, Modifier.padding(horizontal = Grid.edge, vertical = 14.dp), size = 16.sp, maxLines = 4)
 }
 
+/** Confirms replacing the current setup with a backup file before anything is overwritten. */
 @Composable
-fun ReportPage(report: String, onShare: () -> Unit, onBack: () -> Unit) = ScrollPage(stringResource(R.string.report), onBack) {
+fun ConfirmRestoreForm(onRestore: () -> Unit, onCancel: () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+    CardTitle(
+        stringResource(R.string.backup_confirm_title),
+        Modifier.padding(horizontal = Grid.edge).padding(top = 22.dp, bottom = 4.dp),
+    )
+    Note(stringResource(R.string.backup_confirm_note))
+    val button = Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 10.dp)
+    SoftButton(stringResource(R.string.backup_confirm_replace), button, onClick = onRestore)
+    PillButton(stringResource(R.string.backup_confirm_cancel), button, onClick = onCancel)
+}
+
+@Composable
+fun ReportPage(report: String, onShare: () -> Unit, onCopy: () -> Unit, onBack: () -> Unit) = ScrollPage(stringResource(R.string.report), onBack) {
+    var copied by remember { mutableStateOf(false) }
     Note(stringResource(R.string.report_note))
-    PillButton(stringResource(R.string.report_share), Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 14.dp), onClick = onShare)
-    Label(report, Modifier.padding(horizontal = Grid.edge), size = 12.sp, color = Ink.dim, maxLines = Int.MAX_VALUE, lineHeight = 17.sp)
+    PillButton(stringResource(R.string.report_share), Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 14.dp), onClick = onShare)
+    OutlineButton(
+        stringResource(if (copied) R.string.report_copied else R.string.report_copy),
+        Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 10.dp),
+    ) {
+        onCopy()
+        copied = true
+    }
+    Label(report, Modifier.padding(horizontal = Grid.edge).padding(top = 4.dp), size = 12.sp, color = Ink.dim, maxLines = Int.MAX_VALUE, lineHeight = 17.sp)
 }
