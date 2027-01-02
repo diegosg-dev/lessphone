@@ -158,7 +158,7 @@
     <string name="clear_history_keeps">Excepto hoy, porque aflojar los límites tarda un día</string>
     <string name="quiet">Notificaciones agrupadas</string>
     <string name="quiet_switch">Agrupar notificaciones</string>
-    <string name="quiet_note">Beta: las notificaciones esperan y llegan juntas a las horas que elijas. Las llamadas, alarmas, temporizadores, navegación y códigos de acceso siempre llegan al momento.</string>
+    <string name="quiet_note">Beta: las notificaciones esperan y llegan juntas a las horas que elijas. Las llamadas, alarmas, temporizadores y navegación llegan al momento; LessPhone también intenta dejar pasar los códigos de acceso, aunque la detección no está garantizada en todos los casos.</string>
     <string name="held_now">Esperando ahora</string>
     <string name="inbox_empty">No hay nada esperando.</string>
     <string name="inbox_note">Llegarán a la próxima hora elegida. Toca una para abrirla ya o para dejarla pasar la próxima vez.</string>

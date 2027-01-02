@@ -1,6 +1,6 @@
 # LessPhone Beta Tester Guide
 
-Thanks for testing the **LessPhone private Android beta** (`v1.0.0-beta.2`, build `5`). This guide covers installation, permissions, device-specific setup, what to test, and how to switch back or share feedback.
+Thanks for testing the **LessPhone Android beta** (`v1.0.0-beta.2`, build `5`, distributed via public GitHub prerelease). This guide covers installation, permissions, device-specific setup, what to test, and how to switch back or share feedback.
 
 > **Beta builds are 100% free and fully unlocked.** There are no trials, subscriptions, or payment prompts in this build.
 
@@ -49,10 +49,10 @@ LessPhone is a calm, text-only Android home screen and focus tool (Android 8+). 
 
 ## Installing the APK & Enabling Restricted Settings (Android 13–16)
 
-1. **Install the APK:** Download the signed `v1.0.0-beta.2` APK from your private GitHub Release link and open it. If Android prompts you, allow **Install unknown apps** for your browser or file manager.
+1. **Install the APK:** Download the signed `v1.0.0-beta.2` APK from the official **public GitHub prerelease** and open it. If Android prompts you, allow **Install unknown apps** for your browser or file manager. (In regions where Play Protect Enhanced Fraud Protection is active, you may see an extra sideload confirmation prompt when installing from a browser.)
 2. **Start setup:** Open LessPhone and walk through the **Setup guide** (or open **Settings → More settings → Permissions** later).
 3. **Unlock "Restricted settings" for sideloaded APKs:**
-   Because this private beta APK is installed outside Google Play, Android blocks Accessibility and Notification access switches by default.
+   Because this beta APK is installed outside Google Play, Android blocks Accessibility and Notification access switches by default.
 
    1. Open Android's **Accessibility** settings (via LessPhone's prompt or **Android Settings → Accessibility → Installed apps / Downloaded apps**).
    2. Tap **`LessPhone`** (or **`LessPhone: short videos`** / **`LessPhone: websites`**) and **tap the disabled/greyed-out toggle once**.
@@ -117,4 +117,4 @@ You are never locked into LessPhone. Your apps, icons, and phone data stay untou
 
 ## Sharing & License Notice
 
-This beta build is provided for personal, noncommercial testing under the [PolyForm Strict License 1.0.0](../LICENSE.md). Please do not redistribute the APK, share private download links publicly, or publish modified or derivative versions.
+This beta build is provided for personal, noncommercial testing under the [PolyForm Strict License 1.0.0](../LICENSE.md). You are welcome to point others to the official GitHub prerelease page, but please do not redistribute or mirror the APK elsewhere or publish modified or derivative versions.

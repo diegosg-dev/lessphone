@@ -152,7 +152,7 @@
     <string name="clear_history_keeps">Außer heute, weil das Lockern von Limits einen Tag dauert</string>
     <string name="quiet">Gebündelte Benachrichtigungen</string>
     <string name="quiet_switch">Benachrichtigungen bündeln</string>
-    <string name="quiet_note">Beta: Benachrichtigungen warten und kommen dann zusammen, zu den Zeiten, die du wählst. Anrufe, Wecker, Timer, Navigation und Anmeldecodes kommen immer sofort.</string>
+    <string name="quiet_note">Beta: Benachrichtigungen warten und kommen dann zusammen, zu den Zeiten, die du wählst. Anrufe, Wecker, Timer und Navigation kommen sofort; LessPhone versucht auch, Anmeldecodes durchzulassen, kann aber nicht jedes Format garantieren.</string>
     <string name="held_now">Warten gerade</string>
     <string name="inbox_empty">Nichts wartet.</string>
     <string name="inbox_note">Diese kommen zur nächsten gewählten Zeit. Tippe auf eine, um sie jetzt zu öffnen oder sie beim nächsten Mal durchzulassen.</string>

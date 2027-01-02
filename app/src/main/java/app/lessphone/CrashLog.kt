@@ -34,7 +34,9 @@ data class Diagnostics(
 
 /** Keeps the last crash on the phone, where the user can read it and decide whether to send it. */
 object CrashLog {
+    internal const val FORMAT_MARKER = "# lessphone-crash-v2"
     private const val MAX_CRASH_CHARS = 12_000
+    private val CRASH_VERSION = Regex("""^Crash version: [A-Za-z0-9._+-]+ \(\d+\)$""")
     private val TIMESTAMP = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$""")
     private val STACK_FRAME = Regex("""^(\s+)at ([A-Za-z0-9_$.<>/-]+)\(([A-Za-z0-9_.$ -]+(?::\d+)?)\)$""")
     private val ELIDED_FRAMES = Regex("""^(\s*)\.\.\. (\d+) more$""")
@@ -51,9 +53,22 @@ object CrashLog {
         val app = context.applicationContext
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { file(app).writeText("${LocalDateTime.now()}\n${sanitize(error)}") }
+            runCatching { file(app).writeText(formatRecord(error)) }
             next?.uncaughtException(thread, error)
         }
+    }
+
+    /** Formats a crash file with a format marker, crashing build version, timestamp, and sanitized stack trace. */
+    fun formatRecord(
+        error: Throwable,
+        at: LocalDateTime = LocalDateTime.now(),
+        versionName: String = BuildConfig.VERSION_NAME,
+        versionCode: Int = BuildConfig.VERSION_CODE,
+        maxChars: Int = MAX_CRASH_CHARS,
+    ): String {
+        val header = "$FORMAT_MARKER\nCrash version: $versionName ($versionCode)\n$at\n"
+        val remaining = (maxChars - header.length).coerceAtLeast(0)
+        return header + sanitize(error, maxChars = remaining)
     }
 
     /** Formats [error] keeping only exception class names and stack frames (never arbitrary message text). */
@@ -86,13 +101,18 @@ object CrashLog {
         return out.toString().trimEnd().take(maxChars)
     }
 
-    /** Sanitizes stored/legacy crash text so only timestamps, exception class names, and stack frames remain. */
-    fun sanitizeTrace(raw: String, maxChars: Int = MAX_CRASH_CHARS): String {
+    /**
+     * Parses a stored crash file written with [FORMAT_MARKER].
+     * Unrecognized legacy files lacking the marker are discarded rather than regex-sanitized.
+     */
+    fun parseStored(raw: String, maxChars: Int = MAX_CRASH_CHARS): String? {
+        val lines = raw.lineSequence().iterator()
+        if (!lines.hasNext() || lines.next().trimEnd('\r') != FORMAT_MARKER) return null
         val out = StringBuilder()
-        for (rawLine in raw.lineSequence()) {
-            if (out.length >= maxChars) break
-            val line = rawLine.trimEnd('\r')
+        while (lines.hasNext() && out.length < maxChars) {
+            val line = lines.next().trimEnd('\r')
             val safe = when {
+                CRASH_VERSION.matches(line) -> line
                 TIMESTAMP.matches(line) -> line
                 STACK_FRAME.matches(line) -> line
                 ELIDED_FRAMES.matches(line) -> line
@@ -111,7 +131,7 @@ object CrashLog {
                 out.append(safe)
             }
         }
-        return out.toString().take(maxChars)
+        return out.toString().take(maxChars).takeIf { it.isNotBlank() }
     }
 
     fun collect(
@@ -160,7 +180,7 @@ object CrashLog {
         }
         appendLine("Battery optimization: $battery")
         appendLine()
-        val safeCrash = crash?.let(::sanitizeTrace)?.takeIf { it.isNotBlank() }
+        val safeCrash = crash?.let(::parseStored)
         append(safeCrash ?: "No crash recorded.")
     }
 
@@ -169,7 +189,10 @@ object CrashLog {
         defaultHome: Boolean = isDefaultHome(context),
         keepHome: Boolean = (context.applicationContext as? LessPhoneApp)?.model?.prefs?.value?.keepHome ?: false,
     ): String {
-        val crash = runCatching { file(context).readText() }.getOrNull()
+        val crashFile = file(context)
+        val raw = runCatching { crashFile.readText() }.getOrNull()
+        val crash = raw?.takeIf { parseStored(it) != null }
+        if (raw != null && crash == null) runCatching { crashFile.delete() }
         return format(collect(context, defaultHome = defaultHome, keepHome = keepHome), crash)
     }
 

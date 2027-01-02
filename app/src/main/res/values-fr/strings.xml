@@ -159,7 +159,7 @@
     <string name="clear_history_keeps">Sauf aujourd’hui, car assouplir les limites prend un jour</string>
     <string name="quiet">Notifications groupées</string>
     <string name="quiet_switch">Grouper les notifications</string>
-    <string name="quiet_note">Bêta : les notifications attendent, puis arrivent ensemble aux heures que vous choisissez. Les appels, alarmes, minuteurs, la navigation et les codes de connexion arrivent toujours tout de suite.</string>
+    <string name="quiet_note">Bêta : les notifications attendent, puis arrivent ensemble aux heures que vous choisissez. Les appels, alarmes, minuteurs et la navigation arrivent tout de suite ; LessPhone essaie aussi de laisser passer les codes de connexion, sans garantie pour chaque format.</string>
     <string name="held_now">En attente</string>
     <string name="inbox_empty">Rien n’est en attente.</string>
     <string name="inbox_note">Elles arriveront à la prochaine heure choisie. Appuyez sur l’une d’elles pour l’ouvrir maintenant ou la laisser passer la prochaine fois.</string>

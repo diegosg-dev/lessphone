@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { pipeline } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -182,15 +183,26 @@ export function createServer(options = {}) {
   const MAX_NOTE_CHARS = parsePositiveInt(options.maxNoteChars, 8000)
   const MAX_META_CHARS = parsePositiveInt(options.maxMetaChars, 64)
   const MAX_TOTAL_ENTRY_CHARS = parsePositiveInt(options.maxTotalEntryChars, 32000)
-  const RATE_LIMIT_MAX = parsePositiveInt(options.rateLimitMax ?? process.env.FEEDBACK_RATE_MAX, 60)
+  const createReadStream = options.createReadStream ?? fs.createReadStream
+  const EDIT_RATE_LIMIT_MAX = parsePositiveInt(
+    options.editRateLimitMax ?? options.rateLimitMax ?? process.env.FEEDBACK_EDIT_RATE_MAX ?? process.env.FEEDBACK_RATE_MAX,
+    120
+  )
+  const CREATE_RATE_LIMIT_MAX = parsePositiveInt(
+    options.createRateLimitMax ?? process.env.FEEDBACK_CREATE_RATE_MAX,
+    Math.min(15, EDIT_RATE_LIMIT_MAX)
+  )
   const RATE_LIMIT_WINDOW_MS = parsePositiveInt(options.rateLimitWindowMs ?? process.env.FEEDBACK_RATE_WINDOW_MS, 15 * 60 * 1000)
   const RATE_LIMIT_MAX_KEYS = parsePositiveInt(options.rateLimitMaxKeys ?? process.env.FEEDBACK_RATE_MAX_KEYS, 10000)
 
-  const rateLimits = new Map()
+  const createRateLimits = new Map()
+  const editRateLimits = new Map()
   const sweepTimer = setInterval(() => {
     const now = Date.now()
-    for (const [k, v] of rateLimits) {
-      if (now >= v.resetAt) rateLimits.delete(k)
+    for (const map of [createRateLimits, editRateLimits]) {
+      for (const [k, v] of map) {
+        if (now >= v.resetAt) map.delete(k)
+      }
     }
   }, Math.min(RATE_LIMIT_WINDOW_MS, 5 * 60 * 1000))
   sweepTimer.unref()
@@ -293,30 +305,30 @@ export function createServer(options = {}) {
     return (candidate || req.socket?.remoteAddress || 'unknown').slice(0, 128)
   }
 
-  function checkRateLimit(req) {
+  function checkRateLimit(map, req, max) {
     const now = Date.now()
     const key = getClientIp(req)
-    let entry = rateLimits.get(key)
+    let entry = map.get(key)
     if (entry && now >= entry.resetAt) {
-      rateLimits.delete(key)
+      map.delete(key)
       entry = undefined
     }
     if (!entry) {
-      if (rateLimits.size >= RATE_LIMIT_MAX_KEYS) {
-        for (const [k, v] of rateLimits) {
-          if (now >= v.resetAt) rateLimits.delete(k)
+      if (map.size >= RATE_LIMIT_MAX_KEYS) {
+        for (const [k, v] of map) {
+          if (now >= v.resetAt) map.delete(k)
         }
-        while (rateLimits.size >= RATE_LIMIT_MAX_KEYS) {
-          const oldestKey = rateLimits.keys().next().value
+        while (map.size >= RATE_LIMIT_MAX_KEYS) {
+          const oldestKey = map.keys().next().value
           if (oldestKey === undefined) break
-          rateLimits.delete(oldestKey)
+          map.delete(oldestKey)
         }
       }
       entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS }
-      rateLimits.set(key, entry)
+      map.set(key, entry)
     }
     entry.count += 1
-    if (entry.count > RATE_LIMIT_MAX) {
+    if (entry.count > max) {
       return {
         allowed: false,
         retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
@@ -577,7 +589,12 @@ export function createServer(options = {}) {
 
     res.writeHead(200, headers)
     if (req.method === 'HEAD') return res.end()
-    fs.createReadStream(sendPath).pipe(res)
+    const stream = createReadStream(sendPath)
+    pipeline(stream, res, err => {
+      if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE' && err.code !== 'EPIPE' && err.code !== 'ECONNRESET') {
+        console.error('Static file stream error:', err)
+      }
+    })
   }
 
   const server = http.createServer(async (req, res) => {
@@ -594,16 +611,6 @@ export function createServer(options = {}) {
       }
 
       if (p === '/api/feedback' && req.method === 'POST') {
-        const rl = checkRateLimit(req)
-        if (!rl.allowed) {
-          return sendJson(
-            res,
-            429,
-            { error: 'Too many requests. Please try again shortly.' },
-            { 'Retry-After': String(rl.retryAfterSec) }
-          )
-        }
-
         let raw
         try {
           raw = await readBody(req)
@@ -616,10 +623,31 @@ export function createServer(options = {}) {
 
         const parsed = parseSubmission(raw)
         if (!parsed.ok) {
+          const rl = checkRateLimit(editRateLimits, req, EDIT_RATE_LIMIT_MAX)
+          if (!rl.allowed) {
+            return sendJson(
+              res,
+              429,
+              { error: 'Too many requests. Please try again shortly.' },
+              { 'Retry-After': String(rl.retryAfterSec) }
+            )
+          }
           return sendJson(res, parsed.status || 400, { error: parsed.error })
         }
 
         const input = parsed.data
+        const rl = input.id
+          ? checkRateLimit(editRateLimits, req, EDIT_RATE_LIMIT_MAX)
+          : checkRateLimit(createRateLimits, req, CREATE_RATE_LIMIT_MAX)
+        if (!rl.allowed) {
+          return sendJson(
+            res,
+            429,
+            { error: 'Too many requests. Please try again shortly.' },
+            { 'Retry-After': String(rl.retryAfterSec) }
+          )
+        }
+
         const now = new Date().toISOString()
         const userAgent = String(req.headers['user-agent'] || '').slice(0, 400)
 
@@ -702,7 +730,7 @@ export function createServer(options = {}) {
         const editToken = typeof rawEditToken === 'string' ? rawEditToken.trim() : ''
 
         if (editToken) {
-          const rl = checkRateLimit(req)
+          const rl = checkRateLimit(editRateLimits, req, EDIT_RATE_LIMIT_MAX)
           if (!rl.allowed) {
             return sendJson(
               res,
@@ -794,7 +822,8 @@ export function createServer(options = {}) {
   server.on('close', () => {
     clearInterval(sweepTimer)
   })
-  server._rateLimits = rateLimits
+  server._rateLimits = createRateLimits
+  server._editRateLimits = editRateLimits
 
   ensureDataDir().catch(() => {})
   return server

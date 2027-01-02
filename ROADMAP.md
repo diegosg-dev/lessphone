@@ -18,7 +18,7 @@ One promise: **you decide when your phone gets your attention.** Everything serv
 | Closed hours: weekly times when chosen apps stay shut | built |
 | Shorts and Reels with limits of their own, behind a separate optional access | built, untested on a real phone |
 | Websites in browser tabs with limits of their own, behind a separate optional access | built, browser-dependent — needs device testing across supported browsers |
-| Quiet deliveries, with calls, alarms and sign-in codes always let through | built |
+| Quiet deliveries, with calls and alarms always let through and best-effort sign-in code detection | built |
 | Block all distracting apps at once, for a while | built |
 | Calls in a paused or blocked app get through | built, needs device testing |
 | A guided first start, step by step, that can be taken again | built |

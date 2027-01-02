@@ -20,7 +20,7 @@ WEBSITES
 Pause, limit or block a website like an app, installed or in a browser tab.
 
 QUIET DELIVERIES
-Let notifications wait and arrive together, a few times a day. Calls, alarms, navigation and sign-in codes always get through.
+Let notifications wait and arrive together, a few times a day. Calls, alarms and navigation always get through; LessPhone also tries to let sign-in codes through on a best-effort basis.
 
 YOURS
 One calm look, with gestures you can set yourself. No ads, no account, and no internet permission: nothing can leave your phone.

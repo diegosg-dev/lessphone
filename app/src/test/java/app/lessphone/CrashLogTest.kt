@@ -8,6 +8,7 @@ import app.lessphone.core.Quiet
 import app.lessphone.core.Site
 import app.lessphone.ui.SUPPORT_EMAIL
 import java.io.File
+import java.time.LocalDateTime
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -115,33 +116,66 @@ class CrashLogTest {
         assertFalse(clean.contains("secret"))
     }
 
-    @Test fun reportSanitizesLegacyRawCrashFileIncludingMultilineMessages() {
+    @Test fun formatRecordIncludesMarkerAndCrashingBuildVersion() {
+        val file = File(app.noBackupFilesDir, "crash.txt")
+        try {
+            val recorded = CrashLog.formatRecord(
+                IllegalStateException("secret path /sdcard/private/token.txt"),
+                at = LocalDateTime.parse("2027-01-02T01:23:45.678"),
+                versionName = "1.0.0-beta.2",
+                versionCode = 5,
+            )
+            assertTrue(recorded.startsWith("${CrashLog.FORMAT_MARKER}\n"))
+            assertTrue(recorded.contains("Crash version: 1.0.0-beta.2 (5)"))
+            assertFalse(recorded.contains("token.txt"))
+
+            file.writeText(recorded)
+            val report = CrashLog.format(
+                Diagnostics(
+                    versionName = "1.0.0-beta.3",
+                    versionCode = 6,
+                    androidRelease = "15",
+                    sdkInt = 35,
+                    manufacturer = "Google",
+                    model = "Pixel 9",
+                    defaultHome = true,
+                    keepHome = false,
+                    accessEnabled = true,
+                    shortsEnabled = false,
+                    sitesEnabled = false,
+                    quietEnabled = false,
+                    batteryUnrestricted = true,
+                ),
+                crash = file.readText(),
+            )
+            assertTrue(report.contains("LessPhone 1.0.0-beta.3 (6)"))
+            assertTrue(report.contains("Crash version: 1.0.0-beta.2 (5)"))
+            assertTrue(report.contains("2027-01-02T01:23:45.678"))
+            assertTrue(report.contains("java.lang.IllegalStateException"))
+            assertFalse(report.contains(CrashLog.FORMAT_MARKER))
+            assertFalse(report.contains("token.txt"))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun reportDiscardsUnrecognizedLegacyCrashFiles() {
         val file = File(app.noBackupFilesDir, "crash.txt")
         try {
             file.writeText(
                 """
                 2027-01-02T01:23:45.678
                 java.lang.IllegalStateException: Cannot open /storage/emulated/0/Downloads/secret.json
-                extra line with user input: alice@example.com
+                alice.secret.example
                 	at app.lessphone.data.LauncherModel.prepareImport(LauncherModel.kt:540)
-                	Suppressed: java.io.IOException: https://secret.example/callback?code=999
-                		at app.lessphone.MainActivity.onDisk(MainActivity.kt:120)
-                Caused by: java.io.FileNotFoundException: /data/user/0/my-secret-file.txt
-                	at java.base/java.io.FileInputStream.open(Native Method)
-                	... 12 more
                 """.trimIndent(),
             )
             val report = CrashLog.report(app, defaultHome = true, keepHome = false)
-            assertTrue(report.contains("2027-01-02T01:23:45.678"))
-            assertTrue(report.contains("java.lang.IllegalStateException"))
-            assertTrue(report.contains("\tat app.lessphone.data.LauncherModel.prepareImport(LauncherModel.kt:540)"))
-            assertTrue(report.contains("\tSuppressed: java.io.IOException"))
-            assertTrue(report.contains("Caused by: java.io.FileNotFoundException"))
-            assertTrue(report.contains("\tat java.base/java.io.FileInputStream.open(Native Method)"))
-            assertTrue(report.contains("\t... 12 more"))
-            for (secret in listOf("secret.json", "alice@example.com", "secret.example", "code=999", "my-secret-file.txt")) {
-                assertFalse("legacy crash report must not leak $secret", report.contains(secret))
+            assertTrue(report.contains("No crash recorded."))
+            for (leaked in listOf("secret.json", "alice.secret.example", "IllegalStateException", "LauncherModel")) {
+                assertFalse("legacy crash report must be discarded (found $leaked)", report.contains(leaked))
             }
+            assertFalse("stale legacy crash file should be removed", file.exists())
         } finally {
             file.delete()
         }

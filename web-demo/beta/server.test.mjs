@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { createServer } from './server.mjs'
 
 async function makeTempEnv() {
@@ -799,6 +801,163 @@ test('serves HTML and JS bundles with Cache-Control: no-cache to prevent stale c
     const rSvg = await rawRequest(port, { path: '/icon.svg' })
     assert.equal(rSvg.status, 200)
     assert.equal(rSvg.headers['cache-control'], 'public, max-age=3600')
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
+
+test('enforces stricter create rate limit separately from authenticated edit and self-delete limit', async () => {
+  const env = await makeTempEnv()
+  const { server, port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: 'admin-token',
+    createRateLimitMax: 2,
+    editRateLimitMax: 5,
+    rateLimitWindowMs: 60_000,
+    rateLimitMaxKeys: 4,
+  })
+  try {
+    const ip = '10.1.2.3'
+    const first = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: { entries: { Home: 'create 1' } },
+    })
+    assert.equal(first.status, 201)
+
+    const second = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: { entries: { Home: 'create 2' } },
+    })
+    assert.equal(second.status, 201)
+
+    // 3rd create from same IP is rate-limited
+    const thirdCreate = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: { entries: { Home: 'create 3' } },
+    })
+    assert.equal(thirdCreate.status, 429)
+    assert.ok(Number(thirdCreate.headers['retry-after']) >= 1)
+
+    // Authenticated edits on existing entries from the SAME IP still succeed up to editRateLimitMax (5)
+    for (let i = 1; i <= 4; i++) {
+      const edit = await rawRequest(port, {
+        method: 'POST',
+        path: '/api/feedback',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+        body: { id: first.json.id, editToken: first.json.editToken, entries: { Home: `edit ${i}` } },
+      })
+      assert.equal(edit.status, 200)
+    }
+
+    // 5th edit/delete operation (self-delete) still succeeds
+    const selfDel = await rawRequest(port, {
+      method: 'DELETE',
+      path: '/api/feedback/' + encodeURIComponent(first.json.id),
+      headers: { 'X-Edit-Token': first.json.editToken, 'X-Forwarded-For': ip },
+    })
+    assert.equal(selfDel.status, 200)
+
+    // 6th edit/delete hits editRateLimitMax
+    const blockedEdit = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: { id: second.json.id, editToken: second.json.editToken, entries: { Home: 'over edit limit' } },
+    })
+    assert.equal(blockedEdit.status, 429)
+    assert.ok(Number(blockedEdit.headers['retry-after']) >= 1)
+    assert.equal(server._rateLimits.size, 1)
+    assert.equal(server._editRateLimits.size, 1)
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
+
+test('closes static file read streams cleanly on client abort and read errors', async () => {
+  const env = await makeTempEnv()
+  const bigPath = path.join(env.publicDir, 'large.bin')
+  await fsp.writeFile(bigPath, Buffer.alloc(1024 * 1024, 0x61))
+
+  const trackedStreams = []
+  let failNextStream = false
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: 'admin-token',
+    createReadStream(filePath) {
+      if (failNextStream) {
+        failNextStream = false
+        let pushed = false
+        const faulty = new Readable({
+          read() {
+            if (!pushed) {
+              pushed = true
+              this.push(Buffer.from('partial'))
+              process.nextTick(() => this.destroy(new Error('Simulated disk read error')))
+            }
+          },
+        })
+        trackedStreams.push(faulty)
+        return faulty
+      }
+      const s = fs.createReadStream(filePath, { highWaterMark: 16 * 1024 })
+      trackedStreams.push(s)
+      return s
+    },
+  })
+
+  try {
+    // 1. Aborted client download destroys underlying file stream cleanly
+    await new Promise((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/large.bin' }, res => {
+        res.once('data', () => {
+          req.destroy()
+          resolve()
+        })
+        res.on('error', () => resolve())
+      })
+      req.on('error', () => resolve())
+    })
+
+    const abortedStream = trackedStreams[0]
+    assert.ok(abortedStream)
+    if (!abortedStream.closed) {
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('Stream did not close after client abort')), 3000)
+        abortedStream.once('close', () => { clearTimeout(t); resolve() })
+      })
+    }
+    assert.equal(abortedStream.destroyed, true)
+
+    // 2. Mid-stream read error destroys stream and server remains healthy
+    failNextStream = true
+    await new Promise(resolve => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/large.bin' }, res => {
+        res.resume()
+        res.on('end', resolve)
+        res.on('close', resolve)
+        res.on('error', resolve)
+      })
+      req.on('error', resolve)
+    })
+
+    const erroredStream = trackedStreams[1]
+    assert.ok(erroredStream)
+    assert.equal(erroredStream.destroyed, true)
+
+    // Server still serves subsequent requests cleanly
+    const healthy = await rawRequest(port, { path: '/' })
+    assert.equal(healthy.status, 200)
+    assert.match(healthy.text, /LessPhone Beta/)
   } finally {
     await close()
     await env.cleanup()

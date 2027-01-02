@@ -21,8 +21,8 @@ const MAX_TOTAL_CHARS = 32000
 const AUTOSAVE_MS = 1800
 const sheet = $('sheet'), views = ['intro','review','notes','panel']
 let index=0, active=0, topic='', still=false, custom='', entries={}, persistent=true
-const key='lessphone-design-v1', idKey='lessphone-design-id-v1', tokenKey='lessphone-design-token-v1', nameKey='lessphone-design-name-v1'
-let sessionId='', editToken='', testerName='', saveTimer=0, saveStatus='', saveIsError=false, syncing=false, pendingSubmit=null, sessionReset=false
+const key='lessphone-design-v1', idKey='lessphone-design-id-v1', tokenKey='lessphone-design-token-v1', nameKey='lessphone-design-name-v1', resetKey='lessphone-design-reset-v1'
+let sessionId='', editToken='', testerName='', saveTimer=0, saveStatus='', saveIsError=false, syncing=false, pendingSubmit=null, sessionReset=false, retryUntil=0
 try {
   entries=JSON.parse(localStorage.getItem(key)||'{}')
   sessionId=localStorage.getItem(idKey)||''
@@ -34,10 +34,25 @@ try {
     localStorage.removeItem(tokenKey)
   }
   testerName=localStorage.getItem(nameKey)||''
+  sessionReset=localStorage.getItem(resetKey)==='1'
+  if(sessionReset){
+    sessionId=''
+    editToken=''
+    localStorage.removeItem(idKey)
+    localStorage.removeItem(tokenKey)
+    if(Object.keys(entries).length){
+      saveStatus='Your previous feedback session was removed or expired. Tap “Save & submit feedback” to start a new submission.'
+      saveIsError=true
+    }else{
+      sessionReset=false
+      localStorage.removeItem(resetKey)
+    }
+  }
 } catch {
   persistent=false
   sessionId=''
   editToken=''
+  sessionReset=false
 }
 const display = id => {
   for (const view of views) $(view).hidden=view!==id
@@ -152,6 +167,13 @@ function storeSession(id, token){
     }
   }catch{}
 }
+function setSessionReset(flag){
+  sessionReset=Boolean(flag)
+  try{
+    if(sessionReset) localStorage.setItem(resetKey,'1')
+    else localStorage.removeItem(resetKey)
+  }catch{}
+}
 function totalEntryChars(){
   return Object.entries(entries).reduce((sum,[k,v])=>sum+k.length+v.length,0)
 }
@@ -211,11 +233,12 @@ function formatSyncError(err){
   const msg=err?.serverError||''
   if(status===403 && err?.hadSession){
     storeSession('','')
-    sessionReset=true
+    setSessionReset(true)
     return 'Your previous feedback session was removed or expired. Tap “Save & submit feedback” to start a new submission.'
   }
   if(status===429){
     const wait=err.retryAfter>0?err.retryAfter:60
+    retryUntil=Date.now()+wait*1000
     return 'Too many saves right now. Wait '+wait+'s and try again.'
   }
   if(status===400 || status===413){
@@ -239,7 +262,15 @@ async function syncFeedback(submitted=false){
     refresh()
     return
   }
-  if(submitted) sessionReset=false
+  const waitMs=retryUntil-Date.now()
+  if(waitMs>0){
+    const wait=Math.max(1,Math.ceil(waitMs/1000))
+    saveStatus='Too many saves right now. Wait '+wait+'s and try again.'
+    saveIsError=true
+    if(!submitted) scheduleSave()
+    refresh()
+    return
+  }
   if(syncing){
     pendingSubmit=Boolean(pendingSubmit || submitted)
     return
@@ -250,6 +281,7 @@ async function syncFeedback(submitted=false){
   refresh()
   try{
     await postFeedback(submitted)
+    if(submitted) setSessionReset(false)
     saveStatus=submitted?'Feedback saved! Thanks for testing.':'Saved automatically to beta server.'
     saveIsError=false
   }catch(err){
@@ -261,14 +293,34 @@ async function syncFeedback(submitted=false){
     if(pendingSubmit!==null){
       const next=pendingSubmit
       pendingSubmit=null
-      syncFeedback(next)
+      if(retryUntil<=Date.now()) syncFeedback(next)
+      else if(!next) scheduleSave()
     }
   }
+}
+function clearLocalDraft(){
+  entries={}
+  testerName=''
+  setSessionReset(false)
+  try{
+    localStorage.removeItem(key)
+    localStorage.removeItem(nameKey)
+  }catch{}
+  $('tester').value=''
+  $('comment').value=''
 }
 async function deleteAllNotes(){
   clearTimeout(saveTimer)
   const hadServer=Boolean(sessionId && editToken)
   if(hadServer){
+    const waitMs=retryUntil-Date.now()
+    if(waitMs>0){
+      const wait=Math.max(1,Math.ceil(waitMs/1000))
+      saveStatus='Too many requests. Wait '+wait+'s before deleting.'
+      saveIsError=true
+      refresh()
+      return
+    }
     saveStatus='Deleting your notes from the beta server…'
     saveIsError=false
     refresh()
@@ -288,6 +340,7 @@ async function deleteAllNotes(){
       const data=await res.json().catch(()=>({}))
       if(res.status===429){
         const wait=Number(res.headers.get('Retry-After'))||60
+        retryUntil=Date.now()+wait*1000
         saveStatus='Too many requests. Wait '+wait+'s before deleting.'
       }else{
         saveStatus=data.error||'Could not delete the server copy (HTTP '+res.status+'). Try again.'
@@ -296,23 +349,17 @@ async function deleteAllNotes(){
       refresh()
       return
     }
-    const alreadyGone=res.status===403
+    const unverified=res.status===403
     storeSession('','')
-    entries={}
-    sessionReset=false
-    try{localStorage.removeItem(key)}catch{}
-    $('comment').value=''
-    saveStatus=alreadyGone
-      ?'Local notes cleared (no active server copy was found).'
+    clearLocalDraft()
+    saveStatus=unverified
+      ?'Local notes cleared, but server deletion could not be verified. Email support@lessphone.app if you need a server copy removed.'
       :'Your notes and beta server copy were deleted.'
-    saveIsError=false
+    saveIsError=unverified
     refresh()
     return
   }
-  entries={}
-  sessionReset=false
-  try{localStorage.removeItem(key)}catch{}
-  $('comment').value=''
+  clearLocalDraft()
   saveStatus='Local notes cleared.'
   saveIsError=false
   refresh()
@@ -320,7 +367,8 @@ async function deleteAllNotes(){
 function scheduleSave(){
   clearTimeout(saveTimer)
   if(sessionReset) return
-  saveTimer=setTimeout(()=>syncFeedback(false),AUTOSAVE_MS)
+  const delay=Math.max(AUTOSAVE_MS, retryUntil-Date.now())
+  saveTimer=setTimeout(()=>syncFeedback(false),delay)
 }
 function refresh(){
   const count=Object.keys(entries).length
@@ -335,7 +383,7 @@ function refresh(){
   $('saved').className=saveIsError?'soft error':'soft'
   $('report').textContent=report()
   $('submit').disabled=$('share').disabled=$('copy').disabled=!count || over || syncing
-  if($('clearNotes')) $('clearNotes').disabled=(!count && !(sessionId && editToken)) || syncing
+  if($('clearNotes')) $('clearNotes').disabled=(!count && !testerName && !(sessionId && editToken)) || syncing
   $('note').textContent='Notes'+(count?' ('+count+')':'')
 }
 function notes(name){

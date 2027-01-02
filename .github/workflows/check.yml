@@ -49,7 +49,8 @@ jobs:
         with:
           node-version: 24
       - run: node --test web-demo/beta/server.test.mjs server/server.test.mjs
-      - run: node --check web-demo/beta/test.js web-demo/beta/server.mjs
+      - run: node --check web-demo/beta/test.js
+      - run: node --check web-demo/beta/server.mjs
       - run: python3 -m py_compile web-demo/build.py web-demo/beta/build.py
 
   web-demo:

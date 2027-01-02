@@ -155,7 +155,7 @@
     <string name="clear_history_keeps">Except today, because loosening limits takes a day</string>
     <string name="quiet">Grouped notifications</string>
     <string name="quiet_switch">Group notifications</string>
-    <string name="quiet_note">Beta: notifications wait, then arrive together at the times you choose. Calls, alarms, timers, navigation and sign-in codes always arrive right away.</string>
+    <string name="quiet_note">Beta: notifications wait, then arrive together at the times you choose. Calls, alarms, timers and navigation arrive right away; LessPhone also tries to let sign-in codes through, though detection is best-effort.</string>
     <string name="held_now">Waiting now</string>
     <string name="inbox_empty">Nothing is waiting.</string>
     <string name="inbox_note">These arrive at the next set time. Tap one to open it now, or to let it through next time.</string>

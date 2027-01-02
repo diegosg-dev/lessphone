@@ -604,20 +604,20 @@ private fun BoxScope.Favourites(
                         .pressFade(source)
                         .clickable(source, indication = null, role = Role.Button) { act.launch(item) }
                         .pointerInput(item.id, rows) {
-                            var startY = 0f
+                            var rawDelta = Offset.Zero
                             var maxOffset = 0f
                             var reordered = false
                             var opened = false
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    rawDelta = Offset.Zero
                                     maxOffset = 0f
                                     reordered = false
                                     opened = false
                                     // Rows only change places while no folder is open between them and there is more than one.
                                     if (!open && order.size > 1) {
-                                        startY = order.indexOf(current.id) * rows.pitch
-                                        heldY = startY
+                                        heldY = order.indexOf(current.id) * rows.pitch
                                         held = current.id
                                     } else {
                                         opened = true
@@ -627,8 +627,9 @@ private fun BoxScope.Favourites(
                                 onDrag = { change, amount ->
                                     change.consume()
                                     if (held == current.id) {
+                                        rawDelta += amount
+                                        maxOffset = maxOf(maxOffset, rawDelta.getDistance())
                                         heldY = (heldY + amount.y).coerceIn(0f, order.lastIndex * rows.pitch)
-                                        maxOffset = maxOf(maxOffset, abs(heldY - startY))
                                         val from = order.indexOf(current.id)
                                         val to = (heldY / rows.pitch).roundToInt().coerceIn(order.indices)
                                         if (from >= 0 && from != to) {

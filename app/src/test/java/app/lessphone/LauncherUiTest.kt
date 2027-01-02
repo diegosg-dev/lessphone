@@ -358,6 +358,34 @@ class LauncherUiTest {
         assertTrue(host.log.isEmpty())
     }
 
+    @Test fun holdAndDragOutwardOnEdgeItemDoesNotOpenOptions() {
+        start()
+        val row = compose.density.run { 57 * density }
+        val before = host.prefs.value.favourites
+        // Drag first favourite ("Calendar") upward past the top edge.
+        compose.onAllNodesWithText("Calendar")[0].performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            repeat(6) { moveBy(Offset(0f, -row / 6)); advanceEventTime(16) }
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove from home").assertDoesNotExist()
+        assertEquals(before, host.prefs.value.favourites)
+
+        // Drag last favourite ("Telegram") downward past the bottom edge.
+        compose.onAllNodesWithText("Telegram")[0].performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            repeat(6) { moveBy(Offset(0f, row / 6)); advanceEventTime(16) }
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove from home").assertDoesNotExist()
+        assertEquals(before, host.prefs.value.favourites)
+        assertTrue(host.log.isEmpty())
+    }
+
     @Test fun addToHomeRenameAndHideFromTheList() {
         start()
         openList()
