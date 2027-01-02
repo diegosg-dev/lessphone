@@ -112,8 +112,14 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
             Frame(
                 at, stringResource(R.string.setup_slow), stringResource(R.string.setup_slow_note), before,
                 if (slowed.isEmpty()) stringResource(R.string.setup_without) else stringResource(R.string.setup_next),
-                // Without an app there is nothing to be strict with.
-                { act.go(if (slowed.isEmpty()) SetupStep.Access else SetupStep.Level) }, search = field,
+                // Without an app there is nothing to be strict with or watch.
+                {
+                    act.go(
+                        if (slowed.isEmpty()) {
+                            if (prefs.keepHome) SetupStep.Finish else SetupStep.DefaultHome
+                        } else SetupStep.Level,
+                    )
+                }, search = field,
             ) {
                 if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
                 items(found, key = { it.id }) { app -> PickRow(app.name, app.entry.place in slowed) { act.toggleSlow(app) } }
@@ -184,7 +190,7 @@ fun SetupPage(step: SetupStep, prefs: Prefs, catalog: Catalog, slowable: Set<Str
                     item { Body(stringResource(R.string.access_body)) }
                     if (prefs.keepHome) item { Body(stringResource(R.string.keep_home_access)) }
                     if (protected) item { Body(stringResource(R.string.protected_note)) }
-                    item { AccessSteps(stringResource(R.string.app_name), act.appInfo) }
+                    item { AccessSteps(stringResource(R.string.app_name), act.appInfo, restrictedFirst = true) }
                 }
             }
         }
@@ -257,19 +263,31 @@ fun slowedNames(catalog: Catalog, places: Set<String>): String = remember(catalo
 
 /** Where to find the switch among Android's settings. [service] is the name it has there. */
 @Composable
-fun AccessSteps(service: String, onAppInfo: () -> Unit) = Column {
-    Section(stringResource(R.string.access_steps))
-    listOf(
-        stringResource(R.string.access_step_find, service), stringResource(R.string.access_step_on), stringResource(R.string.access_step_back),
-    ).forEachIndexed { i, text ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 6.dp)) {
-            Label("${i + 1}", Modifier.widthIn(min = 26.dp), size = Type.note, color = Ink.dim, lineHeight = 22.sp, tabular = true)
-            Label(text, size = Type.note, maxLines = 8, lineHeight = 22.sp)
+fun AccessSteps(service: String, onAppInfo: () -> Unit, restrictedFirst: Boolean = false) = Column {
+    @Composable
+    fun restricted() {
+        Section(stringResource(R.string.access_blocked))
+        NavRow(stringResource(R.string.app_info), note = stringResource(R.string.access_restricted), onClick = onAppInfo)
+    }
+    @Composable
+    fun steps() {
+        Section(stringResource(R.string.access_steps))
+        listOf(
+            stringResource(R.string.access_step_find, service), stringResource(R.string.access_step_on), stringResource(R.string.access_step_back),
+        ).forEachIndexed { i, text ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = Grid.edge, vertical = 6.dp)) {
+                Label("${i + 1}", Modifier.widthIn(min = 26.dp), size = Type.note, color = Ink.dim, lineHeight = 22.sp, tabular = true)
+                Label(text, size = Type.note, maxLines = 8, lineHeight = 22.sp)
+            }
         }
     }
-    Section(stringResource(R.string.access_blocked))
-    Note(stringResource(R.string.access_restricted))
-    NavRow(stringResource(R.string.app_info), onClick = onAppInfo)
+    if (restrictedFirst) {
+        restricted()
+        steps()
+    } else {
+        steps()
+        restricted()
+    }
 }
 
 @Composable

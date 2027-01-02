@@ -59,5 +59,7 @@ enum class Browser(val pkg: String, vararg val bars: String) {
 
     companion object {
         fun of(pkg: String?): Browser? = entries.firstOrNull { it.pkg == pkg }
+        /** Whether [defaultPkg] is a browser whose address bar LessPhone cannot watch yet. */
+        fun isUnsupported(defaultPkg: String?): Boolean = defaultPkg != null && of(defaultPkg) == null
     }
 }

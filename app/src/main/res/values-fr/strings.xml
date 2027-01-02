@@ -15,6 +15,7 @@
 
     <string name="add_home">Ajouter à l’accueil</string>
     <string name="home_full">L’accueil est plein</string>
+    <string name="pin_home_full">L’accueil est plein (%1$d applis max). Ajouté dans Toutes les applis.</string>
     <string name="remove_home">Retirer de l’accueil</string>
     <string name="rename">Renommer</string>
     <string name="hide">Masquer</string>
@@ -41,7 +42,7 @@
 
     <string name="access_title">Une autorisation</string>
     <string name="access_body">LessPhone utilise le service d’accessibilité d’Android pour savoir quelle appli est ouverte. Il peut ainsi demander combien de temps vous voulez y passer, vous dire quand c’est l’heure, faire respecter les limites quotidiennes et compter votre temps par appli. Il verrouille aussi l’écran quand vous appuyez deux fois.\n\nIl ne peut pas lire ce qui est affiché. Les chiffres restent sur ce téléphone : LessPhone n’a pas accès à Internet.</string>
-    <string name="access_restricted">Si le bouton est gris ou si Android affiche « Paramètre restreint », ouvrez les infos sur l’appli, appuyez sur ⋮ en haut et choisissez « Autoriser les paramètres restreints ». Réessayez ensuite avec le bouton.</string>
+    <string name="access_restricted">Si le bouton est gris ou affiche « Paramètre restreint », appuyez d’abord une fois sur le bouton désactivé (sur Android 14+, Samsung ou Xiaomi, cela débloque l’option), puis ouvrez Infos sur l’appli → ⋮ → « Autoriser les paramètres restreints ».</string>
     <string name="access_open">Ouvrir les paramètres d’accessibilité</string>
     <string name="service_description">Détecte quelle appli est ouverte pour demander combien de temps vous voulez y passer, faire respecter vos limites quotidiennes et compter le temps sur ce téléphone. Verrouille l’écran quand vous appuyez deux fois. Ne peut pas lire le contenu de l’écran.</string>
     <string name="choose_home_apps">Choisissez vos applis</string>
@@ -158,7 +159,7 @@
     <string name="clear_history_keeps">Sauf aujourd’hui, car assouplir les limites prend un jour</string>
     <string name="quiet">Notifications groupées</string>
     <string name="quiet_switch">Grouper les notifications</string>
-    <string name="quiet_note">Les notifications attendent, puis arrivent ensemble aux heures que vous choisissez. Les appels, alarmes, minuteurs, la navigation et les codes de connexion arrivent toujours tout de suite.</string>
+    <string name="quiet_note">Bêta : les notifications attendent, puis arrivent ensemble aux heures que vous choisissez. Les appels, alarmes, minuteurs, la navigation et les codes de connexion arrivent toujours tout de suite.</string>
     <string name="held_now">En attente</string>
     <string name="inbox_empty">Rien n’est en attente.</string>
     <string name="inbox_note">Elles arriveront à la prochaine heure choisie. Appuyez sur l’une d’elles pour l’ouvrir maintenant ou la laisser passer la prochaine fois.</string>
@@ -185,7 +186,7 @@
     <string name="permissions_note">Elles sont toutes facultatives. LessPhone n’a pas l’autorisation d’accéder à Internet.</string>
     <string name="why_home">Affiche LessPhone quand vous revenez à l’accueil, et lui permet de lister des raccourcis comme « Nouveau message ».</string>
     <string name="why_access">Demande combien de temps quand une appli est ouverte, d’où que ce soit, vous dit quand c’est l’heure, compte le temps et verrouille l’écran. Sans lui, LessPhone ne pose la question que pour les applis ouvertes depuis LessPhone.</string>
-    <string name="why_quiet">Garde des notifications pour plus tard, affiche des points et met les vidéos en pause quand c’est l’heure. Sans lui, toutes les notifications arrivent comme d’habitude.</string>
+    <string name="why_quiet">Bêta : garde des notifications pour plus tard, affiche des points et met les vidéos en pause quand c’est l’heure. Sans lui, toutes les notifications arrivent comme d’habitude.</string>
     <string name="battery_use">Utilisation de la batterie</string>
     <string name="why_battery">Certains téléphones arrêtent les applis en arrière-plan pour économiser la batterie. Si les limites de temps se désactivent toutes seules, réglez LessPhone sur « Non optimisée » ou « Sans restriction ».</string>
     <string name="protected_note">La Protection Avancée est activée. Android peut alors garder l’accès à l’accessibilité désactivé. LessPhone demande quand même combien de temps pour les applis ouvertes depuis LessPhone.</string>
@@ -294,9 +295,10 @@
     <string name="limited">Limité</string>
     <string name="list_keyboard">Clavier ouvert avec toutes les applis</string>
     <string name="shorts_title">Vidéos courtes</string>
+    <string name="shorts_section">Vidéos courtes (bêta)</string>
     <string name="shorts_service">LessPhone : vidéos courtes</string>
     <string name="shorts_off">Les vidéos courtes ne sont pas détectées. Appuyez pour corriger</string>
-    <string name="why_shorts">Distingue YouTube Shorts et Instagram Reels du reste de l’appli, pour qu’ils aient leurs propres limites.</string>
+    <string name="why_shorts">Bêta : distingue YouTube Shorts et Instagram Reels du reste de l’appli, pour qu’ils aient leurs propres limites.</string>
     <string name="shorts_body">LessPhone peut traiter YouTube Shorts et Instagram Reels comme des applis à part, avec leurs propres limites. Le reste de YouTube et d’Instagram reste ouvert.\n\nIl faut pour cela activer un second service, appelé « LessPhone : vidéos courtes ». Selon Android, il peut voir votre écran. LessPhone ne le fait agir que dans YouTube et Instagram, où il vérifie si le lecteur de vidéos courtes est ouvert. Il ne lit et ne garde ni texte, ni messages, ni ce que vous regardez. Le temps que vous y passez est compté, comme pour toute appli.\n\nLessPhone n’a pas accès à Internet : rien ne quitte ce téléphone. Après une mise à jour de YouTube ou d’Instagram, cela peut cesser de marcher jusqu’à ce que LessPhone soit aussi mis à jour.</string>
     <string name="shorts_description">Détecte quand YouTube Shorts ou Instagram Reels occupent l’écran, pour qu’ils aient leurs propres limites de temps. N’agit que dans ces deux applis, ne lit aucun texte et n’envoie rien : LessPhone n’a pas accès à Internet.</string>
     <string name="pip">Picture-in-picture</string>
@@ -332,6 +334,10 @@
     <string name="week_more">%1$s de plus que la semaine d’avant</string>
     <string name="week_same">À peu près comme la semaine d’avant</string>
     <string name="week_legend">En blanc, ces sept jours ; en gris, les sept d’avant.</string>
+    <string name="week_chart_desc">Temps d’écran quotidien : %1$s</string>
+    <string name="chart_day">%1$s %2$s</string>
+    <string name="both_weeks_chart_desc">Cette semaine par rapport à la précédente : %1$s</string>
+    <string name="both_weeks_chart_day">%1$s %2$s contre %3$s</string>
     <string name="week_changes">Plus grands changements</string>
     <string name="time_less">%1$s de moins</string>
     <string name="time_more">%1$s de plus</string>
@@ -365,7 +371,7 @@
     <string name="daily_limits">Limites quotidiennes</string>
     <string name="daily_limits_row">Le temps maximum d’une appli par jour</string>
     <string name="closed_hours_row">Moments de la journée où les applis choisies ne s’ouvrent pas</string>
-    <string name="quiet_row_note">Elles arrivent ensemble, quelques fois par jour</string>
+    <string name="quiet_row_note">Arrivent ensemble à heures fixes (bêta)</string>
     <string name="quiet_nothing">Aucune appli n’est encore groupée. Choisissez ci-dessous celles qui doivent attendre.</string>
     <string name="tune_note">Choisissez vos propres chiffres</string>
     <string name="block_for">Bloquer pendant…</string>
@@ -392,12 +398,14 @@
     <string name="add_site">Ajouter un site</string>
     <string name="other_site">Autre site</string>
     <string name="site_example">exemple.fr</string>
+    <string name="site_invalid">Saisissez une adresse web, comme exemple.fr.</string>
     <string name="add">Ajouter</string>
-    <string name="sites_section">Sites web</string>
+    <string name="sites_section">Sites web (bêta)</string>
+    <string name="sites_unsupported_browser">Votre navigateur par défaut n’est pas encore pris en charge pour les limites d’onglets. Elles fonctionnent dans Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera et DuckDuckGo.</string>
     <string name="sites_title">Sites dans les onglets</string>
     <string name="sites_service">LessPhone : sites web</string>
     <string name="sites_off">Les sites dans les onglets ne sont pas détectés. Appuyez pour corriger</string>
-    <string name="why_sites">Applique aussi une pause, une limite ou un blocage à un site ouvert dans un onglet du navigateur. Les sites installés comme applis marchent sans cela.</string>
+    <string name="why_sites">Bêta : applique aussi une pause, une limite ou un blocage à un site ouvert dans un onglet du navigateur. Les sites installés comme applis marchent sans cela.</string>
     <string name="sites_body">Vous avez installé le site comme appli depuis le menu du navigateur ? Alors vous n’en avez pas besoin. Appuyez sur « Pas maintenant ».\n\nPour les onglets normaux, LessPhone doit voir la barre d’adresse. Il faut pour cela activer un service appelé « LessPhone : sites web ». Android dit qu’il peut voir votre écran, car il n’existe pas d’autorisation plus limitée.\n\nLessPhone ne regarde que la barre d’adresse, que dans les navigateurs, et que lorsque vous limitez un site. Il ne lit pas les pages et oublie aussitôt toute autre adresse. LessPhone n’a pas accès à Internet : rien ne quitte ce téléphone.\n\nMarche dans Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera et DuckDuckGo. Une mise à jour du navigateur peut l’empêcher de marcher jusqu’à ce que LessPhone soit mis à jour.</string>
     <string name="sites_description">Détecte quand un site que vous limitez est ouvert dans un onglet, pour lui appliquer une pause, une limite ou un blocage. Ne regarde que la barre d’adresse des navigateurs, ne garde aucune adresse et n’envoie rien : LessPhone n’a pas accès à Internet.</string>
     <string name="time_line">Afficher le temps restant</string>
@@ -555,6 +563,7 @@
         <item quantity="other">Chaque visite du jour ajoute %1$d secondes à la pause avant la suivante, jusqu’à une minute.</item>
     </plurals>
     <string name="your_limits">Vos limites</string>
+    <string name="no_limits_yet">Aucune appli ni aucun site limité pour le moment. Choisissez-en un ci-dessous pour ajouter une pause, une limite quotidienne ou un blocage.</string>
     <string name="limit_any">Limiter une appli ou un site</string>
     <string name="left_visit">Encore %1$d min pour cette visite</string>
     <string name="pauses_first">Pause avant l’ouverture</string>

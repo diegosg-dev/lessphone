@@ -210,7 +210,7 @@ fun HomePane(
             if (notice != null) OutlineButton(
                 notice.text, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Grid.edge, vertical = 8.dp), onClick = notice.onClick,
             )
-            if (notice == null && hint != null) {
+            if (hint != null) {
                 val dismiss = stringResource(R.string.dismiss)
                 Row(
                     Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).quietClick(onClick = hint.onClick)
@@ -223,11 +223,13 @@ fun HomePane(
             }
             if (!prefs.canReachList) {
                 val allApps = stringResource(R.string.act_apps)
-                Label(
-                    allApps, Modifier.align(Alignment.CenterHorizontally).quietClick { act.openList() }
-                        .padding(horizontal = 20.dp, vertical = 14.dp).semantics { contentDescription = allApps },
-                    size = 16.sp,
-                )
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).quietClick { act.openList() }
+                        .padding(horizontal = 20.dp, vertical = 12.dp).semantics { contentDescription = allApps },
+                    Alignment.Center,
+                ) {
+                    Label(allApps, size = 16.sp)
+                }
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
@@ -602,25 +604,35 @@ private fun BoxScope.Favourites(
                         .pressFade(source)
                         .clickable(source, indication = null, role = Role.Button) { act.launch(item) }
                         .pointerInput(item.id, rows) {
-                            var travelled = 0f
+                            var startY = 0f
+                            var maxOffset = 0f
+                            var reordered = false
+                            var opened = false
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    travelled = 0f
-                                    // Rows only change places while no folder is open between them.
-                                    if (!open) {
-                                        heldY = order.indexOf(current.id) * rows.pitch
+                                    maxOffset = 0f
+                                    reordered = false
+                                    opened = false
+                                    // Rows only change places while no folder is open between them and there is more than one.
+                                    if (!open && order.size > 1) {
+                                        startY = order.indexOf(current.id) * rows.pitch
+                                        heldY = startY
                                         held = current.id
+                                    } else {
+                                        opened = true
+                                        act.options(current)
                                     }
                                 },
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    travelled += abs(amount.y)
                                     if (held == current.id) {
                                         heldY = (heldY + amount.y).coerceIn(0f, order.lastIndex * rows.pitch)
+                                        maxOffset = maxOf(maxOffset, abs(heldY - startY))
                                         val from = order.indexOf(current.id)
                                         val to = (heldY / rows.pitch).roundToInt().coerceIn(order.indices)
                                         if (from >= 0 && from != to) {
+                                            reordered = true
                                             order = order.toMutableList().apply { add(to, removeAt(from)) }
                                             haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                                         }
@@ -629,8 +641,10 @@ private fun BoxScope.Favourites(
                                 onDragEnd = {
                                     val moved = held != null
                                     held = null
-                                    if (travelled < viewConfiguration.touchSlop) act.options(current)
-                                    else if (moved) act.reorder(order)
+                                    if (!opened) {
+                                        if (!reordered && maxOffset < viewConfiguration.touchSlop) act.options(current)
+                                        else if (moved && reordered) act.reorder(order)
+                                    }
                                 },
                                 onDragCancel = {
                                     held = null

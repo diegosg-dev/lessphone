@@ -453,11 +453,13 @@ class LauncherModel(
             .take(4).map { it.entry(app.user, app.work).copy(twin = app.twin) }
     }
 
-    /** Puts a freshly accepted shortcut on home if there is room; it is in the app list either way. */
-    fun pinned(info: ShortcutInfo) {
+    /** Puts a freshly accepted shortcut on home if there is room; it is in the app list either way. Returns true if it is on home. */
+    fun pinned(info: ShortcutInfo): Boolean {
         val entry = info.entry(userManager.getSerialNumberForUser(info.userHandle), info.userHandle != Process.myUserHandle())
-        if (_prefs.value.favourites.size < Prefs.MAX_FAVOURITES) update { it.withFavourite(entry.id) }
+        val fits = entry.id in _prefs.value.favourites || _prefs.value.favourites.size < Prefs.MAX_FAVOURITES
+        if (fits) update { it.withFavourite(entry.id) }
         refresh()
+        return fits
     }
 
     fun unpin(app: AppEntry) {
@@ -494,6 +496,16 @@ class LauncherModel(
         context.packageManager.queryIntentActivities(web, PackageManager.MATCH_ALL).mapTo(HashSet()) { it.activityInfo.packageName }
     } catch (_: RuntimeException) {
         emptySet()
+    }
+
+    /** Package of the default web browser, or null if none is set (for example when Android shows a chooser). */
+    fun defaultBrowser(): String? = try {
+        val web = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+        context.packageManager.resolveActivity(web, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+            ?.takeIf { it != "android" && it != context.packageName }
+    } catch (_: RuntimeException) {
+        null
     }
 
     fun startSession(pkg: String, seconds: Int, extra: Boolean = false): Boolean {

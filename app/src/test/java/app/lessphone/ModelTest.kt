@@ -298,4 +298,30 @@ class ModelTest {
             assertNull("$pkg must never be prompted or blocked", freshModel.promptBefore(pkg))
         }
     }
+
+    @Test fun pinningWhenHomeIsFullReturnsFalseAndLeavesFavouritesAtTen() {
+        val full = (1..Prefs.MAX_FAVOURITES).map { "p.app$it/Main@0" }
+        model.update { it.copy(favourites = full) }
+        val shortcut = android.content.pm.ShortcutInfo.Builder(context, "s1")
+            .setShortLabel("News")
+            .setIntent(Intent(Intent.ACTION_VIEW))
+            .build()
+        assertFalse(model.pinned(shortcut))
+        assertEquals(full, model.prefs.value.favourites)
+
+        model.update { it.copy(favourites = full.dropLast(1)) }
+        assertTrue(model.pinned(shortcut))
+        assertEquals(Prefs.MAX_FAVOURITES, model.prefs.value.favourites.size)
+    }
+
+    @Test fun defaultBrowserResolvesCurrentDefaultBrowserPackage() {
+        val firefox = shadowOf(context.packageManager)
+            .addActivityIfNotPresent(ComponentName("org.mozilla.firefox", "org.mozilla.firefox.App"))
+        @Suppress("DEPRECATION")
+        shadowOf(context.packageManager).setResolveInfosForIntent(
+            Intent(Intent.ACTION_VIEW, android.net.Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE),
+            listOf(ResolveInfo().apply { activityInfo = firefox }),
+        )
+        assertEquals("org.mozilla.firefox", model.defaultBrowser())
+    }
 }

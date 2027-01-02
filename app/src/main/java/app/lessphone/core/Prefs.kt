@@ -108,9 +108,11 @@ data class Prefs(
     val setupSteps: List<SetupStep> get() =
         if (keepHome) SetupStep.entries - setOf(SetupStep.HomeApps, SetupStep.DefaultHome) else SetupStep.entries
 
-    /** How strict to be is only asked if there are apps for it, which is what [slows] says. */
-    fun setupBefore(step: SetupStep, slows: Boolean): SetupStep {
-        val asked = setupSteps.filter { slows || it != SetupStep.Level || it == step }
+    /** How strict to be is only asked if there are apps for it, and access only if limits were turned on. */
+    fun setupBefore(step: SetupStep, slows: Boolean, asksAccess: Boolean = chosen.timed.isNotEmpty()): SetupStep {
+        val asked = setupSteps.filter {
+            it == step || (slows || it != SetupStep.Level) && ((slows && asksAccess) || it != SetupStep.Access)
+        }
         return asked[(asked.indexOf(step) - 1).coerceAtLeast(0)]
     }
 

@@ -16,6 +16,7 @@
 
     <string name="add_home">Add to home</string>
     <string name="home_full">Home is full</string>
+    <string name="pin_home_full">Home is full (%1$d apps max). Added to All apps instead.</string>
     <string name="remove_home">Remove from home</string>
     <string name="rename">Rename</string>
     <string name="hide">Hide</string>
@@ -42,7 +43,7 @@
 
     <string name="access_title">One permission</string>
     <string name="access_body">LessPhone uses Android’s accessibility service to notice which app is open. With that it can ask how long, tell you when time is up, keep daily limits and count your time per app. It also locks the screen when you double-tap.\n\nIt cannot read what is on your screen. The counts stay on this phone: LessPhone has no internet access.</string>
-    <string name="access_restricted">If the switch is grey or Android says “Restricted setting”, open App info, tap ⋮ at the top and choose “Allow restricted settings”. Then try the switch again.</string>
+    <string name="access_restricted">If the switch is grey or says “Restricted setting”, tap the disabled switch once first (on Android 14+, Samsung or Xiaomi this unlocks the option), then open App info → ⋮ → “Allow restricted settings”.</string>
     <string name="access_open">Open accessibility settings</string>
     <string name="service_description">Notices which app is open, to ask how long you want to spend, keep your daily limits and count time on this phone. Locks the screen when you double-tap. Cannot read screen content.</string>
     <string name="choose_home_apps">Choose your apps</string>
@@ -154,7 +155,7 @@
     <string name="clear_history_keeps">Except today, because loosening limits takes a day</string>
     <string name="quiet">Grouped notifications</string>
     <string name="quiet_switch">Group notifications</string>
-    <string name="quiet_note">Notifications wait, then arrive together at the times you choose. Calls, alarms, timers, navigation and sign-in codes always arrive right away.</string>
+    <string name="quiet_note">Beta: notifications wait, then arrive together at the times you choose. Calls, alarms, timers, navigation and sign-in codes always arrive right away.</string>
     <string name="held_now">Waiting now</string>
     <string name="inbox_empty">Nothing is waiting.</string>
     <string name="inbox_note">These arrive at the next set time. Tap one to open it now, or to let it through next time.</string>
@@ -181,7 +182,7 @@
     <string name="permissions_note">Every one is optional. LessPhone has no internet permission.</string>
     <string name="why_home">Shows LessPhone when you press home, and lets it list shortcuts such as “New message”.</string>
     <string name="why_access">Asks how long when an app is opened from anywhere, tells you when time is up, counts time, and locks the screen. Without it LessPhone only asks for apps you open from LessPhone.</string>
-    <string name="why_quiet">Holds notifications for later, shows dots, and pauses videos when time is up. Without it all notifications arrive as usual.</string>
+    <string name="why_quiet">Beta: holds notifications for later, shows dots, and pauses videos when time is up. Without it all notifications arrive as usual.</string>
     <string name="battery_use">Battery use</string>
     <string name="why_battery">Some phones stop apps in the background to save battery. If time limits turn themselves off, set LessPhone to “Not optimized” or “Unrestricted”.</string>
     <string name="protected_note">Advanced Protection is on. Android may keep accessibility access off while it is. LessPhone still asks how long for apps you open from LessPhone.</string>
@@ -286,9 +287,10 @@
     <string name="limited">Limited</string>
     <string name="list_keyboard">Keyboard opens with all apps</string>
     <string name="shorts_title">Short videos</string>
+    <string name="shorts_section">Short videos (beta)</string>
     <string name="shorts_service">LessPhone: short videos</string>
     <string name="shorts_off">Short videos can’t be detected. Tap to fix</string>
-    <string name="why_shorts">Tells YouTube Shorts and Instagram Reels apart from the rest of the app, so they can have limits of their own.</string>
+    <string name="why_shorts">Beta: tells YouTube Shorts and Instagram Reels apart from the rest of the app, so they can have limits of their own.</string>
     <string name="shorts_body">LessPhone can treat YouTube Shorts and Instagram Reels as apps of their own, with their own limits. The rest of YouTube and Instagram stays open.\n\nThis needs a second switch, called “LessPhone: short videos”. Android describes it as able to see your screen. LessPhone has it act only in YouTube and Instagram, where it checks whether the short video player is open. It does not read or keep text, messages or what you watch. How long you spend there is counted, like for any app.\n\nLessPhone has no internet access, so nothing leaves this phone. An update of YouTube or Instagram can make this stop working until LessPhone is updated too.</string>
     <string name="shorts_description">Notices when YouTube Shorts or Instagram Reels fill the screen, so they can have their own time limits. Acts only in those two apps, reads no text, and sends nothing: LessPhone has no internet access.</string>
     <string name="pip">Picture-in-picture</string>
@@ -321,6 +323,10 @@
     <string name="week_more">%1$s more than the week before</string>
     <string name="week_same">About the same as the week before</string>
     <string name="week_legend">White is these seven days, grey the seven before.</string>
+    <string name="week_chart_desc">Daily screen time: %1$s</string>
+    <string name="chart_day">%1$s %2$s</string>
+    <string name="both_weeks_chart_desc">This week compared with the week before: %1$s</string>
+    <string name="both_weeks_chart_day">%1$s %2$s vs %3$s</string>
     <string name="week_changes">Changed most</string>
     <string name="time_less">%1$s less</string>
     <string name="time_more">%1$s more</string>
@@ -353,7 +359,7 @@
     <string name="daily_limits">Daily limits</string>
     <string name="daily_limits_row">The most time an app gets in a day</string>
     <string name="closed_hours_row">Times of the day when chosen apps won’t open</string>
-    <string name="quiet_row_note">They arrive together, a few times a day</string>
+    <string name="quiet_row_note">Arrive together at set times (beta)</string>
     <string name="quiet_nothing">No app is grouped yet. Choose below which ones should wait.</string>
     <string name="tune_note">Choose your own numbers</string>
     <string name="block_for">Block for…</string>
@@ -379,12 +385,14 @@
     <string name="add_site">Add a website</string>
     <string name="other_site">Another website</string>
     <string name="site_example">example.com</string>
+    <string name="site_invalid">Enter a website address, like example.com.</string>
     <string name="add">Add</string>
-    <string name="sites_section">Websites</string>
+    <string name="sites_section">Websites (beta)</string>
+    <string name="sites_unsupported_browser">Your default browser isn’t supported for tab limits yet. Website limits work in Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera and DuckDuckGo.</string>
     <string name="sites_title">Websites in browser tabs</string>
     <string name="sites_service">LessPhone: websites</string>
     <string name="sites_off">Websites in browser tabs can’t be detected. Tap to fix</string>
-    <string name="why_sites">Lets a pause, limit or block also work for a website in a browser tab. Websites you installed as apps work without it.</string>
+    <string name="why_sites">Beta: lets a pause, limit or block also work for a website in a browser tab. Websites you installed as apps work without it.</string>
     <string name="sites_body">Installed the website as an app from your browser menu? Then you don’t need this. Tap “Not now”.\n\nFor normal browser tabs, LessPhone has to see the address bar. This needs a switch called “LessPhone: websites”. Android says it can see your screen, because it has no smaller permission.\n\nLessPhone looks only at the address bar, only in browsers, and only while you limit a website. It does not read pages, and forgets every other address at once. LessPhone has no internet access, so nothing leaves this phone.\n\nWorks in Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera and DuckDuckGo. A browser update can break it until LessPhone is updated.</string>
     <string name="sites_description">Notices when a website you limited is open in a browser tab, so it can have a pause, a limit or a block. Looks only at the address bar of browsers, keeps no addresses, and sends nothing: LessPhone has no internet access.</string>
     <string name="time_line">Show time left</string>
@@ -536,6 +544,7 @@
         <item quantity="other">Every visit today adds %1$d seconds to the pause before the next one, up to a minute.</item>
     </plurals>
     <string name="your_limits">Your limits</string>
+    <string name="no_limits_yet">No apps or websites are limited yet. Choose one below to set a pause, daily limit or block.</string>
     <string name="limit_any">Limit an app or website</string>
     <string name="left_visit">%1$d min left in this visit</string>
     <string name="pauses_first">Pauses before it opens</string>

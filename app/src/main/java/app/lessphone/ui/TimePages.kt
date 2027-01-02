@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -135,7 +136,7 @@ fun levelName(level: Level?): String = stringResource(
  */
 @Composable
 fun SlowPage(
-    prefs: Prefs, catalog: Catalog, installed: Set<String>, off: List<Notice>, quietAllowed: Boolean, onQuiet: () -> Unit,
+    prefs: Prefs, catalog: Catalog, installed: Set<String>, off: List<Notice>, quietAllowed: Boolean, unsupportedBrowser: Boolean = false, onQuiet: () -> Unit,
     onSwitch: (Boolean) -> Unit, onLevel: (Level) -> Unit, onTune: () -> Unit, onMore: () -> Unit, onApp: (String) -> Unit, onAdd: () -> Unit,
     onSite: () -> Unit, onOpen: (AppItem) -> Unit, onBlockAll: (Set<String>) -> Unit, now: () -> Long, onKeep: () -> Unit, onBack: () -> Unit,
 ) {
@@ -175,6 +176,7 @@ fun SlowPage(
 
         Section(stringResource(R.string.apps_and_sites))
         Note(stringResource(R.string.own_limits_note))
+        if (unsupportedBrowser && apps.any { Site.of(it.entry.place) != null }) Note(stringResource(R.string.sites_unsupported_browser))
         apps.forEach { app ->
             val pkg = app.entry.place
             val blocked = prefs.rules.blockEnd(setOf(pkg), now())?.let { stringResource(R.string.closed_until, momentText(it, now())) }
@@ -304,7 +306,7 @@ fun BlockChoices(block: Boolean, friction: Friction, extensions: Extensions, onC
 
 /** Minutes a day. Apps that have a limit first, so the page doubles as an overview. */
 @Composable
-fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<Notice>, change: ChangeRules, onPick: (AppItem) -> Unit, onSite: () -> Unit, onKeep: () -> Unit, onBack: () -> Unit) {
+fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<Notice>, unsupportedBrowser: Boolean = false, change: ChangeRules, onPick: (AppItem) -> Unit, onSite: () -> Unit, onKeep: () -> Unit, onBack: () -> Unit) {
     val rules = prefs.chosen
     // Decided once, so rows never move under the finger.
     val first = remember { rules.daily }
@@ -325,6 +327,7 @@ fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<No
             val found = search(limited + others + catalog.feeds + catalog.sites(rules.limited), field.wanted)
             items(found, key = { it.id }) { app -> NavRow(app.name, note = limitSummary(rules, app.entry.place)) { onPick(app) } }
             if (found.isEmpty()) item { Note(stringResource(R.string.no_match)) }
+            item { ActionRow(stringResource(R.string.add_site), onClick = onSite) }
             return@ListPage
         }
         item { WaitingNote(prefs, onKeep); OffRows(off) }
@@ -338,10 +341,11 @@ fun LimitsPage(prefs: Prefs, catalog: Catalog, exempt: Set<String>, off: List<No
         if (limited.isNotEmpty()) item { Section(stringResource(R.string.limits_yours)) }
         items(limited, key = { it.id }) { app -> NavRow(app.name, note = limitSummary(rules, app.entry.place)) { onPick(app) } }
         if (catalog.feeds.isNotEmpty()) {
-            item { Section(stringResource(R.string.shorts_title)) }
+            item { Section(stringResource(R.string.shorts_section)) }
             items(catalog.feeds, key = { it.id }) { feed -> NavRow(feed.name, note = limitSummary(rules, feed.entry.pkg)) { onPick(feed) } }
         }
         item { Section(stringResource(R.string.sites_section)) }
+        if (unsupportedBrowser) item { Note(stringResource(R.string.sites_unsupported_browser)) }
         items(catalog.sites(rules.limited), key = { it.id }) { site -> NavRow(site.name, note = limitSummary(rules, site.entry.place)) { onPick(site) } }
         item { ActionRow(stringResource(R.string.add_site), onClick = onSite) }
         item { Section(stringResource(if (limited.isEmpty()) R.string.apps_section else R.string.all_others)) }
@@ -355,11 +359,12 @@ private fun TimeChoices(title: String, scale: Scale, offered: List<Int>, selecte
     Times(title, offered.map { it to scale.name(it) }, selected, scale.name(selected), { onCustom(Custom(title, scale, selected, onSet = onSelect)) }, note, onSelect)
 
 @Composable
-fun LimitForm(app: AppItem, prefs: Prefs, blocked: String?, change: ChangeRules, onCustom: (Custom) -> Unit, onBlock: () -> Unit) {
+fun LimitForm(app: AppItem, prefs: Prefs, blocked: String?, unsupportedBrowser: Boolean = false, change: ChangeRules, onCustom: (Custom) -> Unit, onBlock: () -> Unit) {
     val pkg = app.entry.place
     val rules = prefs.chosen
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         CardTitle(app.name, Modifier.padding(horizontal = Grid.edge).padding(top = 22.dp, bottom = 8.dp))
+        if (unsupportedBrowser && Site.of(pkg) != null) Note(stringResource(R.string.sites_unsupported_browser))
         val waiting = pkg in rules.timed
         SwitchRow(stringResource(R.string.wait_first), waiting) { change { it.toggledTimed(pkg) } }
         if (waiting) {
@@ -451,8 +456,15 @@ private fun Week(review: Review) {
     val text = Ink.text
     val line = Ink.soft
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val summary = review.days.map { day ->
+        val name = runCatching { LocalDate.parse(day.date).dayOfWeek.getDisplayName(TextStyle.FULL, locale) }.getOrDefault(day.date)
+        stringResource(R.string.chart_day, name, duration(day.ms))
+    }.joinToString(", ")
+    val description = stringResource(R.string.week_chart_desc, summary)
     Row(
-        Modifier.padding(top = 24.dp).widthIn(max = 420.dp).fillMaxWidth().clearAndSetSemantics { },
+        Modifier.padding(top = 24.dp).widthIn(max = 420.dp).fillMaxWidth().clearAndSetSemantics {
+            contentDescription = description
+        },
         Arrangement.spacedBy(10.dp), Alignment.Bottom,
     ) {
         review.days.forEachIndexed { i, day ->
@@ -509,7 +521,17 @@ fun Fact(label: String, value: String) = Row(
 private fun BothWeeks(week: WeekBack) {
     val most = (week.days + week.before).max().coerceAtLeast(1)
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    Row(Modifier.padding(top = 28.dp).widthIn(max = 420.dp).fillMaxWidth().clearAndSetSemantics { }, Arrangement.spacedBy(10.dp), Alignment.Bottom) {
+    val summary = week.days.zip(week.before).mapIndexed { i, (now, then) ->
+        val name = week.from.plusDays(i.toLong()).dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+        stringResource(R.string.both_weeks_chart_day, name, duration(now), duration(then))
+    }.joinToString(", ")
+    val description = stringResource(R.string.both_weeks_chart_desc, summary)
+    Row(
+        Modifier.padding(top = 28.dp).widthIn(max = 420.dp).fillMaxWidth().clearAndSetSemantics {
+            contentDescription = description
+        },
+        Arrangement.spacedBy(10.dp), Alignment.Bottom,
+    ) {
         week.days.zip(week.before).forEachIndexed { i, (now, then) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.fillMaxWidth().height(120.dp)) {

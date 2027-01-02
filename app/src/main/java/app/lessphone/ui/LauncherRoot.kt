@@ -56,6 +56,7 @@ import app.lessphone.core.AppDay
 import app.lessphone.core.AppEntry
 import app.lessphone.core.AppItem
 import app.lessphone.core.Arrival
+import app.lessphone.core.Browser
 import app.lessphone.core.Catalog
 import app.lessphone.core.Feed
 import app.lessphone.core.Folder
@@ -142,6 +143,8 @@ interface LauncherHost {
     fun searchIn(browser: AppEntry): Boolean
     /** Packages of the web browsers on this phone. */
     fun browsers(): Set<String>
+    /** Package of the default web browser, or null if none is set. */
+    fun defaultBrowser(): String? = null
     fun lockScreen(): Boolean
     fun openSystem(page: SystemPage)
     fun openBatterySettings()
@@ -252,6 +255,8 @@ fun LauncherRoot(
     var shortsEnabled by remember { mutableStateOf(host.isShortsEnabled()) }
     var sitesEnabled by remember { mutableStateOf(host.isSitesEnabled()) }
     var quietAllowed by remember { mutableStateOf(host.isQuietAllowed()) }
+    var defaultBrowser by remember { mutableStateOf(host.defaultBrowser()) }
+    val unsupportedBrowser = Browser.isUnsupported(defaultBrowser)
     /** Whether LessPhone stands beside another home screen. Once it is the home screen itself, it has to be one. */
     val beside = prefs.keepHome && !isDefaultHome
     /** What the user wanted when they were sent to allow notification access. */
@@ -269,6 +274,7 @@ fun LauncherRoot(
         quietAllowed = host.isQuietAllowed()
         shortsEnabled = host.isShortsEnabled()
         sitesEnabled = host.isSitesEnabled()
+        defaultBrowser = host.defaultBrowser()
         if (accessEnabled) layers.remove(Layer.Access)
         if (shortsEnabled) layers.remove(Layer.ShortsAccess)
         if (sitesEnabled) layers.remove(Layer.SitesAccess)
@@ -516,7 +522,10 @@ fun LauncherRoot(
             val apps = host.prefs.value.slowed(slowable)
             changeLimitsWith(after = {
                 if (strict == null) host.update { it.copy(picked = apps) }
-                setup(SetupStep.Access)
+                val next = if (strict == null) {
+                    if (host.prefs.value.keepHome) SetupStep.Finish else SetupStep.DefaultHome
+                } else SetupStep.Access
+                setup(next)
             }) { if (strict == null) it.copy(timed = emptySet()) else strict(it.copy(timed = apps)) }
         },
         openAccess = host::openAccessSettings, appInfo = host::showOwnInfo,
@@ -524,17 +533,20 @@ fun LauncherRoot(
         edit = { layers.add(Layer.ActionFor(it)) }, open = ::go, practice = { layers.add(Layer.Practice) },
     )
     val limitsOff = !accessEnabled && prefs.rules.limited.isNotEmpty()
-    val notice = when {
-        !isDefaultHome -> Notice(stringResource(R.string.make_default), host::requestDefaultHome)
+    val limitNotice = when {
         limitsOff -> Notice(stringResource(R.string.limits_off), ::needAccess)
         // One at a time: once the first is fixed, the next one shows.
         missesShorts(prefs.rules) -> Notice(stringResource(R.string.home_shorts_off), ::needShorts)
         missesSites(prefs.rules) -> Notice(stringResource(R.string.home_sites_off), ::needSites)
         else -> null
     }
+    val notice = limitNotice ?: if (!isDefaultHome) Notice(stringResource(R.string.make_default), host::requestDefaultHome) else null
 
-    // One at a time, and holding an app only once there is one to hold.
-    val next = Hint.entries.firstOrNull { prefs.hints?.contains(it) == true && (it != Hint.HoldApp || catalog.favourites.isNotEmpty()) }
+    // One at a time. Shown even before becoming default home unless a limit warning needs attention,
+    // and omitted on an empty home which already shows its own settings hint.
+    val next = if (limitNotice == null && catalog.favourites.isNotEmpty()) {
+        Hint.entries.firstOrNull { prefs.hints?.contains(it) == true }
+    } else null
     val hint = next?.let { shown ->
         Notice(stringResource(if (shown == Hint.HoldApp) R.string.hint_hold_app else R.string.hint_hold_empty)) { host.update { it.learned(shown) } }
     }
@@ -650,7 +662,7 @@ fun LauncherRoot(
                             onFolder = { layers.add(Layer.FolderApps(it.id)) }, onNewFolder = { layers.add(Layer.FolderName(null)) }, ::back,
                         )
                         SettingsTarget.Limits -> LimitsPage(
-                            prefs, catalog, host.exempt, off(), changeLimits, { layers.add(Layer.LimitsOf(it)) }, { layers.add(Layer.AddSite(SiteUse.Limit)) }, keepStrict, ::back,
+                            prefs, catalog, host.exempt, off(), unsupportedBrowser, changeLimits, { layers.add(Layer.LimitsOf(it)) }, { layers.add(Layer.AddSite(SiteUse.Limit)) }, keepStrict, ::back,
                         )
                         SettingsTarget.Hours -> HoursPage(
                             prefs, off(),
@@ -682,7 +694,7 @@ fun LauncherRoot(
                             }, ::back,
                         )
                         SettingsTarget.Slow -> SlowPage(
-                            prefs, catalog, slowable, off(), quietAllowed, onQuiet = { withQuiet { } },
+                            prefs, catalog, slowable, off(), quietAllowed, unsupportedBrowser, onQuiet = { withQuiet { } },
                             onSwitch = { on -> if (on) slowTo(null) else stopSlowing() }, onLevel = ::slowTo,
                             // Like any level it is on once it is tapped. What still needs an answer goes over the page with the numbers.
                             onTune = { go(SettingsTarget.Tune); if (prefs.chosen.timed.isEmpty()) slowTo(null) }, onMore = { go(SettingsTarget.MoreLimits) }, onApp = ::toggleSlow,
@@ -860,10 +872,10 @@ fun LauncherRoot(
                     }
                     is Layer.FolderName -> {
                         val name = panel.id?.let { prefs.folder(it)?.name }.orEmpty()
-                        RenameForm(stringResource(if (panel.id == null) R.string.new_folder else R.string.rename), name, name) { typed ->
-                            layers.remove(panel)
+                        RenameForm(stringResource(if (panel.id == null) R.string.new_folder else R.string.rename), name, name, requireText = true) { typed ->
                             val chosen = typed.trim()
                             if (chosen.isEmpty()) return@RenameForm
+                            layers.remove(panel)
                             if (panel.id != null) host.update { p -> p.changedFolder(panel.id) { it.copy(name = chosen) } }
                             else {
                                 val folder = Folder("f${System.currentTimeMillis()}", chosen)
@@ -875,7 +887,7 @@ fun LauncherRoot(
                     is Layer.LimitsOf -> {
                         val places = setOf(panel.app.entry.place)
                         LimitForm(
-                            panel.app, prefs, prefs.rules.blockEnd(places, host.now())?.let { stringResource(R.string.until, momentText(it, host.now())) }, changeLimits, ::custom,
+                            panel.app, prefs, prefs.rules.blockEnd(places, host.now())?.let { stringResource(R.string.until, momentText(it, host.now())) }, unsupportedBrowser, changeLimits, ::custom,
                             onBlock = { layers.remove(panel); layers.add(Layer.Block(panel.app.name, places)) },
                         )
                     }
@@ -899,11 +911,18 @@ fun LauncherRoot(
                             SiteUse.Limit -> prefs.chosen.limited
                             is SiteUse.In -> prefs.chosen.hours.firstOrNull { it.key == use.hours }?.apps.orEmpty()
                         },
+                        unsupportedBrowser = unsupportedBrowser,
                         onPick = { use(it, panel.use) }, onOther = { layers.remove(panel); layers.add(Layer.TypeSite(panel.use)) },
                     )
-                    is Layer.TypeSite -> RenameForm(stringResource(R.string.add_site), "", stringResource(R.string.site_example), stringResource(R.string.add), KeyboardType.Uri) { typed ->
-                        // What is no address stays there to be corrected.
-                        Site.typed(typed)?.let { use(Site.key(it), panel.use) }
+                    is Layer.TypeSite -> {
+                        val invalid = stringResource(R.string.site_invalid)
+                        RenameForm(
+                            stringResource(R.string.add_site), "", stringResource(R.string.site_example),
+                            stringResource(R.string.add), KeyboardType.Uri,
+                            validate = { typed -> if (Site.typed(typed) == null) invalid else null },
+                        ) { typed ->
+                            Site.typed(typed)?.let { use(Site.key(it), panel.use) }
+                        }
                     }
                     is Layer.HoursTime -> prefs.chosen.hours.firstOrNull { it.key == panel.key }?.let { hours ->
                         TimeForm(

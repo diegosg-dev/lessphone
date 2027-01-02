@@ -59,14 +59,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.lessphone.R
 import app.lessphone.core.AppItem
 import app.lessphone.core.Spent
@@ -175,12 +178,34 @@ private fun MenuRow(choice: MenuChoice) {
     }
 }
 
-/** An empty field shows the [original] name, and saving it brings that name back. */
+/** An empty field shows the [original] name, and saving it brings that name back unless [requireText] is set. */
 @Composable
-fun RenameForm(title: String, name: String, original: String, done: String = stringResource(R.string.save), keyboard: KeyboardType = KeyboardType.Text, onSave: (String) -> Unit) {
+fun RenameForm(
+    title: String,
+    name: String,
+    original: String,
+    done: String = stringResource(R.string.save),
+    keyboard: KeyboardType = KeyboardType.Text,
+    requireText: Boolean = false,
+    validate: ((String) -> String?)? = null,
+    onSave: (String) -> Unit,
+) {
     val field = rememberTextFieldState(name)
     val focus = remember { FocusRequester() }
+    var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(field.text) { error = null }
+    val canSave = !requireText || field.text.isNotBlank()
+    fun submit() {
+        if (!canSave) return
+        val value = field.text.toString()
+        val message = validate?.invoke(value)
+        if (message != null) {
+            error = message
+            return
+        }
+        onSave(value)
+    }
     val label = title
     val ink = Ink.text
     Column(Modifier.fillMaxWidth().padding(horizontal = Grid.edge).padding(top = 22.dp, bottom = 18.dp)) {
@@ -192,7 +217,7 @@ fun RenameForm(title: String, name: String, original: String, done: String = str
                 textStyle = textStyle(Type.title),
                 cursorBrush = SolidColor(ink),
                 keyboardOptions = KeyboardOptions(if (keyboard == KeyboardType.Uri) KeyboardCapitalization.None else KeyboardCapitalization.Sentences, keyboardType = keyboard, imeAction = ImeAction.Done),
-                onKeyboardAction = { onSave(field.text.toString()) },
+                onKeyboardAction = { submit() },
                 modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = label },
                 decorator = { inner ->
                     Box(Modifier.heightIn(min = 48.dp), Alignment.CenterStart) {
@@ -208,6 +233,14 @@ fun RenameForm(title: String, name: String, original: String, done: String = str
             ) { CloseIcon(stringResource(R.string.clear), Ink.dim) }
         }
         Hairline(color = Ink.dim)
-        PillButton(done, Modifier.fillMaxWidth().padding(top = 20.dp)) { onSave(field.text.toString()) }
+        if (error != null) Label(
+            error!!,
+            Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            size = 14.sp,
+            color = Ink.text,
+            maxLines = 3,
+            lineHeight = 20.sp,
+        )
+        PillButton(done, Modifier.fillMaxWidth().padding(top = 20.dp), enabled = canSave, onClick = ::submit)
     }
 }

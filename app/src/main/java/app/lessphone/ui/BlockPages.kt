@@ -106,8 +106,9 @@ fun LoosenForm(onAllow: () -> Unit, onKeep: () -> Unit) = Column(Modifier.fillMa
 
 /** One tap for the usual ones. A name can be typed for any other. */
 @Composable
-fun SiteForm(taken: Set<String>, onPick: (String) -> Unit, onOther: () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+fun SiteForm(taken: Set<String>, unsupportedBrowser: Boolean = false, onPick: (String) -> Unit, onOther: () -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
     CardTitle(stringResource(R.string.add_site), Modifier.padding(horizontal = Grid.edge).padding(top = 22.dp, bottom = 8.dp))
+    if (unsupportedBrowser) Note(stringResource(R.string.sites_unsupported_browser))
     Site.ideas.filter { Site.key(it) !in taken }.forEach { host -> MenuRow(host) { onPick(Site.key(host)) } }
     MenuRow(stringResource(R.string.other_site), onClick = onOther)
 }

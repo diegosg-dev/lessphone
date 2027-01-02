@@ -15,6 +15,7 @@
 
     <string name="add_home">Adicionar ao início</string>
     <string name="home_full">O início está cheio</string>
+    <string name="pin_home_full">O início está cheio (máx. %1$d apps). Adicionado em Todos os apps.</string>
     <string name="remove_home">Remover do início</string>
     <string name="rename">Renomear</string>
     <string name="hide">Ocultar</string>
@@ -41,7 +42,7 @@
 
     <string name="access_title">Uma permissão</string>
     <string name="access_body">O LessPhone usa o serviço de acessibilidade do Android para saber qual app está aberto. Assim ele pode perguntar quanto tempo você quer, avisar quando o tempo acaba, manter os limites diários e contar seu tempo em cada app. Ele também bloqueia a tela quando você toca duas vezes.\n\nEle não consegue ler o que está na tela. Os números ficam neste celular: o LessPhone não tem acesso à internet.</string>
-    <string name="access_restricted">Se a chave estiver cinza ou o Android disser “Configuração restrita”, abra Informações do app, toque em ⋮ no topo e escolha “Permitir configurações restritas”. Depois tente a chave de novo.</string>
+    <string name="access_restricted">Se a chave estiver cinza ou disser “Configuração restrita”, toque na chave desativada uma vez primeiro (no Android 14+, Samsung ou Xiaomi isso libera a opção), depois abra Informações do app → ⋮ → “Permitir configurações restritas”.</string>
     <string name="access_open">Abrir configurações de acessibilidade</string>
     <string name="service_description">Percebe qual app está aberto para perguntar quanto tempo você quer passar nele, manter seus limites diários e contar o tempo neste celular. Bloqueia a tela quando você toca duas vezes. Não consegue ler o conteúdo da tela.</string>
     <string name="choose_home_apps">Escolha seus apps</string>
@@ -158,7 +159,7 @@
     <string name="clear_history_keeps">Exceto hoje, porque afrouxar limites leva um dia</string>
     <string name="quiet">Notificações agrupadas</string>
     <string name="quiet_switch">Agrupar notificações</string>
-    <string name="quiet_note">As notificações esperam e chegam juntas nos horários que você escolher. Chamadas, alarmes, timers, navegação e códigos de acesso sempre chegam na hora.</string>
+    <string name="quiet_note">Beta: as notificações esperam e chegam juntas nos horários que você escolher. Chamadas, alarmes, timers, navegação e códigos de acesso sempre chegam na hora.</string>
     <string name="held_now">Esperando agora</string>
     <string name="inbox_empty">Nada está esperando.</string>
     <string name="inbox_note">Elas chegam no próximo horário escolhido. Toque em uma para abri-la agora ou deixá-la passar da próxima vez.</string>
@@ -185,7 +186,7 @@
     <string name="permissions_note">Todas são opcionais. O LessPhone não tem permissão de internet.</string>
     <string name="why_home">Mostra o LessPhone quando você volta ao início e permite listar atalhos como “Nova mensagem”.</string>
     <string name="why_access">Pergunta quanto tempo quando um app é aberto de qualquer lugar, avisa quando o tempo acaba, conta o tempo e bloqueia a tela. Sem ele, o LessPhone só pergunta nos apps que você abre pelo LessPhone.</string>
-    <string name="why_quiet">Segura notificações para depois, mostra pontos e pausa vídeos quando o tempo acaba. Sem ele, todas as notificações chegam como sempre.</string>
+    <string name="why_quiet">Beta: segura notificações para depois, mostra pontos e pausa vídeos quando o tempo acaba. Sem ele, todas as notificações chegam como sempre.</string>
     <string name="battery_use">Uso da bateria</string>
     <string name="why_battery">Alguns celulares encerram apps em segundo plano para economizar bateria. Se os limites de tempo se desativarem sozinhos, defina o LessPhone como “Não otimizado” ou “Sem restrições”.</string>
     <string name="protected_note">A Proteção Avançada está ativada. O Android pode manter o acesso à acessibilidade desativado. O LessPhone ainda pergunta quanto tempo nos apps que você abre pelo LessPhone.</string>
@@ -294,9 +295,10 @@
     <string name="limited">Limitado</string>
     <string name="list_keyboard">Teclado abre com todos os apps</string>
     <string name="shorts_title">Vídeos curtos</string>
+    <string name="shorts_section">Vídeos curtos (beta)</string>
     <string name="shorts_service">LessPhone: vídeos curtos</string>
     <string name="shorts_off">Os vídeos curtos não são detectados. Toque para corrigir</string>
-    <string name="why_shorts">Separa o YouTube Shorts e o Instagram Reels do resto do app, para que tenham limites próprios.</string>
+    <string name="why_shorts">Beta: separa o YouTube Shorts e o Instagram Reels do resto do app, para que tenham limites próprios.</string>
     <string name="shorts_body">O LessPhone pode tratar o YouTube Shorts e o Instagram Reels como apps separados, com limites próprios. O resto do YouTube e do Instagram continua aberto.\n\nIsso precisa de uma segunda chave, chamada “LessPhone: vídeos curtos”. O Android diz que ela pode ver sua tela. O LessPhone só a usa no YouTube e no Instagram, onde verifica se o player de vídeos curtos está aberto. Ela não lê nem guarda textos, mensagens ou o que você assiste. O tempo que você passa ali é contado, como em qualquer app.\n\nO LessPhone não tem acesso à internet, então nada sai deste celular. Uma atualização do YouTube ou do Instagram pode fazer isso parar de funcionar até que o LessPhone também seja atualizado.</string>
     <string name="shorts_description">Percebe quando o YouTube Shorts ou o Instagram Reels ocupam a tela, para que tenham limites de tempo próprios. Só age nesses dois apps, não lê textos e não envia nada: o LessPhone não tem acesso à internet.</string>
     <string name="pip">Picture-in-picture</string>
@@ -332,6 +334,10 @@
     <string name="week_more">%1$s a mais que na semana anterior</string>
     <string name="week_same">Quase o mesmo que na semana anterior</string>
     <string name="week_legend">Em branco, estes sete dias; em cinza, os sete anteriores.</string>
+    <string name="week_chart_desc">Tempo de tela diário: %1$s</string>
+    <string name="chart_day">%1$s %2$s</string>
+    <string name="both_weeks_chart_desc">Esta semana em comparação com a anterior: %1$s</string>
+    <string name="both_weeks_chart_day">%1$s %2$s contra %3$s</string>
     <string name="week_changes">O que mais mudou</string>
     <string name="time_less">%1$s a menos</string>
     <string name="time_more">%1$s a mais</string>
@@ -365,7 +371,7 @@
     <string name="daily_limits">Limites diários</string>
     <string name="daily_limits_row">O tempo máximo de um app por dia</string>
     <string name="closed_hours_row">Horários do dia em que os apps escolhidos não abrem</string>
-    <string name="quiet_row_note">Elas chegam juntas, algumas vezes por dia</string>
+    <string name="quiet_row_note">Chegam juntas em horários fixos (beta)</string>
     <string name="quiet_nothing">Nenhum app está agrupado ainda. Escolha abaixo quais devem esperar.</string>
     <string name="tune_note">Escolha seus próprios números</string>
     <string name="block_for">Bloquear por…</string>
@@ -392,12 +398,14 @@
     <string name="add_site">Adicionar um site</string>
     <string name="other_site">Outro site</string>
     <string name="site_example">exemplo.com</string>
+    <string name="site_invalid">Digite um endereço de site, como exemplo.com.</string>
     <string name="add">Adicionar</string>
-    <string name="sites_section">Sites</string>
+    <string name="sites_section">Sites (beta)</string>
+    <string name="sites_unsupported_browser">Seu navegador padrão ainda não é compatível com limites em abas. Limites de sites funcionam no Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera e DuckDuckGo.</string>
     <string name="sites_title">Sites em abas do navegador</string>
     <string name="sites_service">LessPhone: sites</string>
     <string name="sites_off">Os sites em abas do navegador não são detectados. Toque para corrigir</string>
-    <string name="why_sites">Faz uma pausa, um limite ou um bloqueio valer também para um site em uma aba do navegador. Sites instalados como apps funcionam sem isso.</string>
+    <string name="why_sites">Beta: faz uma pausa, um limite ou um bloqueio valer também para um site em uma aba do navegador. Sites instalados como apps funcionam sem isso.</string>
     <string name="sites_body">Instalou o site como app pelo menu do navegador? Então você não precisa disto. Toque em “Agora não”.\n\nPara abas normais, o LessPhone precisa ver a barra de endereço. Isso precisa de uma chave chamada “LessPhone: sites”. O Android diz que ela pode ver sua tela, porque não existe uma permissão menor.\n\nO LessPhone olha só a barra de endereço, só em navegadores e só enquanto você limita um site. Ele não lê as páginas e esquece na hora qualquer outro endereço. O LessPhone não tem acesso à internet, então nada sai deste celular.\n\nFunciona no Chrome, Samsung Internet, Edge, Brave, Vivaldi, Opera e DuckDuckGo. Uma atualização do navegador pode fazer isso parar até que o LessPhone seja atualizado.</string>
     <string name="sites_description">Percebe quando um site que você limitou está aberto em uma aba do navegador, para que ele tenha uma pausa, um limite ou um bloqueio. Olha só a barra de endereço dos navegadores, não guarda endereços e não envia nada: o LessPhone não tem acesso à internet.</string>
     <string name="time_line">Mostrar tempo restante</string>
@@ -555,6 +563,7 @@
         <item quantity="other">Cada visita de hoje soma %1$d segundos à pausa antes da próxima, até um minuto.</item>
     </plurals>
     <string name="your_limits">Seus limites</string>
+    <string name="no_limits_yet">Nenhum app ou site limitado ainda. Escolha um abaixo para definir uma pausa, um limite diário ou um bloqueio.</string>
     <string name="limit_any">Limitar um app ou site</string>
     <string name="left_visit">Restam %1$d min nesta visita</string>
     <string name="pauses_first">Faz uma pausa antes de abrir</string>

@@ -224,4 +224,24 @@ class CoreTest {
         assertEquals(Prefs.LOOSEN_WAIT_MS, back.wantedAt)
         assertTrue(back.settled(Prefs.LOOSEN_WAIT_MS).budgets.isEmpty())
     }
+
+    @Test fun recentsVisibilityStaysOnDuringSetupOrWhenNotDefaultHome() {
+        val inSetup = Prefs(setup = app.lessphone.core.SetupStep.Access.ordinal)
+        val finished = Prefs().atSetup(null)
+        assertTrue(shouldShowInRecents(inSetup, isDefaultHome = false))
+        assertTrue(shouldShowInRecents(inSetup, isDefaultHome = true))
+        assertTrue(shouldShowInRecents(finished, isDefaultHome = false))
+        assertTrue(shouldShowInRecents(finished.copy(keepHome = true), isDefaultHome = false))
+        assertFalse(shouldShowInRecents(finished, isDefaultHome = true))
+    }
+
+    @Test fun browserSupportCheckIdentifiesUnsupportedDefaultBrowsers() {
+        assertFalse(app.lessphone.core.Browser.isUnsupported(null))
+        for (browser in app.lessphone.core.Browser.entries) {
+            assertFalse(browser.pkg, app.lessphone.core.Browser.isUnsupported(browser.pkg))
+        }
+        for (pkg in listOf("org.mozilla.firefox", "com.mi.globalbrowser", "org.cromite.cromite")) {
+            assertTrue(pkg, app.lessphone.core.Browser.isUnsupported(pkg))
+        }
+    }
 }

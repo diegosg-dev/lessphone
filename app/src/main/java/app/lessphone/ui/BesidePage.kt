@@ -61,11 +61,15 @@ fun BesideOverview(
 ) {
     OffRows(problems)
     Section(stringResource(R.string.your_limits))
-    var all by rememberSaveable { mutableStateOf(false) }
-    (if (all) apps else apps.take(SHOWN)).forEach { app ->
-        NavRow(app.name, note = stateText(state(app.entry.place), dayStart)) { onApp(app) }
+    if (apps.isEmpty()) {
+        Note(stringResource(R.string.no_limits_yet))
+    } else {
+        var all by rememberSaveable { mutableStateOf(false) }
+        (if (all) apps else apps.take(SHOWN)).forEach { app ->
+            NavRow(app.name, note = stateText(state(app.entry.place), dayStart)) { onApp(app) }
+        }
+        if (!all && apps.size > SHOWN) ActionRow(stringResource(R.string.show_all, apps.size)) { all = true }
     }
-    if (!all && apps.size > SHOWN) ActionRow(stringResource(R.string.show_all, apps.size)) { all = true }
     ActionRow(stringResource(R.string.limit_any), onClick = onAdd)
     if (onBlockAll != null) NavRow(stringResource(R.string.block_all_title), blockedAll, onClick = onBlockAll)
     Hairline(Modifier.padding(horizontal = Grid.edge, vertical = 10.dp))

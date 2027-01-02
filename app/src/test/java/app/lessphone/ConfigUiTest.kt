@@ -21,7 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
@@ -143,7 +145,10 @@ class ConfigUiTest {
         start()
         swipe(0f, -.25f)
         search.assertIsNotDisplayed()
-        compose.onNodeWithContentDescription("All apps").performClick()
+        val allApps = compose.onNodeWithContentDescription("All apps")
+        val bounds = allApps.getBoundsInRoot()
+        assertTrue("fallback All apps touch target should be at least 48dp, was ${bounds.bottom - bounds.top}", bounds.bottom - bounds.top >= 48.dp)
+        allApps.performClick()
         compose.waitForIdle()
         search.assertIsDisplayed()
     }
@@ -342,6 +347,28 @@ class ConfigUiTest {
         compose.onNodeWithText(empty).assertDoesNotExist()
     }
 
+    @Test fun hintsStillShowBeforeBecomingDefaultHomeWhenNoLimitIsBroken() {
+        host.default = false
+        host.update { Prefs(setup = SetupStep.Finish.ordinal, favourites = FakeHost.ids("Booking")) }
+        start()
+        tap("Go to home screen")
+        compose.onNodeWithText("Make this your home screen").assertIsDisplayed()
+        compose.onNodeWithText("Hold an app to limit, rename or hide it").assertIsDisplayed()
+        tap("Hold an app to limit, rename or hide it")
+        compose.onNodeWithText("Hold an empty spot to open Settings").assertIsDisplayed()
+    }
+
+    @Test fun setupAccessShowsRestrictedSettingsGuidanceAboveTheFold() {
+        host.access = false
+        host.update { Prefs(setup = SetupStep.Access.ordinal) }
+        start()
+        compose.onNodeWithText("App info").assertIsDisplayed()
+        compose.onNodeWithText("Allow restricted settings", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Android 14+", substring = true).assertIsDisplayed()
+        tap("App info")
+        assertEquals(listOf("own info"), host.log)
+    }
+
     // ---- Beside another home screen ----
 
     private val keep = "Keep my own home screen (preview)"
@@ -418,6 +445,7 @@ class ConfigUiTest {
         host.update { Prefs(keepHome = true).atSetup(null) }
         start()
         compose.onNodeWithText("Limits aren’t working. Tap to fix").assertIsDisplayed()
+        compose.onNodeWithText("No apps or websites are limited yet", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Block all distracting apps").assertDoesNotExist()
         tap("Limit an app or website")
         compose.onNodeWithText("Daily limits").assertIsDisplayed()
@@ -490,11 +518,11 @@ class ConfigUiTest {
         compose.onNodeWithText("25-second pause.", substring = true).assertExists()
     }
 
-    @Test fun withoutDistractingAppsTheFirstStartAsksForNoLevel() {
+    @Test fun withoutDistractingAppsOrLimitsTheFirstStartSkipsAccess() {
         host.update { Prefs(setup = SetupStep.Distracting.ordinal) }
         start()
         tap("Continue without apps")
-        setup(SetupStep.Access)
+        setup(SetupStep.DefaultHome)
         back(); setup(SetupStep.Distracting)
         tap("Continue without apps")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle()
@@ -502,6 +530,19 @@ class ConfigUiTest {
         tap("AliExpress"); tap("Continue"); tap("No limits for now"); tap("Continue")
         assertTrue(host.prefs.value.timed.isEmpty())
         assertEquals("kept for later", setOf(entry("AliExpress").pkg), host.prefs.value.picked)
+        setup(SetupStep.DefaultHome)
+        back(); setup(SetupStep.Level)
+    }
+
+    @Test fun keepingHomeAndOptingOutOfLimitsSkipsAccessToFinish() {
+        host.update { Prefs(keepHome = true, setup = SetupStep.Distracting.ordinal) }
+        start()
+        tap("Continue without apps")
+        setup(SetupStep.Finish)
+        back(); setup(SetupStep.Distracting)
+        tap("AliExpress"); tap("Continue"); tap("No limits for now"); tap("Continue")
+        setup(SetupStep.Finish)
+        back(); setup(SetupStep.Level)
     }
 
     @Test fun theFirstHomeOffersGoodAppsFoldersAndASearch() {
@@ -955,8 +996,10 @@ class ConfigUiTest {
         tap("Add a website"); tap("Another website")
         compose.onNode(hasSetTextAction() and hasContentDescription("Add a website")).performTextInput("two words")
         tap("Add")
+        compose.onNodeWithText("Enter a website address", substring = true).assertIsDisplayed()
         assertEquals("it stays there to be corrected", 1, host.prefs.value.rules.limited.count { it.startsWith("web:") })
         compose.onNodeWithContentDescription("Clear").performClick()
+        compose.onNodeWithText("Enter a website address", substring = true).assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasContentDescription("Add a website")).performTextInput("news.example.org/today")
         tap("Add")
         compose.onNodeWithText("news.example.org").assertIsDisplayed()
@@ -1154,5 +1197,49 @@ class ConfigUiTest {
         turnTo(72); tap("Set to 4 h")
         assertEquals(240, host.prefs.value.friction.rest)
         assertEquals(15, host.prefs.value.friction.longest)
+    }
+
+    @Test fun newFolderDisablesSaveWhileNameIsBlank() {
+        start(); settings(); tap("Apps on home")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("New folder"))
+        tap("New folder")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction() and hasContentDescription("New folder")).performTextInput("   ")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Clear").performClick(); compose.waitForIdle()
+        compose.onNode(hasSetTextAction() and hasContentDescription("New folder")).performTextInput("Work")
+        compose.onNodeWithText("Save").assertIsEnabled().performClick(); compose.waitForIdle()
+        assertEquals("Work", host.prefs.value.folders.single().name)
+    }
+
+    @Test fun unsupportedDefaultBrowserShowsNonBlockingWarningForWebsites() {
+        host.defaultBrowser = "org.mozilla.firefox"
+        openSetting("Daily limits")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Websites (beta)"))
+        compose.onNodeWithText("Your default browser isn’t supported", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("DuckDuckGo", substring = true).assertIsDisplayed()
+        tap("Add a website")
+        compose.onAllNodesWithText("Your default browser isn’t supported", substring = true).onLast().assertIsDisplayed()
+        tap("x.com")
+        compose.onAllNodesWithText("Your default browser isn’t supported", substring = true).onLast().assertIsDisplayed()
+    }
+
+    @Test fun limitsSearchKeepsAddWebsiteReachableWhenNoAppMatches() {
+        openSetting("Daily limits")
+        search.performTextInput("zzzz-no-app")
+        compose.waitForIdle()
+        compose.onNodeWithText("No app with that name.").assertIsDisplayed()
+        compose.onNodeWithText("Add a website").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("x.com").assertIsDisplayed()
+    }
+
+    @Test fun screenTimeChartsExposeTalkBackSummaryDescriptions() {
+        host.history = twoWeeks()
+        openSetting("Screen time")
+        compose.onNode(hasContentDescription("Daily screen time:", substring = true)).assertExists()
+        compose.onNodeWithText("less than the week before", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("This week compared with the week before:", substring = true)).assertExists()
     }
 }

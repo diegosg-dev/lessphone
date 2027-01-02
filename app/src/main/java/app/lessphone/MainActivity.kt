@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity(), LauncherHost {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         lifecycleScope.launch {
-            prefs.map { it.statusBar to it.keepHome }.distinctUntilChanged().collect { dress() }
+            prefs.map { Triple(it.statusBar, it.keepHome, it.setupStep != null) }.distinctUntilChanged().collect { dress() }
         }
         lifecycleScope.launch {
             // Listening to the light wakes the camera service, so only for those who have it on a gesture.
@@ -148,15 +148,21 @@ class MainActivity : ComponentActivity(), LauncherHost {
         }
     }
 
-    /** Beside another home screen this is an app like any other: with a status bar, and among the recent ones. */
+    /**
+     * Beside another home screen this is an app like any other with a status bar.
+     * Keep LessPhone visible in Recents whenever setup is still running or it is not yet the default home screen,
+     * so switching to Android Settings to allow restricted settings or accessibility never hides it.
+     */
     private fun dress() {
-        val app = prefs.value.keepHome && !isDefaultHome()
+        val defaultHome = isDefaultHome()
+        val app = prefs.value.keepHome && !defaultHome
+        val inRecents = shouldShowInRecents(prefs.value, defaultHome)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         if (app || prefs.value.statusBar) bars.show(WindowInsetsCompat.Type.statusBars())
         else bars.hide(WindowInsetsCompat.Type.statusBars())
         runCatching {
             getSystemService(ActivityManager::class.java).appTasks
-                .filter { it.taskInfo?.baseIntent?.component == componentName }.forEach { it.setExcludeFromRecents(!app) }
+                .filter { it.taskInfo?.baseIntent?.component == componentName }.forEach { it.setExcludeFromRecents(!inRecents) }
         }
     }
 
@@ -266,6 +272,7 @@ class MainActivity : ComponentActivity(), LauncherHost {
         model.open(Intent(Intent.ACTION_WEB_SEARCH).setClassName(browser.pkg, SiteService.SEARCH_PAGE))
 
     override fun browsers() = model.browsers()
+    override fun defaultBrowser() = model.defaultBrowser()
 
     override fun openNotifications() {
         if (!LessPhoneService.openNotifications()) expandShade("expandNotificationsPanel")
@@ -384,6 +391,10 @@ class MainActivity : ComponentActivity(), LauncherHost {
         const val MAX_BACKUP = 1_000_000
     }
 }
+
+/** Keep LessPhone visible in Recents while first-run setup is open or until it is the default home screen. */
+internal fun shouldShowInRecents(prefs: Prefs, isDefaultHome: Boolean): Boolean =
+    prefs.setupStep != null || !isDefaultHome
 
 /** Phones stay upright; tablets and unfolded phones turn freely. */
 @SuppressLint("SourceLockedOrientationActivity")

@@ -2,6 +2,7 @@ package app.lessphone
 
 import android.content.pm.LauncherApps
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lessphone.core.Prefs
 import app.lessphone.ui.Grid
 import app.lessphone.ui.Ink
 import app.lessphone.ui.Label
@@ -53,7 +55,13 @@ class PinActivity : ComponentActivity() {
                     }
                     OutlineButton(stringResource(R.string.not_now), Modifier.fillMaxWidth()) { finish() }
                     PillButton(stringResource(R.string.add_home), Modifier.fillMaxWidth()) {
-                        if (runCatching { request.accept() }.getOrDefault(false)) model.pinned(info)
+                        if (runCatching { request.accept() }.getOrDefault(false) && !model.pinned(info)) {
+                            Toast.makeText(
+                                applicationContext,
+                                getString(R.string.pin_home_full, Prefs.MAX_FAVOURITES),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                         finish()
                     }
                 }

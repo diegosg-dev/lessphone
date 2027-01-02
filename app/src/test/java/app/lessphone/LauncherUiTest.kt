@@ -265,6 +265,35 @@ class LauncherUiTest {
         compose.onNodeWithText(noSites).assertDoesNotExist()
     }
 
+    @Test fun brokenLimitWarningsTakePriorityOverNotDefaultHome() {
+        host.withYouTube()
+        host.default = false; host.access = false; host.shorts = false; host.sites = false
+        host.update { it.copy(budgets = mapOf("com.google.android.youtube#short" to 10, "web:x.com" to 10)) }
+        start()
+        compose.onNodeWithText("Limits aren’t working. Tap to fix").assertIsDisplayed()
+        compose.onNodeWithText("Make this your home screen").assertDoesNotExist()
+        host.access = true
+        resume()
+        compose.onNodeWithText(noShorts).assertIsDisplayed()
+        compose.onNodeWithText("Make this your home screen").assertDoesNotExist()
+        host.shorts = true
+        resume()
+        compose.onNodeWithText(noSites).assertIsDisplayed()
+        compose.onNodeWithText("Make this your home screen").assertDoesNotExist()
+        host.sites = true
+        resume()
+        compose.onNodeWithText("Make this your home screen").assertIsDisplayed()
+    }
+
+    @Test fun holdSingleFavouriteOpensOptionsImmediately() {
+        host.update { it.copy(favourites = FakeHost.ids("Health")) }
+        start()
+        compose.onAllNodesWithText("Health")[0].performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove from home").assertIsDisplayed()
+        assertTrue(host.log.isEmpty())
+    }
+
     private fun resume() {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
