@@ -5,8 +5,16 @@ const tasks = [
   ['Blocked apps','blocked','Try opening Spotify while it’s blocked. Figure out when you can use it again.','Could you tell why the app was blocked?', ['block com.spotify.music','clear','launch com.spotify.music']],
   ['Websites','website','Try visiting x.com. Decide whether to stay or leave.','Does the website pause make sense here?', ['slow web:x.com','clear','launch com.android.chrome|x.com']],
   ['Notifications','quiet','Find the WhatsApp message waiting for you. Check when messages will arrive.','Would you trust this with important messages? Why?', ['quiet on','notify com.whatsapp|Ana|Are you coming on Friday?','clear','page Quiet']],
-  ['Weekly report','week','Find what changed since last week. Decide what you would do differently.','What did the report tell you? What would make it more useful?', ['clear','page Today,Week']]
+  ['Weekly report','week','Find what changed since last week. Decide what you would do differently.','What did the report tell you? What would make it more useful?', ['clear','page Today,Week']],
+  ['Short videos',null,'YouTube opens freely here, but Shorts is limited. Tap Shorts at the bottom of YouTube and see what happens.','Did limiting only Shorts while keeping YouTube open feel clear?', ['unslow '+YT,'slow '+YT+'#short','clear','launch '+YT]],
+  ['First-time setup',null,'Walk through the first-start setup guide: choose home apps, distracting apps, strictness, and simulated permissions.','Was anything confusing or too long during onboarding?', ['begin fresh']],
+  ['Keep your own home screen',null,'LessPhone is running beside another launcher. Open Instagram from this home screen, or tap LessPhone to view your limits.','Would you use LessPhone alongside your current launcher? What felt missing?', ['begin beside']]
 ]
+const currentTasks = () => still ? tasks.filter(t => t[1]) : tasks
+const appVersion = typeof globalThis.lessphoneVersion === 'string' ? globalThis.lessphoneVersion : ''
+const buildSha = typeof globalThis.lessphoneBuildSha === 'string' ? globalThis.lessphoneBuildSha : ''
+const versionTag = appVersion ? (buildSha ? appVersion + ' (' + buildSha + ')' : appVersion) : buildSha
+if (appVersion && $('buildLabel')) $('buildLabel').textContent = 'Design test · v' + appVersion
 const sheet = $('sheet'), views = ['intro','review','notes','panel']
 let index=0, active=0, topic='', still=false, custom='', entries={}, persistent=true
 const key='lessphone-design-v1', idKey='lessphone-design-id-v1', tokenKey='lessphone-design-token-v1', nameKey='lessphone-design-name-v1'
@@ -43,40 +51,47 @@ $('body').append(photo)
 function fallback(){
   if(now || still) return
   $('start').textContent='Live preview unavailable'
-  $('intro').querySelector('p').textContent='This browser couldn’t start the simulation. You can still review seven screens and save your notes.'
+  const shotCount=tasks.filter(t=>t[1]).length
+  $('intro').querySelector('p').textContent='This browser couldn’t start the simulation. You can still review '+shotCount+' screens and save your notes.'
 }
 setTimeout(fallback,25000)
 function review(n){
-  index=n
-  const [name,,task,question]=tasks[index]
-  $('progress').textContent=(still?'Screen ':'Task ')+(index+1)+' of '+tasks.length
+  const items=currentTasks()
+  index=Math.max(0,Math.min(n,items.length-1))
+  const [name,,task,question,orders]=items[index]
+  const isRunout=orders[0]==='runout'
+  $('progress').textContent=(still?'Screen ':'Task ')+(index+1)+' of '+items.length
   $('subject').textContent=name
-  $('mission').textContent=still?question:index===2 && !now.running && now.prompt!=='TimeUp'?'Choose a duration for Instagram, then tap the guide below the phone to end the session. Try closing Instagram.':task
+  $('mission').textContent=still?question:isRunout && !now.running && now.prompt!=='TimeUp'?'Choose a duration for Instagram, then tap the guide below the phone to end the session. Try closing Instagram.':task
   $('previousTask').disabled=!index
-  $('nextTask').textContent=index===tasks.length-1?'Finish':'Next task'
+  $('nextTask').textContent=index===items.length-1?'Finish':'Next task'
   $('openTask').textContent=still?'View screenshot':'Try this task'
   $('features').hidden=still
   display('review')
 }
 function launchTask(){
+  const items=currentTasks()
   active=index
   custom=''
-  const [name,image,,,orders]=tasks[index]
-  $('tasks').textContent=(index+1)+' / 7  ·  '+name
+  const [name,image,,,orders]=items[index]
+  const isRunout=orders[0]==='runout'
+  $('tasks').textContent=(index+1)+' / '+items.length+'  ·  '+name
   if(still){
     photo.src='screens/'+image+'.webp'
     photo.alt=name+' screenshot'
     photo.hidden=false
-  }else if(index===2 && !now.running && now.prompt!=='TimeUp'){
+  }else if(isRunout && !now.running && now.prompt!=='TimeUp'){
     // A real session is needed for runout. Let the tester choose a duration first.
-    run(tasks[1][4])
+    const igTask=tasks.find(t=>t[0]==='Opening Instagram')
+    run(igTask[4])
     $('tasks').textContent='Pick a time, then tap here'
     custom='End session'
-  }else if(index!==2 || now.running) run(orders)
+  }else if(!isRunout || now.running) run(orders)
   sheet.close()
 }
 $('pictures').onclick=()=>{
   still=true
+  active=0
   $('broken').hidden=true
   $('keys').hidden=true
   $('screen').style.visibility='hidden'
@@ -84,7 +99,7 @@ $('pictures').onclick=()=>{
 }
 $('start').onclick=()=>review(0)
 $('previousTask').onclick=()=>review(index-1)
-$('nextTask').onclick=()=>index===tasks.length-1?notes('Overall'):review(index+1)
+$('nextTask').onclick=()=>index===currentTasks().length-1?notes('Overall'):review(index+1)
 $('openTask').onclick=launchTask
 $('tasks').onclick=()=>{
   if(custom==='End session' && now.running){index=active;launchTask();return}
@@ -116,7 +131,8 @@ for(const [id,title,action] of [['guide','Design tasks',()=>review(index)],['res
   else $('tour').append(button)
 }
 const report=()=>{
-  const head=testerName?'LessPhone · Design test ('+testerName+')':'LessPhone · Design test'
+  const base=versionTag?'LessPhone '+versionTag+' · Design test':'LessPhone · Design test'
+  const head=testerName?base+' ('+testerName+')':base
   return [head,...Object.entries(entries).map(([name,value])=>name+'\n'+value)].join('\n\n')
 }
 function storeSession(id, token){
@@ -138,7 +154,9 @@ async function postFeedback(submitted, allowRetry){
     entries,
     submitted,
     engine:still?'screenshots':(globalThis.lessphoneEngine||'unknown'),
-    screen:window.innerWidth+'x'+window.innerHeight
+    screen:window.innerWidth+'x'+window.innerHeight,
+    appVersion,
+    buildSha
   }
   if(sessionId && editToken){
     payload.id=sessionId
@@ -201,8 +219,8 @@ function notes(name){
   refresh()
   display('notes')
 }
-$('feedback').onclick=()=>notes(tasks[index][0])
-$('note').onclick=()=>notes(custom && custom!=='End session'?custom:tasks[active][0])
+$('feedback').onclick=()=>notes(currentTasks()[index][0])
+$('note').onclick=()=>notes(custom && custom!=='End session'?custom:currentTasks()[active][0])
 $('tester').oninput=e=>{
   testerName=e.target.value.trim()
   try{localStorage.setItem(nameKey,testerName)}catch{}

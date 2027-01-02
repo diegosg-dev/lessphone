@@ -1,14 +1,42 @@
 """Package the hosted mobile design test with Safari-compatible JS fallback and feedback server."""
 from pathlib import Path
-import base64, gzip, re, shutil
+import base64, gzip, json, re, shutil, subprocess
 
 src = Path(__file__).resolve().parent
 demo = src.parent
+repo = demo.parent
 out = demo / 'build/beta'
 pub = out / 'public'
 if out.exists():
     shutil.rmtree(out)
 pub.mkdir(parents=True, exist_ok=True)
+
+def read_gradle_property(path: Path, key: str) -> str:
+    if not path.exists():
+        return ''
+    prefix = f'{key}='
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line.startswith(prefix):
+            return line[len(prefix):].strip()
+    return ''
+
+def read_git_short_sha(cwd: Path) -> str:
+    try:
+        res = subprocess.run(
+            ['git', 'rev-parse', '--short', 'HEAD'],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return ''
+
+app_version = read_gradle_property(repo / 'gradle.properties', 'lessphone.versionName')
+build_sha = read_git_short_sha(repo)
 
 # 1. Start from page.html (NOT the 6 MB single-file lessphone-demo.html!) so assets are served cleanly over HTTP.
 page = (demo / 'page.html').read_text()
@@ -34,7 +62,11 @@ page = replace_once(page, '</style>', (src / 'test.css').read_text() + '</style>
 page = replace_once(page, '<section id="panel">', (src / 'controls.html').read_text() + '<section id="panel">')
 page = replace_once(page, '</section>\n</main>', '</section></dialog>\n</main>')
 page = replace_once(page, '<!--{{FILES}}-->', '<script src="font.js"></script>')
-page = replace_once(page, '// ---- The mouse', (src / 'test.js').read_text() + '\n// ---- The mouse')
+build_meta = (
+    f'globalThis.lessphoneVersion = {json.dumps(app_version)};\n'
+    f'globalThis.lessphoneBuildSha = {json.dumps(build_sha)};\n'
+)
+page = replace_once(page, '// ---- The mouse', build_meta + (src / 'test.js').read_text() + '\n// ---- The mouse')
 page = replace_once(page, 'if (first) step(0)', 'if (first) { step(0); ready() }')
 
 # Replace the inline base64/DecompressionStream/fetch-monkeypatch loader with a clean HTTP loader
@@ -140,7 +172,7 @@ for name in ['favicon.svg', 'screens']:
 
 shutil.copy2(src / 'Dockerfile', out / 'Dockerfile')
 shutil.copy2(src / 'server.mjs', out / 'server.mjs')
-print('Built beta package in', out)
+print(f'Built beta package in {out} (version={app_version or "unknown"}, sha={build_sha or "unknown"})')
 for p in sorted(pub.iterdir()):
     if p.is_file():
         print(f'  {p.name:32s} {p.stat().st_size / 1e6:6.2f} MB')

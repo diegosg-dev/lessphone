@@ -92,6 +92,9 @@ function renderFeedbackPage(items) {
         ).join('')
         const meta = [
           item.updatedAt ? new Date(item.updatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '',
+          item.appVersion
+            ? `Version: ${item.appVersion}${item.buildSha ? ` (${item.buildSha})` : ''}`
+            : (item.buildSha ? `Build: ${item.buildSha}` : ''),
           item.engine ? `Engine: ${item.engine}` : '',
           item.screen ? `Screen: ${item.screen}` : '',
           item.submitted ? 'Submitted' : 'Auto-saved draft',
@@ -377,7 +380,7 @@ export function createServer(options = {}) {
       return { ok: false, error: 'Request body must be a JSON object' }
     }
 
-    for (const field of ['id', 'editToken', 'tester', 'engine', 'screen']) {
+    for (const field of ['id', 'editToken', 'tester', 'engine', 'screen', 'appVersion', 'buildSha']) {
       if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
         return { ok: false, error: `Invalid ${field}` }
       }
@@ -423,6 +426,10 @@ export function createServer(options = {}) {
         engine: typeof body.engine === 'string' ? body.engine.trim().slice(0, 40) : '',
         hasScreen: body.screen !== undefined,
         screen: typeof body.screen === 'string' ? body.screen.trim().slice(0, 40) : '',
+        hasAppVersion: body.appVersion !== undefined,
+        appVersion: typeof body.appVersion === 'string' ? body.appVersion.trim().slice(0, 64) : '',
+        hasBuildSha: body.buildSha !== undefined,
+        buildSha: typeof body.buildSha === 'string' ? body.buildSha.trim().slice(0, 64) : '',
         submitted: Boolean(body.submitted),
         entries,
       },
@@ -579,6 +586,8 @@ export function createServer(options = {}) {
               userAgent,
               engine: input.hasEngine ? input.engine : String(prev.engine || ''),
               screen: input.hasScreen ? input.screen : String(prev.screen || ''),
+              appVersion: input.hasAppVersion ? input.appVersion : String(prev.appVersion || ''),
+              buildSha: input.hasBuildSha ? input.buildSha : String(prev.buildSha || ''),
               submitted: Boolean(input.submitted || prev.submitted),
               entries: input.entries,
             }
@@ -608,6 +617,8 @@ export function createServer(options = {}) {
             userAgent,
             engine: input.engine,
             screen: input.screen,
+            appVersion: input.appVersion,
+            buildSha: input.buildSha,
             submitted: input.submitted,
             entries: input.entries,
           }

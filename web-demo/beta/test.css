@@ -16,6 +16,7 @@ main{width:min(100%,520px);height:100vh;height:100dvh;padding:env(safe-area-inse
 #sheet::backdrop{background:#0007}
 header{display:flex;align-items:center;gap:10px;background:#f5f5f6;position:sticky;top:0;padding:9px 0;z-index:1}
 header span,#progress,#saved{color:#616268;font-size:14px}
+.caveat{font-size:14px;line-height:1.45}
 #close{margin-left:auto;background:none;border:none;padding:0;width:44px}
 #panel{padding:0}#panel>h1,#panel>h1+p{display:none}
 [role=tablist]{margin:0 0 18px;justify-content:space-between;gap:4px}

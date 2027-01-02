@@ -493,3 +493,106 @@ test('blocks static file path traversal, sibling prefix escape, and symlink esca
     await env.cleanup()
   }
 })
+
+test('stores, preserves, updates, and validates appVersion and buildSha tags', async () => {
+  const env = await makeTempEnv()
+  const token = 'admin-token'
+  const { port, close } = await startServer({
+    publicDir: env.publicDir,
+    dataDir: env.dataDir,
+    adminToken: token,
+  })
+  try {
+    // Reject non-string appVersion / buildSha
+    const badVersion = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { appVersion: 123, entries: { Home: 'ok' } },
+    })
+    assert.equal(badVersion.status, 400)
+
+    const badSha = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: { buildSha: { sha: 'abc' }, entries: { Home: 'ok' } },
+    })
+    assert.equal(badSha.status, 400)
+
+    // Create with appVersion and buildSha
+    const created = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        tester: 'Jordan',
+        entries: { Home: 'Clean home screen' },
+        appVersion: '1.0.0-beta.2',
+        buildSha: 'a1b2c3d',
+      },
+    })
+    assert.equal(created.status, 201)
+
+    // Verify stored in JSON API and rendered in HTML viewer
+    const list1 = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list1.status, 200)
+    assert.equal(list1.json[0].appVersion, '1.0.0-beta.2')
+    assert.equal(list1.json[0].buildSha, 'a1b2c3d')
+
+    const html1 = await rawRequest(port, {
+      path: '/feedback',
+      headers: { Authorization: basicAuth('admin', token) },
+    })
+    assert.equal(html1.status, 200)
+    assert.match(html1.text, /Version: 1\.0\.0-beta\.2 \(a1b2c3d\)/)
+
+    // Update without appVersion/buildSha preserves existing values
+    const updated1 = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        id: created.json.id,
+        editToken: created.json.editToken,
+        entries: { Home: 'Still clean', 'Short videos': 'Worked great' },
+      },
+    })
+    assert.equal(updated1.status, 200)
+
+    const list2 = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list2.json[0].appVersion, '1.0.0-beta.2')
+    assert.equal(list2.json[0].buildSha, 'a1b2c3d')
+
+    // Update with new appVersion/buildSha updates them
+    const updated2 = await rawRequest(port, {
+      method: 'POST',
+      path: '/api/feedback',
+      headers: { 'Content-Type': 'application/json' },
+      body: {
+        id: created.json.id,
+        editToken: created.json.editToken,
+        entries: { Home: 'Retested' },
+        appVersion: '1.0.0-beta.3',
+        buildSha: 'd4e5f6a',
+      },
+    })
+    assert.equal(updated2.status, 200)
+
+    const list3 = await rawRequest(port, {
+      path: '/api/feedback',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(list3.json[0].appVersion, '1.0.0-beta.3')
+    assert.equal(list3.json[0].buildSha, 'd4e5f6a')
+  } finally {
+    await close()
+    await env.cleanup()
+  }
+})
